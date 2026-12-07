@@ -3,18 +3,18 @@ package jp.tyokore.kenkoku;
 import java.util.Objects;
 import java.io.IOException;
 import java.sql.SQLException;
-import jp.tyokore.kenkoku.storage.SqliteStore;
-import jp.tyokore.kenkoku.currency.BalanceRepository;
-import jp.tyokore.kenkoku.currency.BalanceService;
-import jp.tyokore.kenkoku.currency.CurrencySettings;
-import jp.tyokore.kenkoku.currency.PlayerBalanceListener;
+import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
+import jp.tyokore.kenkoku.application.currency.BalanceService;
+import jp.tyokore.kenkoku.infrastructure.currency.CurrencySettings;
+import jp.tyokore.kenkoku.presentation.currency.PlayerBalanceListener;
 import java.util.logging.Level;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
-import jp.tyokore.kenkoku.command.PtpCommand;
-import jp.tyokore.kenkoku.command.BalanceAdminCommand;
-import jp.tyokore.kenkoku.command.PtsCommand;
-import jp.tyokore.kenkoku.point.TeleportPointManager;
+import jp.tyokore.kenkoku.presentation.point.PtpCommand;
+import jp.tyokore.kenkoku.presentation.currency.BalanceAdminCommand;
+import jp.tyokore.kenkoku.presentation.point.PtsCommand;
+import jp.tyokore.kenkoku.infrastructure.point.TeleportPointManager;
 
 public class KenkokuPlugin extends JavaPlugin {
     private TeleportPointManager pointManager;

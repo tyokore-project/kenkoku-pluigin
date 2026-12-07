@@ -6,8 +6,8 @@ import ch.njol.util.Kleenean;
 import org.bukkit.Location;
 import org.bukkit.World;
 
-import jp.tyokore.kenkoku.point.TeleportPoint;
-import jp.tyokore.kenkoku.point.TeleportPointManager;
+import jp.tyokore.kenkoku.domain.point.TeleportPoint;
+import jp.tyokore.kenkoku.infrastructure.point.TeleportPointManager;
 
 import org.bukkit.plugin.java.JavaPlugin;
 

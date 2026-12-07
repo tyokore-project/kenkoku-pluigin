@@ -5,8 +5,8 @@ import ch.njol.skript.lang.Expr;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import org.bukkit.Location;
 import org.bukkit.event.Event;
-import jp.tyokore.kenkoku.point.TeleportPoint;
-import jp.tyokore.kenkoku.point.TeleportPointManager;
+import jp.tyokore.kenkoku.domain.point.TeleportPoint;
+import jp.tyokore.kenkoku.infrastructure.point.TeleportPointManager;
 
 public class TeleportPointEffect extends Effect {
     

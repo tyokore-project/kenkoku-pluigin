@@ -39,7 +39,7 @@ class PluginLifecycleTest {
         verify(plugin, never()).saveResource(anyString(), anyBoolean());
         verify(plugin.getCommand("ptp")).setExecutor(any());
         verify(plugin.getCommand("pts")).setExecutor(any());
-        verify(plugin.getCommand("kbalance")).setExecutor(any(jp.tyokore.kenkoku.command.BalanceAdminCommand.class));
+        verify(plugin.getCommand("kbalance")).setExecutor(any(jp.tyokore.kenkoku.presentation.currency.BalanceAdminCommand.class));
         verify(plugin.getServer().getPluginManager(), never()).disablePlugin(plugin);
         plugin.onDisable();
     }
@@ -54,13 +54,13 @@ class PluginLifecycleTest {
         assertEquals("coin", plugin.getCurrencySettings().unit());
         assertEquals(0, plugin.getBalances().get(player.getUniqueId()));
         assertTrue(plugin.getBalanceService().deposit(player.getUniqueId(), 17));
-        verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.currency.PlayerBalanceListener.class), eq(plugin));
+        verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.presentation.currency.PlayerBalanceListener.class), eq(plugin));
         var balances = plugin.getBalances();
         plugin.onDisable();
         plugin.onDisable();
         assertThrows(java.sql.SQLException.class, () -> balances.get(player.getUniqueId()));
-        try (var reopened = jp.tyokore.kenkoku.storage.SqliteStore.open(directory.resolve("data"))) {
-            assertEquals(17, new jp.tyokore.kenkoku.currency.BalanceRepository(reopened).get(player.getUniqueId()));
+        try (var reopened = jp.tyokore.kenkoku.infrastructure.storage.SqliteStore.open(directory.resolve("data"))) {
+            assertEquals(17, new jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository(reopened).get(player.getUniqueId()));
         }
     }
 
