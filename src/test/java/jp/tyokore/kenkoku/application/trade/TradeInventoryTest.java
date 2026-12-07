@@ -20,7 +20,7 @@ import jp.tyokore.kenkoku.domain.trade.TradeTerms;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms.ItemAmount;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
 import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
-import static jp.tyokore.kenkoku.support.TestItems.*;
+import static jp.tyokore.kenkoku.infrastructure.item.TestItems.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 

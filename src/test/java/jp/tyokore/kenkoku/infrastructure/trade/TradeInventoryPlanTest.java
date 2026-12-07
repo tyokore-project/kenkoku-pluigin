@@ -5,7 +5,7 @@ import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.Test;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms.ItemAmount;
-import static jp.tyokore.kenkoku.support.TestItems.*;
+import static jp.tyokore.kenkoku.infrastructure.item.TestItems.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 

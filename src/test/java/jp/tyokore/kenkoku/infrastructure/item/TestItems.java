@@ -1,4 +1,4 @@
-package jp.tyokore.kenkoku.support;
+package jp.tyokore.kenkoku.infrastructure.item;
 
 import java.util.HashMap;
 import java.util.EnumMap;
@@ -13,7 +13,6 @@ import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
-import jp.tyokore.kenkoku.infrastructure.item.ItemIdentity;
 import static org.mockito.Mockito.*;
 
 public final class TestItems {
