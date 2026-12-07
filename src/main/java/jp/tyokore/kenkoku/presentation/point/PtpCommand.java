@@ -6,17 +6,14 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-import jp.tyokore.kenkoku.KenkokuPlugin;
 import jp.tyokore.kenkoku.domain.point.TeleportPoint;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointManager;
 
 public class PtpCommand implements CommandExecutor {
 
-    private final KenkokuPlugin plugin;
     private final TeleportPointManager pointManager;
 
-    public PtpCommand(KenkokuPlugin plugin, TeleportPointManager pointManager) {
-        this.plugin = plugin;
+    public PtpCommand(TeleportPointManager pointManager) {
         this.pointManager = pointManager;
     }
 

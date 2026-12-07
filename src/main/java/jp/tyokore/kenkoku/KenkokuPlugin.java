@@ -38,8 +38,8 @@ public class KenkokuPlugin extends JavaPlugin {
             PlayerBalanceListener balanceListener = new PlayerBalanceListener(balances, getLogger());
             getServer().getPluginManager().registerEvents(balanceListener, this);
             getServer().getOnlinePlayers().forEach(balanceListener::initialize);
-            ptp.setExecutor(new PtpCommand(this, pointManager));
-            pts.setExecutor(new PtsCommand(this, pointManager));
+            ptp.setExecutor(new PtpCommand(pointManager));
+            pts.setExecutor(new PtsCommand(pointManager));
             kbalance.setExecutor(new BalanceAdminCommand(balances, balanceService, currencySettings, getLogger()));
             getLogger().info("KenkokuPlugin enabled");
         } catch (IOException | SQLException | RuntimeException e) {
