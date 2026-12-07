@@ -11,3 +11,13 @@ commands:
   pts:
     description: Save a teleport point
     usage: /pts <point_name>
+
+  kbalance:
+    description: Inspect or correct a common currency balance
+    usage: /kbalance <get|set|add|take> <UUID> [amount]
+    permission: kenkoku.balance.admin
+
+permissions:
+  kenkoku.balance.admin:
+    description: Inspect and correct player balances
+    default: op
