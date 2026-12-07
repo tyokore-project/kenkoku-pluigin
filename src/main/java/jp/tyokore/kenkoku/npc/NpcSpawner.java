@@ -1,0 +1,38 @@
+package jp.tyokore.kenkoku.npc;
+
+import net.kyori.adventure.text.Component;
+import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Villager;
+import org.bukkit.persistence.PersistentDataType;
+
+public final class NpcSpawner {
+    public static final String MANAGED_TAG = "kenkoku_npc";
+    public static final NamespacedKey ID_KEY = new NamespacedKey("kenkoku", "npc_id");
+
+    public Villager spawn(NpcDefinition definition, Location location) {
+        if (location.getWorld() == null) throw new IllegalArgumentException("NPC world must be loaded");
+        location.checkFinite();
+        return location.getWorld().spawn(location, Villager.class, npc -> {
+            npc.getPersistentDataContainer().set(ID_KEY, PersistentDataType.INTEGER, definition.id());
+            npc.addScoreboardTag(MANAGED_TAG);
+            npc.customName(Component.text(definition.name()));
+            npc.setCustomNameVisible(true);
+            npc.setAI(false);
+            npc.setInvulnerable(true);
+            npc.setPersistent(true);
+            npc.setRemoveWhenFarAway(false);
+        });
+    }
+
+    public static Integer definitionId(Entity entity) {
+        if (entity == null || !entity.getScoreboardTags().contains(MANAGED_TAG)) return null;
+        Integer id = entity.getPersistentDataContainer().get(ID_KEY, PersistentDataType.INTEGER);
+        return id != null && id > 0 ? id : null;
+    }
+
+    public static boolean isManaged(Entity entity) {
+        return definitionId(entity) != null;
+    }
+}
