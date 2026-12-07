@@ -17,6 +17,11 @@ class PluginLifecycleTest {
         KenkokuPlugin plugin = mock(KenkokuPlugin.class, CALLS_REAL_METHODS);
         doReturn(directory.resolve("data").toFile()).when(plugin).getDataFolder();
         doReturn(mock(Logger.class)).when(plugin).getLogger();
+        doNothing().when(plugin).saveDefaultConfig();
+        var config = new org.bukkit.configuration.file.YamlConfiguration();
+        config.set("currency.name", "共通通貨");
+        config.set("currency.unit", "coin");
+        doReturn(config).when(plugin).getConfig();
         Server server = mock(Server.class);
         when(server.getPluginManager()).thenReturn(mock(PluginManager.class));
         doReturn(server).when(plugin).getServer();
@@ -34,6 +39,27 @@ class PluginLifecycleTest {
         verify(plugin.getCommand("ptp")).setExecutor(any());
         verify(plugin.getCommand("pts")).setExecutor(any());
         verify(plugin.getServer().getPluginManager(), never()).disablePlugin(plugin);
+        plugin.onDisable();
+    }
+
+    @Test void initializesOnlinePlayersAndClosesStorage() throws Exception {
+        KenkokuPlugin plugin = plugin();
+        var player = mock(org.bukkit.entity.Player.class);
+        when(player.getUniqueId()).thenReturn(java.util.UUID.randomUUID());
+        Server server = plugin.getServer();
+        doReturn(java.util.List.of(player)).when(server).getOnlinePlayers();
+        plugin.onEnable();
+        assertEquals("coin", plugin.getCurrencySettings().unit());
+        assertEquals(0, plugin.getBalances().get(player.getUniqueId()));
+        assertTrue(plugin.getBalanceService().deposit(player.getUniqueId(), 17));
+        verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.currency.PlayerBalanceListener.class), eq(plugin));
+        var balances = plugin.getBalances();
+        plugin.onDisable();
+        plugin.onDisable();
+        assertThrows(java.sql.SQLException.class, () -> balances.get(player.getUniqueId()));
+        try (var reopened = jp.tyokore.kenkoku.storage.SqliteStore.open(directory.resolve("data"))) {
+            assertEquals(17, new jp.tyokore.kenkoku.currency.BalanceRepository(reopened).get(player.getUniqueId()));
+        }
     }
 
     @Test void disablesWhenDataDirectoryCannotBeCreated() throws Exception {
