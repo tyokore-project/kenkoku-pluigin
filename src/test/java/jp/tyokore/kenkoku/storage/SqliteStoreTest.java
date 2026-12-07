@@ -24,6 +24,11 @@ class SqliteStoreTest {
         assertThrows(SQLException.class, () -> store.execute(connection -> 1));
     }
 
+    @Test void rejectsDatabaseConnectionFailure() throws Exception {
+        Files.createDirectory(directory.resolve("kenkoku.db"));
+        assertThrows(SQLException.class, () -> SqliteStore.open(directory));
+    }
+
     @Test void rejectsInvalidDataDirectory() throws Exception {
         Path file = Files.createFile(directory.resolve("file"));
         assertThrows(java.io.IOException.class, () -> SqliteStore.open(file));
