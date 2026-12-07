@@ -12,6 +12,7 @@ import java.util.logging.Level;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 import jp.tyokore.kenkoku.command.PtpCommand;
+import jp.tyokore.kenkoku.command.BalanceAdminCommand;
 import jp.tyokore.kenkoku.command.PtsCommand;
 import jp.tyokore.kenkoku.point.TeleportPointManager;
 
@@ -27,6 +28,7 @@ public class KenkokuPlugin extends JavaPlugin {
         try {
             PluginCommand ptp = Objects.requireNonNull(getCommand("ptp"), "Missing command in plugin.yml: ptp");
             PluginCommand pts = Objects.requireNonNull(getCommand("pts"), "Missing command in plugin.yml: pts");
+            PluginCommand kbalance = Objects.requireNonNull(getCommand("kbalance"), "Missing command in plugin.yml: kbalance");
             saveDefaultConfig();
             currencySettings = CurrencySettings.from(getConfig());
             pointManager = new TeleportPointManager(this);
@@ -38,6 +40,7 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getOnlinePlayers().forEach(balanceListener::initialize);
             ptp.setExecutor(new PtpCommand(this, pointManager));
             pts.setExecutor(new PtsCommand(this, pointManager));
+            kbalance.setExecutor(new BalanceAdminCommand(balances, balanceService, currencySettings, getLogger()));
             getLogger().info("KenkokuPlugin enabled");
         } catch (IOException | SQLException | RuntimeException e) {
             closeStorage();

@@ -27,6 +27,7 @@ class PluginLifecycleTest {
         doReturn(server).when(plugin).getServer();
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("ptp");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("pts");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kbalance");
         return plugin;
     }
 
@@ -38,6 +39,7 @@ class PluginLifecycleTest {
         verify(plugin, never()).saveResource(anyString(), anyBoolean());
         verify(plugin.getCommand("ptp")).setExecutor(any());
         verify(plugin.getCommand("pts")).setExecutor(any());
+        verify(plugin.getCommand("kbalance")).setExecutor(any(jp.tyokore.kenkoku.command.BalanceAdminCommand.class));
         verify(plugin.getServer().getPluginManager(), never()).disablePlugin(plugin);
         plugin.onDisable();
     }
