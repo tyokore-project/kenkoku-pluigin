@@ -1,0 +1,64 @@
+# Teleport Point System
+
+# --- Save a teleport point ---
+command_save_teleport_point:
+    trigger:
+        if player has permission "kenkoku.teleport.save":
+            set {_point::*} to "save"
+            set {_point::name} to arg-1
+            set {_point::world} to world name of player
+            set {_point::x} to location x of player
+            set {_point::y} to location y of player
+            set {_point::z} to location z of player
+            set {_point::country} to null
+            
+            # Save to config
+            teleport_point_manager_save({_point::name}, {_point::x}, {_point::y}, {_point::z}, {_point::world}, {_point::country})
+            
+            send player "&aポイント &e%{_point::name}&a を保存しました"
+            stop
+
+# --- Teleport to a saved point ---
+command_teleport_to_point:
+    trigger:
+        if player has permission "kenkoku.teleport.use":
+            set {_point::*} to "teleport"
+            set {_point::name} to arg-1
+            
+            # Check if point exists
+            set {_::exists} to (teleport_point_manager_exists({_point::name}))
+            
+            if {_::exists}:
+                # Get point data
+                set {_::world} to teleport_point_manager_world({_point::name})
+                set {_::x} to teleport_point_manager_x({_point::name})
+                set {_::y} to teleport_point_manager_y({_point::name})
+                set {_::z} to teleport_point_manager_z({_point::name})
+                
+                # Teleport player
+                teleport player to {_::x}, {_::y}, {_::z} in {_::world}
+                
+                # Consume teleport cost (placeholder - actual cost check would integrate with currency system)
+                # subtract 1000 from player's money/etc.
+                
+                send player "&a%{_point::name} &aポイントへテレポートしました"
+            else:
+                send player "&cそのポイントは見つかりませんでした: &e%{_point::name}%"
+            stop
+
+# --- List all teleport points ---
+command_list_teleport_points:
+    trigger:
+        set {_::points::*} to ""
+        set {_::i} to 1
+        
+        loop all teleport points:
+            set {_::points::%{_::i}%} to name of loop-value
+            add 1 to {_::i}
+        
+        if {_::points::*} is empty:
+            send player "&c保存されているポイントはありません"
+        else:
+            send player "&6保存されたポイント一覧:"
+            loop {_::points::*}:
+                send player "&7- &f%loop-value%"

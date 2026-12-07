@@ -1,0 +1,13 @@
+name: KenkokuPlugin
+version: ${project.version}
+main: jp.tyokore.kenkoku.KenkokuPlugin
+api-version: '${paper.api-version}'
+description: Kenkoku 2026 winter event plugin
+
+commands:
+  ptp:
+    description: Teleport to a saved point
+    usage: /ptp <point_name>
+  pts:
+    description: Save a teleport point
+    usage: /pts <point_name>
