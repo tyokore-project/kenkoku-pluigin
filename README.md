@@ -2,6 +2,20 @@
 
 Paper 26.3・Java 25 を対象に実装しています。P001〜P018 の実装と自動検証まで完了しています。NPC取引の支払い・報酬・回数制限、定義ファイル読込、財布、国籍、課金付き移動、Skript連携は未完成です。
 
+## パッケージ構成
+
+Javaコードは **責務の層 → 機能** の順で配置します。`KenkokuPlugin` は部品を組み立てる起動入口としてルートに残します。
+
+| 配置例 | 責務 |
+|---|---|
+| `presentation/trade` | 取引イベントの受付と画面 |
+| `application/currency` | 残高サービスの入口 |
+| `domain/currency` | 金額の検証規則 |
+| `infrastructure/currency` | 残高のSQLと通貨設定の読込 |
+| `infrastructure/item` | Paperのアイテム付与・識別操作 |
+
+SQLはRepositoryに集約し、サービスから接続を取り出す処理を除去しました。モデル層はPaper・DBから独立させています。依存方向は `AGENTS.md` に記載し、`ArchitectureTest` でソースの配置・参照を確認します。
+
 ## ビルドと検証
 
 このリポジトリのルートで実行します。Java 25 と Maven が必要です。JDK の場所は実行環境で指定します。
