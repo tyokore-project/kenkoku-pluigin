@@ -34,4 +34,14 @@ class BalanceRepositoryTest {
         store.close();
         assertThrows(SQLException.class, () -> balances.set(UUID.randomUUID(), 1));
     }
+
+    @Test void distinguishesUncertainSettlementFromConfirmedRollback() throws Exception {
+        var store = org.mockito.Mockito.mock(SqliteStore.class);
+        var unknown = org.mockito.Mockito.mock(SqliteStore.UncertainTransactionException.class);
+        org.mockito.Mockito.doThrow(unknown).when(store).transaction(org.mockito.Mockito.any());
+        var balances = new BalanceRepository(store);
+        var failure = assertThrows(BalanceRepository.SettlementUncertainException.class,
+                () -> balances.settle(UUID.randomUUID(), 1, 0));
+        assertSame(unknown, failure.getCause());
+    }
 }
