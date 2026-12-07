@@ -6,9 +6,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
 
-import jp.tyokore.kenkoku.KenkokuPlugin;
-import jp.tyokore.kenkoku.presentation.point.PtpCommand;
-import jp.tyokore.kenkoku.presentation.point.PtsCommand;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
 
@@ -17,14 +15,14 @@ import java.util.*;
 
 public class TeleportPointManager {
     
-    private final KenkokuPlugin plugin;
+    private final Plugin plugin;
     private final File pointsFile;
     private final YamlConfiguration pointsConfig;
     
     // Teleport cost: 1000 of the default currency
     private static final int TELEPORT_COST = 1000;
     
-    public TeleportPointManager(KenkokuPlugin plugin) {
+    public TeleportPointManager(Plugin plugin) {
         this.plugin = plugin;
         this.pointsFile = new File(plugin.getDataFolder(), "teleport-points.yml");
         
