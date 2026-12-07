@@ -96,4 +96,25 @@ public final class BalanceRepository {
             }
         });
     }
+
+    public boolean settle(UUID player, long cost, long reward) throws SQLException {
+        Objects.requireNonNull(player);
+        AmountValidator.requireNonNegative(cost);
+        AmountValidator.requireNonNegative(reward);
+        initialize(player);
+        return store.execute(connection -> {
+            try (var statement = connection.prepareStatement("""
+                    UPDATE balances SET amount = amount - ? + ?
+                    WHERE player_uuid = ? AND amount >= ? AND amount - ? <= ?
+                    """)) {
+                statement.setLong(1, cost);
+                statement.setLong(2, reward);
+                statement.setString(3, player.toString());
+                statement.setLong(4, cost);
+                statement.setLong(5, cost);
+                statement.setLong(6, Long.MAX_VALUE - reward);
+                return statement.executeUpdate() == 1;
+            }
+        });
+    }
 }
