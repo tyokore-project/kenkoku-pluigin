@@ -26,9 +26,8 @@ public class TeleportPointManager {
         this.plugin = plugin;
         this.pointsFile = new File(plugin.getDataFolder(), "teleport-points.yml");
         
-        // Save default config if not exists
-        if (!pointsFile.exists()) {
-            plugin.saveResource("teleport-points.yml", false);
+        if (!plugin.getDataFolder().isDirectory() && !plugin.getDataFolder().mkdirs()) {
+            throw new IllegalStateException("Cannot create plugin data directory");
         }
         this.pointsConfig = YamlConfiguration.loadConfiguration(pointsFile);
     }
