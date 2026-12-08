@@ -18,9 +18,10 @@ class NpcAppearanceTest {
 
     @Test void appliesLevelAndLeavesSkinAndProfessionAloneWhenAbsent() {
         Villager villager = mock(Villager.class);
-        new NpcAppearance("skin-x", 4, null).apply(villager);
+        new NpcAppearance(null, 4, null).apply(villager);
         verify(villager).setVillagerLevel(4);
         verify(villager, never()).setProfession(any());
+        verify(villager, never()).setVillagerType(any());
     }
 
     @Test void rejectsInvalidValues() {

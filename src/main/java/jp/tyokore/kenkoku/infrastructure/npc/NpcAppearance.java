@@ -21,9 +21,16 @@ public record NpcAppearance(String skin, int level, String profession) {
     }
 
     public void apply(Villager villager) {
-        // shortcut: Paper exposes no villager skin; the value waits for a resource pack or another entity type.
         villager.setVillagerLevel(level);
+        if (skin != null) villager.setVillagerType(villagerType(skin));
         if (profession != null) villager.setProfession(profession(profession));
+    }
+
+    static Villager.Type villagerType(String skin) {
+        Key key = skin.contains(":") ? NamespacedKey.fromString(skin) : NamespacedKey.minecraft(skin);
+        Villager.Type value = key == null ? null : Registry.VILLAGER_TYPE.get(key);
+        if (value == null) throw new IllegalArgumentException("Unknown villager type " + skin);
+        return value;
     }
 
     static Villager.Profession profession(String profession) {
