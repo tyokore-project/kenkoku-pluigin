@@ -1,0 +1,163 @@
+package jp.tyokore.kenkoku.infrastructure.npc;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
+import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition.Offer;
+import jp.tyokore.kenkoku.domain.trade.TradeFileDefinition;
+import jp.tyokore.kenkoku.domain.trade.TradeTerms;
+import jp.tyokore.kenkoku.domain.trade.TradeTerms.ItemAmount;
+import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+
+public final class NpcDefinitionRepository {
+    private final SqliteStore store;
+
+    public NpcDefinitionRepository(SqliteStore store) throws SQLException {
+        this.store = Objects.requireNonNull(store);
+        store.execute(connection -> {
+            NpcDefinitionSchema.create(connection);
+            return null;
+        });
+    }
+
+    /**
+     * Saves one NPC with its offers and any inline trade definitions.
+     * IDs must already be resolved; a referenced trade must exist.
+     */
+    public void save(NpcFileDefinition npc) throws SQLException {
+        Objects.requireNonNull(npc);
+        if (npc.id() == null) throw new IllegalArgumentException("NPC definition requires an assigned ID");
+        for (Offer offer : npc.offers()) {
+            if (offer.tradeId() == null) throw new IllegalArgumentException("Trade IDs must be resolved before saving");
+        }
+        store.transaction(connection -> {
+            try (var statement = connection.prepareStatement(
+                    "INSERT INTO npcs (id, name, type, skin, level, profession) VALUES (?, ?, ?, ?, ?, ?)")) {
+                statement.setInt(1, npc.id());
+                statement.setString(2, npc.name());
+                statement.setString(3, npc.type().name());
+                statement.setString(4, npc.skin());
+                statement.setInt(5, npc.level());
+                statement.setString(6, npc.profession());
+                statement.executeUpdate();
+            }
+            for (Offer offer : npc.offers()) {
+                if (offer.definition() != null) saveTrade(connection, offer.tradeId(), offer.definition());
+                try (var statement = connection.prepareStatement(
+                        "INSERT INTO npc_offers (npc_id, slot, trade_id, view_item_id, inline) VALUES (?, ?, ?, ?, ?)")) {
+                    statement.setInt(1, npc.id());
+                    statement.setInt(2, offer.slot());
+                    statement.setInt(3, offer.tradeId());
+                    statement.setString(4, offer.viewItemId());
+                    statement.setInt(5, offer.definition() != null ? 1 : 0);
+                    statement.executeUpdate();
+                }
+            }
+            return null;
+        });
+    }
+
+    public Optional<NpcFileDefinition> npc(int id) throws SQLException {
+        if (id <= 0) throw new IllegalArgumentException("NPC ID must be positive");
+        return store.execute(connection -> {
+            String name;
+            NpcFileDefinition.Type type;
+            String skin;
+            int level;
+            String profession;
+            try (var statement = connection.prepareStatement(
+                    "SELECT name, type, skin, level, profession FROM npcs WHERE id = ?")) {
+                statement.setInt(1, id);
+                try (var result = statement.executeQuery()) {
+                    if (!result.next()) return Optional.empty();
+                    name = result.getString(1);
+                    type = NpcFileDefinition.Type.valueOf(result.getString(2));
+                    skin = result.getString(3);
+                    level = result.getInt(4);
+                    profession = result.getString(5);
+                }
+            }
+            var offers = new ArrayList<Offer>();
+            try (var statement = connection.prepareStatement(
+                    "SELECT slot, trade_id, view_item_id, inline FROM npc_offers WHERE npc_id = ? ORDER BY slot")) {
+                statement.setInt(1, id);
+                try (var result = statement.executeQuery()) {
+                    while (result.next()) {
+                        int tradeId = result.getInt(2);
+                        offers.add(new Offer(tradeId, result.getInt(1), result.getString(3),
+                                result.getInt(4) == 1 ? trade(connection, tradeId) : null));
+                    }
+                }
+            }
+            return Optional.of(new NpcFileDefinition(id, name, type, skin, level, profession, offers));
+        });
+    }
+
+    public Optional<TradeFileDefinition> trade(int id) throws SQLException {
+        if (id <= 0) throw new IllegalArgumentException("Trade ID must be positive");
+        return store.execute(connection -> Optional.ofNullable(trade(connection, id)));
+    }
+
+    private static void saveTrade(Connection connection, int id, TradeFileDefinition trade) throws SQLException {
+        try (var statement = connection.prepareStatement(
+                "INSERT INTO trades (id, title, type, currency_cost, currency_reward, completion_limit) VALUES (?, ?, ?, ?, ?, ?)")) {
+            statement.setInt(1, id);
+            statement.setString(2, trade.title());
+            statement.setString(3, trade.type().name());
+            statement.setLong(4, trade.costs().currencyCost());
+            statement.setLong(5, trade.currencyReward());
+            statement.setObject(6, trade.limit());
+            statement.executeUpdate();
+        }
+        saveItems(connection, "trade_cost_items", id, trade.costs().items());
+        saveItems(connection, "trade_reward_items", id, trade.itemRewards());
+    }
+
+    private static void saveItems(Connection connection, String table, int tradeId, List<ItemAmount> items)
+            throws SQLException {
+        for (int position = 0; position < items.size(); position++) {
+            var item = items.get(position);
+            try (var statement = connection.prepareStatement(
+                    "INSERT INTO " + table + " (trade_id, position, item_key, amount) VALUES (?, ?, ?, ?)")) {
+                statement.setInt(1, tradeId);
+                statement.setInt(2, position);
+                statement.setString(3, item.key());
+                statement.setInt(4, item.amount());
+                statement.executeUpdate();
+            }
+        }
+    }
+
+    private static TradeFileDefinition trade(Connection connection, int id) throws SQLException {
+        try (var statement = connection.prepareStatement(
+                "SELECT title, type, currency_cost, currency_reward, completion_limit FROM trades WHERE id = ?")) {
+            statement.setInt(1, id);
+            try (var result = statement.executeQuery()) {
+                if (!result.next()) return null;
+                int limit = result.getInt(5);
+                Integer completionLimit = result.wasNull() ? null : limit;
+                return new TradeFileDefinition(result.getString(1),
+                        TradeFileDefinition.Type.valueOf(result.getString(2)),
+                        new TradeTerms(result.getLong(3), items(connection, "trade_cost_items", id)),
+                        result.getLong(4), items(connection, "trade_reward_items", id),
+                        completionLimit);
+            }
+        }
+    }
+
+    private static List<ItemAmount> items(Connection connection, String table, int tradeId) throws SQLException {
+        var items = new ArrayList<ItemAmount>();
+        try (var statement = connection.prepareStatement(
+                "SELECT item_key, amount FROM " + table + " WHERE trade_id = ? ORDER BY position")) {
+            statement.setInt(1, tradeId);
+            try (var result = statement.executeQuery()) {
+                while (result.next()) items.add(new ItemAmount(result.getString(1), result.getInt(2)));
+            }
+        }
+        return items;
+    }
+}
