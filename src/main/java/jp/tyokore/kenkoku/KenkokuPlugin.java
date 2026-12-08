@@ -17,7 +17,9 @@ import jp.tyokore.kenkoku.presentation.currency.BalanceAdminCommand;
 import jp.tyokore.kenkoku.presentation.point.PtsCommand;
 import jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand;
 import jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener;
+import jp.tyokore.kenkoku.presentation.npc.NpcPlacementListener;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcPlacementRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointManager;
 
@@ -51,6 +53,8 @@ public class KenkokuPlugin extends JavaPlugin {
             var npcPlacement = new NpcSpawnEggListener(npcDefinitions, new NpcSpawner());
             getServer().getPluginManager().registerEvents(npcPlacement, this);
             npcspawn.setExecutor(new NpcSpawnCommand(npcPlacement));
+            getServer().getPluginManager().registerEvents(
+                    new NpcPlacementListener(new NpcPlacementRepository(store), getLogger()), this);
             getLogger().info("KenkokuPlugin enabled");
         } catch (IOException | SQLException | RuntimeException e) {
             closeStorage();
