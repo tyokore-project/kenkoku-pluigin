@@ -22,6 +22,11 @@ commands:
     usage: /npcspawn <egg|place> <NPC ID>
     permission: kenkoku.npc.spawn
 
+  npcupdate:
+    description: Reload NPC definition files and replace all placed NPCs
+    usage: /npcupdate
+    permission: kenkoku.npc.spawn
+
 permissions:
   kenkoku.balance.admin:
     description: Inspect and correct player balances

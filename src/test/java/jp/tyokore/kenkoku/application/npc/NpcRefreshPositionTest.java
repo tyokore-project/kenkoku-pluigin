@@ -8,6 +8,8 @@ import java.util.Set;
 import java.util.function.Consumer;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcPlacementRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcRefreshLoader;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import org.bukkit.Location;
@@ -43,7 +45,9 @@ class NpcRefreshPositionTest {
             var repository = new NpcDefinitionRepository(store);
             repository.save(new NpcFileDefinition(7, "Seven", NpcFileDefinition.Type.TRADE, null, 1, null, List.of()));
             repository.save(new NpcFileDefinition(8, "Eight", NpcFileDefinition.Type.TRADE, null, 1, null, List.of()));
-            var service = new NpcRefreshService(repository, new NpcSpawner());
+            var service = new NpcRefreshService(repository, new NpcSpawner(),
+                    mock(NpcPlacementRepository.class), mock(NpcRefreshLoader.class),
+                    mock(NpcReloadService.class), List::of);
             var first = new Location(overworld, 10.5, 70, -3.5, 90, 30);
             var second = new Location(nether, -2.5, 40, 8.5);
             Entity oldFirst = managed(7, first);

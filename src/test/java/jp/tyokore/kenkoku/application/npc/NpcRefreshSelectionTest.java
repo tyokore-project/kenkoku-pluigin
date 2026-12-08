@@ -3,12 +3,16 @@ package jp.tyokore.kenkoku.application.npc;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcPlacementRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcRefreshLoader;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcPlacementRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcRefreshLoader;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -16,7 +20,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class NpcRefreshSelectionTest {
-    private final NpcRefreshService service = new NpcRefreshService(mock(NpcDefinitionRepository.class), new NpcSpawner());
+    private final NpcRefreshService service = new NpcRefreshService(mock(NpcDefinitionRepository.class), new NpcSpawner(), mock(NpcPlacementRepository.class), mock(NpcRefreshLoader.class), mock(NpcReloadService.class), List::of);
     private final World overworld = mock(World.class);
     private final World nether = mock(World.class);
 

@@ -8,6 +8,8 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryView;
 import org.bukkit.inventory.MerchantInventory;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcPlacementRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcRefreshLoader;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
@@ -15,7 +17,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class NpcRefreshViewTest {
-    private final NpcRefreshService service = new NpcRefreshService(mock(NpcDefinitionRepository.class), new NpcSpawner());
+    private final NpcRefreshService service = new NpcRefreshService(mock(NpcDefinitionRepository.class), new NpcSpawner(), mock(NpcPlacementRepository.class), mock(NpcRefreshLoader.class), mock(NpcReloadService.class), List::of);
 
     private record View(Player player, MerchantInventory inventory) {}
 

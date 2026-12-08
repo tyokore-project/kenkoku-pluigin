@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.application.npc;
 
+import java.io.IOException;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -7,9 +8,13 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Supplier;
+import java.nio.file.Path;
 import jp.tyokore.kenkoku.domain.npc.NpcDefinition;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcAppearance;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcPlacementRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcRefreshLoader;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
@@ -24,12 +29,59 @@ import org.bukkit.inventory.MerchantInventory;
 public final class NpcRefreshService {
     public static final String OLD_TAG = "kenkoku_npc_old";
 
+    /** Counts of one update run. Files rejected during the reload are reported separately. */
+    public record RefreshResult(int updated, int failed, int missing, int rejectedFiles) {}
+
     private final NpcDefinitionRepository definitions;
     private final NpcSpawner spawner;
+    private final NpcPlacementRepository placements;
+    private final NpcRefreshLoader loader;
+    private final NpcReloadService reloader;
+    private final Supplier<List<? extends Player>> players;
 
-    public NpcRefreshService(NpcDefinitionRepository definitions, NpcSpawner spawner) {
+    public NpcRefreshService(NpcDefinitionRepository definitions, NpcSpawner spawner,
+            NpcPlacementRepository placements, NpcRefreshLoader loader, NpcReloadService reloader,
+            Supplier<List<? extends Player>> players) {
         this.definitions = Objects.requireNonNull(definitions);
         this.spawner = Objects.requireNonNull(spawner);
+        this.placements = Objects.requireNonNull(placements);
+        this.loader = Objects.requireNonNull(loader);
+        this.reloader = Objects.requireNonNull(reloader);
+        this.players = Objects.requireNonNull(players);
+    }
+
+    /**
+     * Runs one update: files into the database, then every recorded NPC is
+     * resolved, its screen closed and its definition respawned in place.
+     * An old NPC is removed only after its replacement was spawned, so a
+     * failed spawn keeps the old individual for the next run.
+     */
+    public RefreshResult refresh(Path directory, String format) throws IOException, SQLException {
+        var reload = reloader.reload(directory, format);
+        var present = new ArrayList<Entity>();
+        int missing = 0;
+        for (var result : loader.load(placements.placements()).join()) {
+            if (result.status() == NpcRefreshLoader.Status.READY) present.add(result.entity());
+            else if (result.status() == NpcRefreshLoader.Status.MISSING) missing++;
+        }
+        var old = markOld(present);
+        closeViews(old, players.get());
+        int updated = 0;
+        int failed = 0;
+        for (Entity entity : old) {
+            try {
+                if (respawn(List.of(entity)).isEmpty()) {
+                    failed++;
+                    continue;
+                }
+                placements.remove(entity.getUniqueId());
+                entity.remove();
+                updated++;
+            } catch (RuntimeException | SQLException e) {
+                failed++;
+            }
+        }
+        return new RefreshResult(updated, failed, missing, reload.failed().size());
     }
 
     /** Tags and returns the currently managed NPCs among the given entities of every world. */

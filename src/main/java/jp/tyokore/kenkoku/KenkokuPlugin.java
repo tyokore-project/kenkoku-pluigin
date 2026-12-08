@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku;
 
+import java.util.List;
 import java.util.Objects;
 import java.io.IOException;
 import java.sql.SQLException;
@@ -18,6 +19,11 @@ import jp.tyokore.kenkoku.presentation.point.PtsCommand;
 import jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand;
 import jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener;
 import jp.tyokore.kenkoku.presentation.npc.NpcPlacementListener;
+import jp.tyokore.kenkoku.presentation.npc.NpcUpdateCommand;
+import jp.tyokore.kenkoku.application.npc.DefinitionReferenceValidator;
+import jp.tyokore.kenkoku.application.npc.NpcRefreshService;
+import jp.tyokore.kenkoku.application.npc.NpcReloadService;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcRefreshLoader;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcPlacementRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
@@ -37,6 +43,7 @@ public class KenkokuPlugin extends JavaPlugin {
             PluginCommand pts = Objects.requireNonNull(getCommand("pts"), "Missing command in plugin.yml: pts");
             PluginCommand kbalance = Objects.requireNonNull(getCommand("kbalance"), "Missing command in plugin.yml: kbalance");
             PluginCommand npcspawn = Objects.requireNonNull(getCommand("npcspawn"), "Missing command in plugin.yml: npcspawn");
+            PluginCommand npcupdate = Objects.requireNonNull(getCommand("npcupdate"), "Missing command in plugin.yml: npcupdate");
             saveDefaultConfig();
             currencySettings = CurrencySettings.from(getConfig());
             pointManager = new TeleportPointManager(this);
@@ -53,8 +60,15 @@ public class KenkokuPlugin extends JavaPlugin {
             var npcPlacement = new NpcSpawnEggListener(npcDefinitions, new NpcSpawner());
             getServer().getPluginManager().registerEvents(npcPlacement, this);
             npcspawn.setExecutor(new NpcSpawnCommand(npcPlacement));
-            getServer().getPluginManager().registerEvents(
-                    new NpcPlacementListener(new NpcPlacementRepository(store), getLogger()), this);
+            var placementRepository = new NpcPlacementRepository(store);
+            getServer().getPluginManager().registerEvents(new NpcPlacementListener(placementRepository, getLogger()), this);
+            var npcReload = new NpcReloadService(npcDefinitions, new DefinitionReferenceValidator(npcDefinitions));
+            var npcRefresh = new NpcRefreshService(npcDefinitions, new NpcSpawner(), placementRepository,
+                    new NpcRefreshLoader(getServer()::getWorld), npcReload,
+                    () -> List.copyOf(getServer().getOnlinePlayers()));
+            npcupdate.setExecutor(new NpcUpdateCommand(npcRefresh,
+                    getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
+                    getConfig().getString("npc.format", "hocon")));
             getLogger().info("KenkokuPlugin enabled");
         } catch (IOException | SQLException | RuntimeException e) {
             closeStorage();

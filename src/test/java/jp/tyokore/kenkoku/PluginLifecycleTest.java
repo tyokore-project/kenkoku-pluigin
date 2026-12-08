@@ -29,6 +29,7 @@ class PluginLifecycleTest {
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("pts");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kbalance");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("npcspawn");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("npcupdate");
         return plugin;
     }
 
