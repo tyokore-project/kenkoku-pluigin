@@ -37,6 +37,11 @@ commands:
     usage: /kembed <acquire> <command...> | /kembed clear
     permission: kenkoku.item.admin
 
+  kcountry:
+    description: Manage countries and their kings
+    usage: /kcountry <create|rename> <ID> <name> | /kcountry king <add|remove> <ID> <UUID>
+    permission: kenkoku.country.admin
+
 permissions:
   kenkoku.balance.admin:
     description: Inspect and correct player balances
@@ -46,4 +51,7 @@ permissions:
     default: op
   kenkoku.item.admin:
     description: Give original items and edit their embedded commands
+    default: op
+  kenkoku.country.admin:
+    description: Manage countries, kings and nationalities
     default: op

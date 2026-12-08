@@ -1,0 +1,58 @@
+package jp.tyokore.kenkoku.presentation.country;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
+import org.bukkit.command.CommandSender;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+class CountryAdminCommandTest {
+    private final CountryRepository countries = mock(CountryRepository.class);
+    private final CountryAdminCommand command = new CountryAdminCommand(countries);
+    private final CommandSender sender = mock(CommandSender.class);
+
+    @Test void requiresPermission() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(false);
+
+        command.onCommand(sender, null, "kcountry", new String[] {"create", "1", "建国"});
+
+        verifyNoInteractions(countries);
+        verify(sender).sendMessage(contains("権限"));
+    }
+
+    @Test void createsAndRenamesCountries() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        var king = UUID.randomUUID();
+        when(countries.find(1)).thenReturn(Optional.of(new Country(1, "旧名", List.of(king))));
+
+        command.onCommand(sender, null, "kcountry", new String[] {"create", "2", "隣国"});
+        command.onCommand(sender, null, "kcountry", new String[] {"rename", "1", "新名"});
+
+        verify(countries).save(new Country(2, "隣国", List.of()));
+        verify(countries).save(new Country(1, "新名", List.of(king)));
+    }
+
+    @Test void rejectsDuplicatesAndMissingTargets() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        var king = UUID.randomUUID();
+        when(countries.find(1)).thenReturn(Optional.of(new Country(1, "建国", List.of(king))));
+        when(countries.find(99)).thenReturn(Optional.empty());
+        doThrow(new java.sql.SQLException("duplicate")).when(countries).save(new Country(3, "建国", List.of()));
+
+        command.onCommand(sender, null, "kcountry", new String[] {"king", "add", "1", king.toString()});
+        command.onCommand(sender, null, "kcountry", new String[] {"king", "remove", "1", UUID.randomUUID().toString()});
+        command.onCommand(sender, null, "kcountry", new String[] {"rename", "99", "名前"});
+        command.onCommand(sender, null, "kcountry", new String[] {"create", "3", "建国"});
+
+        verify(countries, never()).save(argThat(country -> country.kings().size() > 1));
+        verify(sender).sendMessage(contains("既に国王"));
+        verify(sender).sendMessage(contains("国王ではありません"));
+        verify(sender).sendMessage(contains("存在しない国"));
+        verify(sender).sendMessage(contains("保存に失敗"));
+    }
+}

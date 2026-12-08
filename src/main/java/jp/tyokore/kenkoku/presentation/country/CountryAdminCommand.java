@@ -1,0 +1,74 @@
+package jp.tyokore.kenkoku.presentation.country;
+
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+
+/** Operator management of countries and their kings. Player invitation UIs are out of the first release. */
+public final class CountryAdminCommand implements CommandExecutor {
+    public static final String PERMISSION = "kenkoku.country.admin";
+
+    private final CountryRepository countries;
+
+    public CountryAdminCommand(CountryRepository countries) {
+        this.countries = countries;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(PERMISSION)) {
+            sender.sendMessage("§c権限がありません。");
+            return true;
+        }
+        try {
+            if (args.length == 0) throw new IllegalArgumentException();
+            switch (args[0]) {
+                case "create" -> {
+                    if (args.length != 3) throw new IllegalArgumentException();
+                    countries.save(new Country(Integer.parseInt(args[1]), args[2], List.of()));
+                }
+                case "rename" -> {
+                    if (args.length != 3) throw new IllegalArgumentException();
+                    int id = Integer.parseInt(args[1]);
+                    var country = existing(id);
+                    countries.save(new Country(id, args[2], country.kings()));
+                }
+                case "king" -> {
+                    if (args.length != 4) throw new IllegalArgumentException();
+                    int id = Integer.parseInt(args[2]);
+                    var country = existing(id);
+                    var kings = new ArrayList<>(country.kings());
+                    UUID king = UUID.fromString(args[3]);
+                    if (args[1].equals("add")) {
+                        if (kings.contains(king)) throw new IllegalArgumentException("既に国王です: " + king);
+                        kings.add(king);
+                    } else if (args[1].equals("remove")) {
+                        if (!kings.remove(king)) throw new IllegalArgumentException("国王ではありません: " + king);
+                    } else {
+                        throw new IllegalArgumentException();
+                    }
+                    countries.save(new Country(id, country.name(), kings));
+                }
+                default -> throw new IllegalArgumentException();
+            }
+            sender.sendMessage("§a国を更新しました。");
+        } catch (IllegalArgumentException e) {
+            sender.sendMessage("§c" + (e.getMessage() == null
+                    ? "使い方: /kcountry <create|rename> <ID> <名前> | /kcountry king <add|remove> <ID> <UUID>"
+                    : e.getMessage()));
+        } catch (SQLException e) {
+            sender.sendMessage("§c国の保存に失敗しました。");
+        }
+        return true;
+    }
+
+    private Country existing(int id) throws SQLException {
+        return countries.find(id).orElseThrow(() -> new IllegalArgumentException("存在しない国 ID です: " + id));
+    }
+}

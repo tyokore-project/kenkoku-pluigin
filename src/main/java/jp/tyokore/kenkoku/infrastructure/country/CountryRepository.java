@@ -1,0 +1,106 @@
+package jp.tyokore.kenkoku.infrastructure.country;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
+
+/** Countries with their integer ID, name and possibly several kings. */
+public final class CountryRepository {
+    public record Country(int id, String name, List<UUID> kings) {
+        public Country {
+            if (id <= 0) throw new IllegalArgumentException("Country ID must be positive");
+            if (name == null || name.isBlank()) throw new IllegalArgumentException("Country name is required");
+            kings = List.copyOf(kings);
+            var unique = new LinkedHashSet<UUID>();
+            for (UUID king : kings) {
+                if (king == null || !unique.add(king)) {
+                    throw new IllegalArgumentException("Kings must be distinct players");
+                }
+            }
+        }
+    }
+
+    private final JdbcStore store;
+
+    public CountryRepository(JdbcStore store) throws SQLException {
+        this.store = Objects.requireNonNull(store);
+        store.execute(connection -> {
+            CountrySchema.create(connection);
+            return null;
+        });
+    }
+
+    /** Saves one country and replaces its king list. */
+    public void save(Country country) throws SQLException {
+        Objects.requireNonNull(country);
+        store.transaction(connection -> {
+            try (var statement = connection.prepareStatement(
+                    "INSERT INTO countries (id, name) VALUES (?, ?)"
+                            + store.dialect().upsert("id", "name = excluded.name"))) {
+                statement.setInt(1, country.id());
+                statement.setString(2, country.name());
+                statement.executeUpdate();
+            }
+            try (var statement = connection.prepareStatement("DELETE FROM country_kings WHERE country_id = ?")) {
+                statement.setInt(1, country.id());
+                statement.executeUpdate();
+            }
+            try (var statement = connection.prepareStatement(
+                    "INSERT INTO country_kings (country_id, player_uuid) VALUES (?, ?)")) {
+                for (UUID king : country.kings()) {
+                    statement.setInt(1, country.id());
+                    statement.setString(2, king.toString());
+                    statement.addBatch();
+                }
+                statement.executeBatch();
+            }
+            return null;
+        });
+    }
+
+    public Optional<Country> find(int id) throws SQLException {
+        if (id <= 0) throw new IllegalArgumentException("Country ID must be positive");
+        return store.execute(connection -> {
+            String name;
+            try (var statement = connection.prepareStatement("SELECT name FROM countries WHERE id = ?")) {
+                statement.setInt(1, id);
+                try (var result = statement.executeQuery()) {
+                    if (!result.next()) return Optional.empty();
+                    name = result.getString(1);
+                }
+            }
+            return Optional.of(new Country(id, name, kings(connection, id)));
+        });
+    }
+
+    public List<Country> all() throws SQLException {
+        return store.execute(connection -> {
+            var countries = new ArrayList<Country>();
+            try (var statement = connection.createStatement();
+                    var result = statement.executeQuery("SELECT id, name FROM countries ORDER BY id")) {
+                while (result.next()) {
+                    countries.add(new Country(result.getInt(1), result.getString(2), kings(connection, result.getInt(1))));
+                }
+            }
+            return countries;
+        });
+    }
+
+    private static List<UUID> kings(Connection connection, int countryId) throws SQLException {
+        var kings = new ArrayList<UUID>();
+        try (var statement = connection.prepareStatement(
+                "SELECT player_uuid FROM country_kings WHERE country_id = ? ORDER BY player_uuid")) {
+            statement.setInt(1, countryId);
+            try (var result = statement.executeQuery()) {
+                while (result.next()) kings.add(UUID.fromString(result.getString(1)));
+            }
+        }
+        return kings;
+    }
+}

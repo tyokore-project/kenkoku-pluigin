@@ -1,0 +1,26 @@
+package jp.tyokore.kenkoku.infrastructure.country;
+
+import java.sql.Connection;
+import java.sql.SQLException;
+
+final class CountrySchema {
+    private CountrySchema() {}
+
+    static void create(Connection connection) throws SQLException {
+        try (var statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS countries (
+                    id INTEGER PRIMARY KEY CHECK(id > 0),
+                    name VARCHAR(255) NOT NULL UNIQUE
+                )
+                """);
+            statement.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS country_kings (
+                    country_id INTEGER NOT NULL REFERENCES countries(id) ON DELETE CASCADE,
+                    player_uuid VARCHAR(36) NOT NULL,
+                    PRIMARY KEY (country_id, player_uuid)
+                )
+                """);
+        }
+    }
+}
