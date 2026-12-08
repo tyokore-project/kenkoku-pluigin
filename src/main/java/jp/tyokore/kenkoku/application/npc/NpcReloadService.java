@@ -1,0 +1,97 @@
+package jp.tyokore.kenkoku.application.npc;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
+import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition.Offer;
+import jp.tyokore.kenkoku.infrastructure.npc.CsvNpcReader;
+import jp.tyokore.kenkoku.infrastructure.npc.DefinitionIdAllocator;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionReader;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+
+/**
+ * Re-reads every NPC definition file and applies each valid NPC as a whole.
+ * One NPC's failure is reported without aborting the others, and a failing NPC
+ * is never partially stored. Keep one instance per server so allocated IDs are
+ * retained between reloads; restart persistence is not implemented yet.
+ */
+public final class NpcReloadService {
+    public record Failure(String file, String message) {}
+
+    public record ReloadResult(List<Integer> applied, List<Failure> failed) {
+        public ReloadResult {
+            applied = List.copyOf(applied);
+            failed = List.copyOf(failed);
+        }
+    }
+
+    private final NpcDefinitionRepository repository;
+    private final DefinitionReferenceValidator validator;
+    private final DefinitionIdAllocator allocator;
+    private final NpcDefinitionReader reader = new NpcDefinitionReader();
+    private final CsvNpcReader csvReader = new CsvNpcReader();
+
+    public NpcReloadService(NpcDefinitionRepository repository, DefinitionReferenceValidator validator)
+            throws SQLException {
+        this.repository = Objects.requireNonNull(repository);
+        this.validator = Objects.requireNonNull(validator);
+        this.allocator = new DefinitionIdAllocator(repository.knownIds());
+    }
+
+    public ReloadResult reload(Path directory, String format) throws IOException, SQLException {
+        var applied = new ArrayList<Integer>();
+        var failed = new ArrayList<Failure>();
+        for (Path file : files(directory, format)) {
+            try {
+                var resolved = resolve(read(file, format));
+                var problems = validator.validate(resolved);
+                if (!problems.isEmpty()) {
+                    failed.add(new Failure(file.getFileName().toString(), String.join("; ", problems)));
+                    continue;
+                }
+                repository.replace(resolved);
+                applied.add(resolved.id());
+            } catch (IOException | RuntimeException | SQLException e) {
+                failed.add(new Failure(file.getFileName().toString(), e.getMessage()));
+            }
+        }
+        return new ReloadResult(applied, failed);
+    }
+
+    private static List<Path> files(Path directory, String format) throws IOException {
+        try (var stream = Files.list(directory)) {
+            return stream.filter(Files::isRegularFile).filter(file -> matches(file, format)).sorted().toList();
+        }
+    }
+
+    // shortcut: the file extension convention is provisional; revisit with the server file layout.
+    private static boolean matches(Path file, String format) {
+        String name = file.getFileName().toString();
+        return switch (format) {
+            case "hocon" -> name.endsWith(".conf") || name.endsWith(".hocon");
+            case "json" -> name.endsWith(".json");
+            case "csv" -> name.endsWith(".csv");
+            default -> throw new IllegalArgumentException("Unknown NPC format " + format);
+        };
+    }
+
+    private NpcFileDefinition read(Path file, String format) throws IOException {
+        if (format.equals("csv")) return csvReader.read(file);
+        return reader.read(file, NpcDefinitionReader.Format.valueOf(format.toUpperCase(Locale.ROOT)));
+    }
+
+    // shortcut: an inline trade is identified by NPC name and slot; revisit if trades are renamed or moved.
+    private NpcFileDefinition resolve(NpcFileDefinition npc) {
+        int npcId = allocator.resolve("npc:" + npc.name(), npc.id());
+        var offers = npc.offers().stream().map(offer -> new Offer(
+                allocator.resolve("trade:" + npc.name() + ":" + offer.slot(), offer.tradeId()),
+                offer.slot(), offer.viewItemId(), offer.definition())).toList();
+        return new NpcFileDefinition(npcId, npc.name(), npc.type(), npc.skin(), npc.level(), npc.profession(), offers);
+    }
+}

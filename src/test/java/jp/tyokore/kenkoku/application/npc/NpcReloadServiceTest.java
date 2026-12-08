@@ -1,0 +1,69 @@
+package jp.tyokore.kenkoku.application.npc;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import jp.tyokore.kenkoku.application.npc.NpcReloadService.Failure;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import static org.junit.jupiter.api.Assertions.*;
+
+class NpcReloadServiceTest {
+    @TempDir Path directory;
+
+    @Test void appliesValidNpcsAndReportsInvalidOnesWithoutPartialUpdates() throws Exception {
+        Path files = Files.createDirectories(directory.resolve("npcs"));
+        Files.writeString(files.resolve("trader.conf"), """
+                id = 1
+                name = "Trader"
+                type = trade
+                trades = [
+                  { id = 5, slot = 0, view_item_id = "minecraft:emerald", title = "Quest", type = quest,
+                    costs = { currency = 10 }, rewards = { currency = 3 } }
+                ]
+                """);
+        Files.writeString(files.resolve("broken.conf"), """
+                id = 2
+                name = "Broken"
+                type = trade
+                trades = [
+                  { id = 9, slot = 0, view_item_id = "minecraft:paper", title = "Inline", type = sell, costs = { currency = 1 } },
+                  { id = 99, slot = 1, view_item_id = "minecraft:stick" }
+                ]
+                """);
+        try (var store = SqliteStore.open(directory)) {
+            var repository = new NpcDefinitionRepository(store);
+            var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
+
+            var result = service.reload(files, "hocon");
+
+            assertEquals(List.of(1), result.applied());
+            assertEquals(List.of("broken.conf"), result.failed().stream().map(Failure::file).toList());
+            assertEquals("Trader", repository.npc(1).orElseThrow().name());
+            assertTrue(repository.npc(2).isEmpty());
+            assertTrue(repository.trade(9).isEmpty());
+            assertTrue(repository.trade(5).isPresent());
+        }
+    }
+
+    @Test void keepsAllocatedIdsAcrossReloads() throws Exception {
+        Path files = Files.createDirectories(directory.resolve("npcs"));
+        Files.writeString(files.resolve("new.json"), """
+                { "name": "NewNpc", "type": "trade",
+                  "trades": [ { "slot": 0, "view_item_id": "minecraft:emerald", "title": "Quest", "type": "quest",
+                                "costs": { "currency": 1 } } ] }
+                """);
+        try (var store = SqliteStore.open(directory)) {
+            var repository = new NpcDefinitionRepository(store);
+            var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
+
+            assertEquals(List.of(1), service.reload(files, "json").applied());
+            assertEquals(List.of(1), service.reload(files, "json").applied());
+
+            assertEquals(List.of(1, 2), repository.knownIds());
+            assertEquals(2, repository.npc(1).orElseThrow().offers().getFirst().tradeId());
+        }
+    }
+}

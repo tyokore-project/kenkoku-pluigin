@@ -143,6 +143,18 @@ public final class NpcDefinitionRepository {
         return store.execute(connection -> Optional.ofNullable(trade(connection, id)));
     }
 
+    /** Every NPC and trade ID currently stored, for seeding {@link DefinitionIdAllocator}. */
+    public List<Integer> knownIds() throws SQLException {
+        return store.execute(connection -> {
+            var ids = new ArrayList<Integer>();
+            try (var statement = connection.createStatement();
+                    var result = statement.executeQuery("SELECT id FROM npcs UNION SELECT id FROM trades ORDER BY id")) {
+                while (result.next()) ids.add(result.getInt(1));
+            }
+            return ids;
+        });
+    }
+
     private static void saveTrade(Connection connection, int id, TradeFileDefinition trade) throws SQLException {
         try (var statement = connection.prepareStatement(
                 "INSERT INTO trades (id, title, type, currency_cost, currency_reward, completion_limit) VALUES (?, ?, ?, ?, ?, ?)")) {
