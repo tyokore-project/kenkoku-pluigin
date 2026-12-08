@@ -29,36 +29,77 @@ public final class NpcDefinitionRepository {
      * IDs must already be resolved; a referenced trade must exist.
      */
     public void save(NpcFileDefinition npc) throws SQLException {
+        requireResolved(npc);
+        store.transaction(connection -> {
+            try (var statement = connection.prepareStatement(
+                    "INSERT INTO npcs (id, name, type, skin, level, profession) VALUES (?, ?, ?, ?, ?, ?)")) {
+                bindNpc(statement, npc);
+                statement.executeUpdate();
+            }
+            for (Offer offer : npc.offers()) {
+                if (offer.definition() != null) saveTrade(connection, offer.tradeId(), offer.definition());
+                insertOffer(connection, npc.id(), offer);
+            }
+            return null;
+        });
+    }
+
+    /**
+     * Replaces one NPC's row and offers atomically. Other NPCs, trades no longer
+     * referenced, balances and quest counts are left untouched. An inline trade
+     * that already exists is overwritten; conflicts are reported by
+     * DefinitionReferenceValidator before this is called.
+     */
+    public void replace(NpcFileDefinition npc) throws SQLException {
+        requireResolved(npc);
+        store.transaction(connection -> {
+            try (var statement = connection.prepareStatement("""
+                    INSERT INTO npcs (id, name, type, skin, level, profession) VALUES (?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(id) DO UPDATE SET name = excluded.name, type = excluded.type,
+                        skin = excluded.skin, level = excluded.level, profession = excluded.profession
+                    """)) {
+                bindNpc(statement, npc);
+                statement.executeUpdate();
+            }
+            try (var statement = connection.prepareStatement("DELETE FROM npc_offers WHERE npc_id = ?")) {
+                statement.setInt(1, npc.id());
+                statement.executeUpdate();
+            }
+            for (Offer offer : npc.offers()) {
+                if (offer.definition() != null) upsertTrade(connection, offer.tradeId(), offer.definition());
+                insertOffer(connection, npc.id(), offer);
+            }
+            return null;
+        });
+    }
+
+    private static void requireResolved(NpcFileDefinition npc) {
         Objects.requireNonNull(npc);
         if (npc.id() == null) throw new IllegalArgumentException("NPC definition requires an assigned ID");
         for (Offer offer : npc.offers()) {
             if (offer.tradeId() == null) throw new IllegalArgumentException("Trade IDs must be resolved before saving");
         }
-        store.transaction(connection -> {
-            try (var statement = connection.prepareStatement(
-                    "INSERT INTO npcs (id, name, type, skin, level, profession) VALUES (?, ?, ?, ?, ?, ?)")) {
-                statement.setInt(1, npc.id());
-                statement.setString(2, npc.name());
-                statement.setString(3, npc.type().name());
-                statement.setString(4, npc.skin());
-                statement.setInt(5, npc.level());
-                statement.setString(6, npc.profession());
-                statement.executeUpdate();
-            }
-            for (Offer offer : npc.offers()) {
-                if (offer.definition() != null) saveTrade(connection, offer.tradeId(), offer.definition());
-                try (var statement = connection.prepareStatement(
-                        "INSERT INTO npc_offers (npc_id, slot, trade_id, view_item_id, inline) VALUES (?, ?, ?, ?, ?)")) {
-                    statement.setInt(1, npc.id());
-                    statement.setInt(2, offer.slot());
-                    statement.setInt(3, offer.tradeId());
-                    statement.setString(4, offer.viewItemId());
-                    statement.setInt(5, offer.definition() != null ? 1 : 0);
-                    statement.executeUpdate();
-                }
-            }
-            return null;
-        });
+    }
+
+    private static void bindNpc(java.sql.PreparedStatement statement, NpcFileDefinition npc) throws SQLException {
+        statement.setInt(1, npc.id());
+        statement.setString(2, npc.name());
+        statement.setString(3, npc.type().name());
+        statement.setString(4, npc.skin());
+        statement.setInt(5, npc.level());
+        statement.setString(6, npc.profession());
+    }
+
+    private static void insertOffer(Connection connection, int npcId, Offer offer) throws SQLException {
+        try (var statement = connection.prepareStatement(
+                "INSERT INTO npc_offers (npc_id, slot, trade_id, view_item_id, inline) VALUES (?, ?, ?, ?, ?)")) {
+            statement.setInt(1, npcId);
+            statement.setInt(2, offer.slot());
+            statement.setInt(3, offer.tradeId());
+            statement.setString(4, offer.viewItemId());
+            statement.setInt(5, offer.definition() != null ? 1 : 0);
+            statement.executeUpdate();
+        }
     }
 
     public Optional<NpcFileDefinition> npc(int id) throws SQLException {
@@ -112,6 +153,32 @@ public final class NpcDefinitionRepository {
             statement.setLong(5, trade.currencyReward());
             statement.setObject(6, trade.limit());
             statement.executeUpdate();
+        }
+        saveItems(connection, "trade_cost_items", id, trade.costs().items());
+        saveItems(connection, "trade_reward_items", id, trade.itemRewards());
+    }
+
+    private static void upsertTrade(Connection connection, int id, TradeFileDefinition trade) throws SQLException {
+        try (var statement = connection.prepareStatement("""
+                INSERT INTO trades (id, title, type, currency_cost, currency_reward, completion_limit)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(id) DO UPDATE SET title = excluded.title, type = excluded.type,
+                    currency_cost = excluded.currency_cost, currency_reward = excluded.currency_reward,
+                    completion_limit = excluded.completion_limit
+                """)) {
+            statement.setInt(1, id);
+            statement.setString(2, trade.title());
+            statement.setString(3, trade.type().name());
+            statement.setLong(4, trade.costs().currencyCost());
+            statement.setLong(5, trade.currencyReward());
+            statement.setObject(6, trade.limit());
+            statement.executeUpdate();
+        }
+        for (String table : List.of("trade_cost_items", "trade_reward_items")) {
+            try (var statement = connection.prepareStatement("DELETE FROM " + table + " WHERE trade_id = ?")) {
+                statement.setInt(1, id);
+                statement.executeUpdate();
+            }
         }
         saveItems(connection, "trade_cost_items", id, trade.costs().items());
         saveItems(connection, "trade_reward_items", id, trade.itemRewards());
