@@ -64,11 +64,33 @@ public final class CountryRepository {
         });
     }
 
+    /** Logical deletion: the row and its kings stay, but the country is no longer active. */
+    public void delete(int id) throws SQLException {
+        if (id <= 0) throw new IllegalArgumentException("Country ID must be positive");
+        store.execute(connection -> {
+            try (var statement = connection.prepareStatement("UPDATE countries SET deleted = 1 WHERE id = ?")) {
+                statement.setInt(1, id);
+                statement.executeUpdate();
+            }
+            return null;
+        });
+    }
+
     public Optional<Country> find(int id) throws SQLException {
+        return find(id, false);
+    }
+
+    /** Including logically deleted countries, for history and inspection. */
+    public Optional<Country> findAny(int id) throws SQLException {
+        return find(id, true);
+    }
+
+    private Optional<Country> find(int id, boolean includeDeleted) throws SQLException {
         if (id <= 0) throw new IllegalArgumentException("Country ID must be positive");
         return store.execute(connection -> {
             String name;
-            try (var statement = connection.prepareStatement("SELECT name FROM countries WHERE id = ?")) {
+            try (var statement = connection.prepareStatement("SELECT name FROM countries WHERE id = ?"
+                    + (includeDeleted ? "" : " AND deleted = 0"))) {
                 statement.setInt(1, id);
                 try (var result = statement.executeQuery()) {
                     if (!result.next()) return Optional.empty();
@@ -83,7 +105,7 @@ public final class CountryRepository {
         return store.execute(connection -> {
             var countries = new ArrayList<Country>();
             try (var statement = connection.createStatement();
-                    var result = statement.executeQuery("SELECT id, name FROM countries ORDER BY id")) {
+                    var result = statement.executeQuery("SELECT id, name FROM countries WHERE deleted = 0 ORDER BY id")) {
                 while (result.next()) {
                     countries.add(new Country(result.getInt(1), result.getString(2), kings(connection, result.getInt(1))));
                 }

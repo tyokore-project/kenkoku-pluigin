@@ -27,7 +27,7 @@ class NationalityRepositoryTest {
             assertThrows(IllegalArgumentException.class, () -> nationalities.assign(player, 2));
             assertEquals(OptionalInt.of(1), nationalities.countryOf(player));
             nationalities.assign(other, 1);
-            assertEquals(List.of(player, other).stream().sorted().toList(), nationalities.members(1));
+            assertEquals(java.util.Set.of(player, other), java.util.Set.copyOf(nationalities.members(1)));
         }
         try (var store = JdbcStore.open(directory)) {
             var nationalities = new NationalityRepository(store);

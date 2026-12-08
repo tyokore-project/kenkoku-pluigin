@@ -11,7 +11,8 @@ final class CountrySchema {
             statement.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS countries (
                     id INTEGER PRIMARY KEY CHECK(id > 0),
-                    name VARCHAR(255) NOT NULL UNIQUE
+                    name VARCHAR(255) NOT NULL UNIQUE,
+                    deleted INTEGER NOT NULL DEFAULT 0 CHECK(deleted IN (0, 1))
                 )
                 """);
             statement.executeUpdate("""
