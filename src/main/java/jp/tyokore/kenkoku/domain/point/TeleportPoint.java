@@ -1,30 +1,25 @@
 package jp.tyokore.kenkoku.domain.point;
 
-public class TeleportPoint {
-    private final String name;
-    private final double x, y, z;
-    private final String world;
-    private final String country; // null for world/global
-
-    public TeleportPoint(String name, double x, double y, double z, String world, String country) {
-        this.name = name;
-        this.x = x;
-        this.y = y;
-        this.z = z;
-        this.world = world;
-        this.country = country;
+/**
+ * A saved teleport destination. World and dimension are kept apart from the
+ * coordinates, so the same coordinates in another world are a different point.
+ */
+public record TeleportPoint(String name, String world, String dimension,
+                            double x, double y, double z, float yaw, float pitch, Integer countryId) {
+    public TeleportPoint {
+        if (name == null || name.isBlank()) throw new IllegalArgumentException("Point name is required");
+        if (world == null || world.isBlank()) throw new IllegalArgumentException("World name is required");
+        if (dimension == null || !dimension.matches("[a-z0-9_.-]+:[a-z0-9_./-]+")) {
+            throw new IllegalArgumentException("Dimension must be a namespaced key");
+        }
+        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)
+                || !Float.isFinite(yaw) || !Float.isFinite(pitch)) {
+            throw new IllegalArgumentException("Point coordinates must be finite");
+        }
+        if (countryId != null && countryId <= 0) throw new IllegalArgumentException("Country ID must be positive");
     }
 
-    public String getName() {
-        return name;
+    public boolean in(String world, String dimension) {
+        return this.world.equals(world) && this.dimension.equals(dimension);
     }
-
-    public double getX() { return x; }
-    public double getY() { return y; }
-    public double getZ() { return z; }
-    public String getWorld() { return world; }
-    public String getCountry() { return country; }
-
-    // Location creation is handled by the manager using plugin reference
-    public String worldName() { return world; }
 }

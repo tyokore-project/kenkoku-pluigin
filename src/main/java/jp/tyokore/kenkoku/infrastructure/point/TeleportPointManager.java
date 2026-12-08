@@ -37,11 +37,15 @@ public class TeleportPointManager {
     }
     
     public void savePoint(TeleportPoint point) {
-        pointsConfig.set("points." + point.getName() + ".world", point.getWorld());
-        pointsConfig.set("points." + point.getName() + ".x", point.getX());
-        pointsConfig.set("points." + point.getName() + ".y", point.getY());
-        pointsConfig.set("points." + point.getName() + ".z", point.getZ());
-        pointsConfig.set("points." + point.getName() + ".country", point.getCountry());
+        String prefix = "points." + point.name();
+        pointsConfig.set(prefix + ".world", point.world());
+        pointsConfig.set(prefix + ".dimension", point.dimension());
+        pointsConfig.set(prefix + ".x", point.x());
+        pointsConfig.set(prefix + ".y", point.y());
+        pointsConfig.set(prefix + ".z", point.z());
+        pointsConfig.set(prefix + ".yaw", point.yaw());
+        pointsConfig.set(prefix + ".pitch", point.pitch());
+        pointsConfig.set(prefix + ".country", point.countryId());
         try {
             pointsConfig.save(pointsFile);
         } catch (Exception e) {
@@ -54,21 +58,26 @@ public class TeleportPointManager {
             return null;
         }
         
-        String world = pointsConfig.getString("points." + pointName + ".world");
-        double x = pointsConfig.getDouble("points." + pointName + ".x");
-        double y = pointsConfig.getDouble("points." + pointName + ".y");
-        double z = pointsConfig.getDouble("points." + pointName + ".z");
-        String country = pointsConfig.getString("points." + pointName + ".country");
-        
-        return new TeleportPoint(pointName, x, y, z, world, country);
+        String prefix = "points." + pointName;
+        String world = pointsConfig.getString(prefix + ".world");
+        String dimension = pointsConfig.getString(prefix + ".dimension", "minecraft:overworld");
+        double x = pointsConfig.getDouble(prefix + ".x");
+        double y = pointsConfig.getDouble(prefix + ".y");
+        double z = pointsConfig.getDouble(prefix + ".z");
+        float yaw = (float) pointsConfig.getDouble(prefix + ".yaw", 0);
+        float pitch = (float) pointsConfig.getDouble(prefix + ".pitch", 0);
+        Integer countryId = pointsConfig.contains(prefix + ".country")
+                ? pointsConfig.getInt(prefix + ".country") : null;
+
+        return new TeleportPoint(pointName, world, dimension, x, y, z, yaw, pitch, countryId);
     }
     
     // Create a Location from a TeleportPoint using the plugin
     public Location toLocation(TeleportPoint point) {
-        Bukkit.getLogger().info("Creating location for point: " + point.getName());
+        Bukkit.getLogger().info("Creating location for point: " + point.name());
         return new Location(
-            Bukkit.getServer().getWorld(point.getWorld()),
-            point.getX(), point.getY(), point.getZ()
+            Bukkit.getServer().getWorld(point.world()),
+            point.x(), point.y(), point.z(), point.yaw(), point.pitch()
         );
     }
     

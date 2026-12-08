@@ -9,8 +9,9 @@ commands:
     description: Teleport to a saved point
     usage: /ptp <point_name>
   pts:
-    description: Save a teleport point
-    usage: /pts <point_name>
+    description: Save, update or remove a teleport point (operators only)
+    usage: /pts <point_name> [country ID] | /pts remove <point_name>
+    permission: kenkoku.point.admin
 
   kbalance:
     description: Inspect or correct a common currency balance
@@ -59,4 +60,7 @@ permissions:
     default: op
   kenkoku.country.admin:
     description: Manage countries, kings and nationalities
+    default: op
+  kenkoku.point.admin:
+    description: Manage teleport points
     default: op

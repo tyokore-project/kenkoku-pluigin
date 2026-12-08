@@ -37,6 +37,7 @@ import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcPlacementRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointManager;
+import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
 
 public class KenkokuPlugin extends JavaPlugin {
     private TeleportPointManager pointManager;
@@ -67,7 +68,7 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(balanceListener, this);
             getServer().getOnlinePlayers().forEach(balanceListener::initialize);
             ptp.setExecutor(new PtpCommand(pointManager));
-            pts.setExecutor(new PtsCommand(pointManager));
+            pts.setExecutor(new PtsCommand(new TeleportPointRepository(store)));
             kbalance.setExecutor(new BalanceAdminCommand(balances, balanceService, currencySettings, getLogger()));
             var npcDefinitions = new NpcDefinitionRepository(store);
             var npcPlacement = new NpcSpawnEggListener(npcDefinitions, new NpcSpawner());
