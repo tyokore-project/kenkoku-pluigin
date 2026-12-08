@@ -67,8 +67,9 @@ public class KenkokuPlugin extends JavaPlugin {
             PlayerBalanceListener balanceListener = new PlayerBalanceListener(balances, getLogger());
             getServer().getPluginManager().registerEvents(balanceListener, this);
             getServer().getOnlinePlayers().forEach(balanceListener::initialize);
-            ptp.setExecutor(new PtpCommand(pointManager));
-            pts.setExecutor(new PtsCommand(new TeleportPointRepository(store)));
+            var pointRepository = new TeleportPointRepository(store);
+            ptp.setExecutor(new PtpCommand(pointRepository));
+            pts.setExecutor(new PtsCommand(pointRepository));
             kbalance.setExecutor(new BalanceAdminCommand(balances, balanceService, currencySettings, getLogger()));
             var npcDefinitions = new NpcDefinitionRepository(store);
             var npcPlacement = new NpcSpawnEggListener(npcDefinitions, new NpcSpawner());
