@@ -19,7 +19,7 @@ import org.mockito.MockedStatic;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms.ItemAmount;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
-import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import static jp.tyokore.kenkoku.infrastructure.item.TestItems.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -34,7 +34,7 @@ class TradeInventoryTest {
     @AfterEach void closeServer() { server.close(); }
 
     private record Context(Player player, PlayerInventory inventory, BalanceRepository balances, TradeService service) {}
-    private Context context(SqliteStore store, ItemStack... items) throws Exception {
+    private Context context(JdbcStore store, ItemStack... items) throws Exception {
         var inventory = inventory(items);
         var player = mock(Player.class);
         when(player.getUniqueId()).thenReturn(UUID.randomUUID());
@@ -48,7 +48,7 @@ class TradeInventoryTest {
     }
 
     @Test void consumesAcrossStacksAndGivesRewardUsingCommonDelivery() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var c = context(store, stack(Material.STONE, 2, null), stack(Material.STONE, 3, null), stack(Material.GOLD_INGOT, 1, null));
             assertEquals(TradeService.Result.SUCCESS, c.service.execute(c.player, terms(20, 4), 5, List.of(stack(Material.DIAMOND, 1, null))));
             assertEquals(85, c.balances.get(c.player.getUniqueId()));
@@ -61,7 +61,7 @@ class TradeInventoryTest {
     }
 
     @Test void questLimitIsSharedAcrossNpcsAndLeavesNormalTradesUnlimited() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var c = context(store, stack(Material.STONE, 4, null));
             var first = new TradeRequest(c.player, UUID.randomUUID(), 1, 11);
             var otherNpc = new TradeRequest(c.player, UUID.randomUUID(), 2, 11);
@@ -85,7 +85,7 @@ class TradeInventoryTest {
     }
 
     @Test void questLosingALateRaceRestoresPaymentItems() throws Exception {
-        try (var store = SqliteStore.open(directory); var other = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory); var other = JdbcStore.open(directory)) {
             var c = context(store, stack(Material.STONE, 4, null));
             UUID playerId = c.player.getUniqueId();
             var competing = new BalanceRepository(other);
@@ -107,7 +107,7 @@ class TradeInventoryTest {
     }
 
     @Test void failedValidationConsumesNothing() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var c = context(store, stack(Material.STONE, 4, null));
             assertEquals(TradeService.Result.INSUFFICIENT_BALANCE, c.service.execute(c.player, terms(101, 4), 0, List.of()));
             assertEquals(TradeService.Result.INSUFFICIENT_ITEMS, c.service.execute(c.player, terms(0, 5), 0, List.of()));
@@ -118,7 +118,7 @@ class TradeInventoryTest {
     }
 
     @Test void failedSaveRestoresPaymentItemsAndGivesNoRewards() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var c = context(store, stack(Material.STONE, 4, null), stack(Material.GOLD_INGOT, 1, null));
             store.execute(connection -> {
                 try (var statement = connection.createStatement()) {
@@ -135,7 +135,7 @@ class TradeInventoryTest {
     }
 
     @Test void balanceRaceAndOverflowRestoreItems() throws Exception {
-        try (var store = SqliteStore.open(directory); var other = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory); var other = JdbcStore.open(directory)) {
             var c = context(store, stack(Material.STONE, 4, null));
             var racing = spy(c.balances);
             var external = new BalanceRepository(other);
@@ -154,7 +154,7 @@ class TradeInventoryTest {
     }
 
     @Test void overflowRewardIsDroppedAtThePlayerLocation() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var c = context(store, stack(Material.STONE, 4, null));
             var world = mock(World.class);
             var location = new Location(world, 1, 2, 3);
@@ -169,7 +169,7 @@ class TradeInventoryTest {
     }
 
     @Test void deliveryFailureIsDistinctFromUncommittedPaymentAndIsNotRefundedBlindly() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var c = context(store, stack(Material.STONE, 4, null));
             var world = mock(World.class);
             var location = new Location(world, 1, 2, 3);
@@ -183,7 +183,7 @@ class TradeInventoryTest {
     }
 
     @Test void rejectsInvalidRewardsAndOffThreadUseBeforeChangingState() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var c = context(store, stack(Material.STONE, 4, null));
             assertThrows(IllegalArgumentException.class, () -> c.service.execute(c.player, terms(20, 1), -1, List.of()));
             assertThrows(IllegalArgumentException.class, () -> c.service.execute(c.player, terms(20, 1), 0, List.of(stack(Material.DIAMOND, 0, null))));
@@ -196,7 +196,7 @@ class TradeInventoryTest {
     }
 
     @Test void uncertainCommitDoesNotRestorePaymentOrAttemptRewards() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var c = context(store, stack(Material.STONE, 4, null));
             var uncertain = spy(c.balances);
             UUID playerId = c.player.getUniqueId();
@@ -214,7 +214,7 @@ class TradeInventoryTest {
     }
 
     @Test void staleInventoryDoesNotChargeAndDoesNotOverwriteUnrelatedItems() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var c = context(store, stack(Material.STONE, 4, null));
             var changing = spy(c.balances);
             UUID playerId = c.player.getUniqueId();
@@ -229,7 +229,7 @@ class TradeInventoryTest {
     }
 
     @Test void inventoryApiFailureBeforePaymentDoesNotCharge() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var c = context(store, stack(Material.STONE, 4, null));
             var failure = new IllegalStateException("inventory write failed");
             doThrow(failure).doNothing().when(c.inventory).setStorageContents(any(ItemStack[].class));

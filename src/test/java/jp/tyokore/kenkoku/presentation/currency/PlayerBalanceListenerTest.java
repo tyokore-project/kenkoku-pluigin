@@ -6,7 +6,7 @@ import java.nio.file.Path;
 import java.util.UUID;
 import java.util.logging.Logger;
 import java.util.logging.Level;
-import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.junit.jupiter.api.Test;
@@ -18,7 +18,7 @@ class PlayerBalanceListenerTest {
     @TempDir Path directory;
 
     @Test void firstJoinStartsAtZeroAndRejoinPreservesBalance() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var balances = new BalanceRepository(store);
             var listener = new PlayerBalanceListener(balances, mock(Logger.class));
             Player player = mock(Player.class);

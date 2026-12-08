@@ -6,29 +6,28 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.Objects;
 import java.util.UUID;
-import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
+import jp.tyokore.kenkoku.infrastructure.storage.SqlDialect;
 
 public final class BalanceRepository {
-    private final SqliteStore store;
+    private final JdbcStore store;
 
-    public BalanceRepository(SqliteStore store) throws SQLException {
+    public BalanceRepository(JdbcStore store) throws SQLException {
         this.store = Objects.requireNonNull(store);
         store.execute(connection -> {
             try (var statement = connection.createStatement()) {
                 statement.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS balances (
-                        player_uuid TEXT PRIMARY KEY,
-                        amount INTEGER NOT NULL CHECK(amount >= 0)
-                    ) STRICT
-                    """);
+                        player_uuid VARCHAR(36) PRIMARY KEY,
+                        amount BIGINT NOT NULL CHECK(amount >= 0)
+                    )""");
                 statement.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS quest_counts (
-                        player_uuid TEXT NOT NULL,
+                        player_uuid VARCHAR(36) NOT NULL,
                         trade_id INTEGER NOT NULL CHECK(trade_id > 0),
                         completions INTEGER NOT NULL CHECK(completions > 0),
                         PRIMARY KEY (player_uuid, trade_id)
-                    ) STRICT
-                    """);
+                    )""");
             }
             return null;
         });
@@ -49,13 +48,14 @@ public final class BalanceRepository {
     public void initialize(UUID player) throws SQLException {
         Objects.requireNonNull(player);
         store.execute(connection -> {
-            initialize(connection, player);
+            initialize(connection, player, store.dialect());
             return null;
         });
     }
 
-    private static void initialize(Connection connection, UUID player) throws SQLException {
-        try (var statement = connection.prepareStatement("INSERT INTO balances VALUES (?, 0) ON CONFLICT DO NOTHING")) {
+    private static void initialize(Connection connection, UUID player, SqlDialect dialect) throws SQLException {
+        try (var statement = connection.prepareStatement(
+                dialect.insertIgnoringDuplicates("INSERT INTO balances VALUES (?, 0)"))) {
             statement.setString(1, player.toString());
             statement.executeUpdate();
         }
@@ -65,10 +65,8 @@ public final class BalanceRepository {
         Objects.requireNonNull(player);
         AmountValidator.requireNonNegative(amount);
         store.execute(connection -> {
-            try (var statement = connection.prepareStatement("""
-                    INSERT INTO balances VALUES (?, ?)
-                    ON CONFLICT(player_uuid) DO UPDATE SET amount = excluded.amount
-                    """)) {
+            try (var statement = connection.prepareStatement(
+                    "INSERT INTO balances VALUES (?, ?)" + store.dialect().upsert("player_uuid", "amount = excluded.amount"))) {
                 statement.setString(1, player.toString());
                 statement.setLong(2, amount);
                 statement.executeUpdate();
@@ -80,16 +78,19 @@ public final class BalanceRepository {
     public boolean deposit(UUID player, long amount) throws SQLException {
         Objects.requireNonNull(player);
         AmountValidator.requireNonNegative(amount);
+        if (amount == 0) return true;
+        boolean mysql = store.dialect() == SqlDialect.MYSQL;
         return store.execute(connection -> {
-            try (var statement = connection.prepareStatement("""
-                    INSERT INTO balances VALUES (?, ?)
-                    ON CONFLICT(player_uuid) DO UPDATE SET amount = balances.amount + excluded.amount
-                    WHERE balances.amount <= ?
-                    """)) {
+            String sql = mysql
+                    ? "INSERT INTO balances VALUES (?, ?) ON DUPLICATE KEY UPDATE amount = IF(amount <= ?, amount + VALUES(amount), amount)"
+                    : "INSERT INTO balances VALUES (?, ?) ON CONFLICT(player_uuid) DO UPDATE SET amount = balances.amount + excluded.amount WHERE balances.amount <= ?";
+            try (var statement = connection.prepareStatement(sql)) {
                 statement.setString(1, player.toString());
                 statement.setLong(2, amount);
                 statement.setLong(3, Long.MAX_VALUE - amount);
-                return statement.executeUpdate() == 1;
+                int rows = statement.executeUpdate();
+                // MySQL reports 1 for an insert, 2 for an update and 0 for an unchanged row.
+                return mysql ? rows != 0 : rows == 1;
             }
         });
     }
@@ -123,7 +124,7 @@ public final class BalanceRepository {
         initialize(player);
         try {
             return store.transaction(connection -> applySettlement(connection, player, cost, reward));
-        } catch (SqliteStore.UncertainTransactionException failure) {
+        } catch (JdbcStore.UncertainTransactionException failure) {
             throw new SettlementUncertainException(failure);
         }
     }
@@ -143,21 +144,24 @@ public final class BalanceRepository {
         AmountValidator.requireNonNegative(reward);
         try {
             return store.transaction(connection -> {
-                // Acquire the write lock before reading the count, including across SQLite connections.
-                initialize(connection, player);
+                // Acquire the write lock before reading the count, including across connections.
+                initialize(connection, player, store.dialect());
                 if (questCount(connection, player, tradeId) >= limit) return QuestSettlement.LIMIT_REACHED;
                 if (!applySettlement(connection, player, cost, reward)) return QuestSettlement.BALANCE_REJECTED;
-                try (var statement = connection.prepareStatement("""
-                        INSERT INTO quest_counts (player_uuid, trade_id, completions) VALUES (?, ?, 1)
-                        ON CONFLICT(player_uuid, trade_id) DO UPDATE SET completions = completions + 1
-                        """)) {
+                // PostgreSQL needs the target row qualified; SQLite and MySQL reject that form.
+                String increment = store.dialect() == SqlDialect.POSTGRESQL
+                        ? "completions = quest_counts.completions + 1" : "completions = completions + 1";
+                try (var statement = connection.prepareStatement(
+                        "INSERT INTO quest_counts (player_uuid, trade_id, completions) VALUES (?, ?, 1)"
+                                + store.dialect().upsert("player_uuid, trade_id", increment))) {
                     statement.setString(1, player.toString());
                     statement.setInt(2, tradeId);
-                    if (statement.executeUpdate() != 1) throw new SQLException("Quest completion was not saved");
+                    // MySQL reports 2 for a changed update, so only zero rows is a failure.
+                    if (statement.executeUpdate() < 1) throw new SQLException("Quest completion was not saved");
                 }
                 return QuestSettlement.SETTLED;
             });
-        } catch (SqliteStore.UncertainTransactionException failure) {
+        } catch (JdbcStore.UncertainTransactionException failure) {
             throw new SettlementUncertainException(failure);
         }
     }

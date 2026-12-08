@@ -9,7 +9,7 @@ import jp.tyokore.kenkoku.domain.trade.TradeFileDefinition.Type;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms.ItemAmount;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
-import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
@@ -23,7 +23,7 @@ class DefinitionReferenceValidatorTest {
             new TradeTerms(1, List.of()), 1, List.of(), null);
 
     @Test void reportsOnlyMissingOrConflictingReferences() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var validator = new DefinitionReferenceValidator(repository);
             repository.save(new NpcFileDefinition(1, "Owner", NpcFileDefinition.Type.TRADE, null, 1, null,

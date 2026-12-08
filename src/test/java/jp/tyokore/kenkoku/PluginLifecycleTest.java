@@ -59,7 +59,7 @@ class PluginLifecycleTest {
         plugin.onDisable();
         plugin.onDisable();
         assertThrows(java.sql.SQLException.class, () -> balances.get(player.getUniqueId()));
-        try (var reopened = jp.tyokore.kenkoku.infrastructure.storage.SqliteStore.open(directory.resolve("data"))) {
+        try (var reopened = jp.tyokore.kenkoku.infrastructure.storage.JdbcStore.open(directory.resolve("data"))) {
             assertEquals(17, new jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository(reopened).get(player.getUniqueId()));
         }
     }

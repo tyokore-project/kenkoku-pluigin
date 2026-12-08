@@ -6,7 +6,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository.QuestSettlement;
-import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
@@ -16,7 +16,7 @@ class QuestCountRepositoryTest {
 
     @Test void countsAreScopedToPlayerAndTradeAndSurviveReopening() throws Exception {
         UUID player = UUID.randomUUID();
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var balances = new BalanceRepository(store);
             assertEquals(QuestSettlement.SETTLED, balances.settleQuest(player, 7, 2, 0, 10));
             assertEquals(QuestSettlement.BALANCE_REJECTED, balances.settleQuest(player, 7, 2, 11, 50));
@@ -24,7 +24,7 @@ class QuestCountRepositoryTest {
             assertEquals(0, balances.questCount(player, 8));
             assertEquals(0, balances.questCount(UUID.randomUUID(), 7));
         }
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var balances = new BalanceRepository(store);
             assertEquals(1, balances.questCount(player, 7));
             assertEquals(10, balances.get(player));
@@ -33,7 +33,7 @@ class QuestCountRepositoryTest {
 
     @Test void competingConnectionsShareTheLastCompletionAndNeverDoubleCredit() throws Exception {
         UUID player = UUID.randomUUID();
-        try (var first = SqliteStore.open(directory); var second = SqliteStore.open(directory);
+        try (var first = JdbcStore.open(directory); var second = JdbcStore.open(directory);
                 var pool = Executors.newFixedThreadPool(2)) {
             var one = new BalanceRepository(first);
             var two = new BalanceRepository(second);
@@ -51,7 +51,7 @@ class QuestCountRepositoryTest {
 
     @Test void failureSavingTheCountRollsBackCurrencyToo() throws Exception {
         UUID player = UUID.randomUUID();
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var balances = new BalanceRepository(store);
             balances.set(player, 10);
             store.execute(connection -> {

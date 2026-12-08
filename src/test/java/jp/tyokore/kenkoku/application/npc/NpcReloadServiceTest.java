@@ -5,7 +5,7 @@ import java.nio.file.Path;
 import java.util.List;
 import jp.tyokore.kenkoku.application.npc.NpcReloadService.Failure;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
-import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,7 +33,7 @@ class NpcReloadServiceTest {
                   { id = 99, slot = 1, view_item_id = "minecraft:stick" }
                 ]
                 """);
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
 
@@ -55,7 +55,7 @@ class NpcReloadServiceTest {
                   "trades": [ { "slot": 0, "view_item_id": "minecraft:emerald", "title": "Quest", "type": "quest",
                                 "costs": { "currency": 1 } } ] }
                 """);
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
 
@@ -75,12 +75,12 @@ class NpcReloadServiceTest {
                 trades = [ { slot = 0, view_item_id = "minecraft:emerald", title = "Quest", type = quest,
                              costs = { currency = 1 } } ]
                 """);
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
             assertEquals(List.of(1), service.reload(files, "hocon").applied());
         }
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
             assertEquals(List.of(1), service.reload(files, "hocon").applied());
@@ -104,7 +104,7 @@ class NpcReloadServiceTest {
                       currency: 1
                 """);
         Files.writeString(files.resolve("ignored.conf"), "this is not { valid hocon");
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
             var result = service.reload(files, "yaml");

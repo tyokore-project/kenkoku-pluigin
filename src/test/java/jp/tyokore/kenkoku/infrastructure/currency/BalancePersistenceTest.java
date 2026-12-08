@@ -7,7 +7,7 @@ import java.sql.SQLException;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BalancePersistenceTest {
@@ -15,7 +15,7 @@ class BalancePersistenceTest {
 
     @Test void committedOperationsSurviveReopenAndFailedWriteDoesNotChangeBalance() throws Exception {
         UUID player = UUID.randomUUID();
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var balances = new BalanceRepository(store);
             var service = new BalanceService(balances);
             balances.initialize(player);
@@ -33,7 +33,7 @@ class BalancePersistenceTest {
             assertThrows(SQLException.class, () -> service.deposit(player, 7));
             assertThrows(SQLException.class, () -> service.withdraw(player, 1));
         }
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var balances = new BalanceRepository(store);
             balances.initialize(player);
             assertEquals(33, balances.get(player));

@@ -13,15 +13,16 @@ import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition.Offer;
 import jp.tyokore.kenkoku.domain.trade.TradeFileDefinition;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms.ItemAmount;
-import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
+import jp.tyokore.kenkoku.infrastructure.storage.SqlDialect;
 
 public final class NpcDefinitionRepository {
-    private final SqliteStore store;
+    private final JdbcStore store;
 
-    public NpcDefinitionRepository(SqliteStore store) throws SQLException {
+    public NpcDefinitionRepository(JdbcStore store) throws SQLException {
         this.store = Objects.requireNonNull(store);
         store.execute(connection -> {
-            NpcDefinitionSchema.create(connection);
+            NpcDefinitionSchema.create(connection, store.dialect());
             return null;
         });
     }
@@ -55,11 +56,10 @@ public final class NpcDefinitionRepository {
     public void replace(NpcFileDefinition npc) throws SQLException {
         requireResolved(npc);
         store.transaction(connection -> {
-            try (var statement = connection.prepareStatement("""
-                    INSERT INTO npcs (id, name, type, skin, level, profession) VALUES (?, ?, ?, ?, ?, ?)
-                    ON CONFLICT(id) DO UPDATE SET name = excluded.name, type = excluded.type,
-                        skin = excluded.skin, level = excluded.level, profession = excluded.profession
-                    """)) {
+            try (var statement = connection.prepareStatement(
+                    "INSERT INTO npcs (id, name, type, skin, level, profession) VALUES (?, ?, ?, ?, ?, ?)"
+                            + store.dialect().upsert("id", "name = excluded.name, type = excluded.type, "
+                            + "skin = excluded.skin, level = excluded.level, profession = excluded.profession"))) {
                 bindNpc(statement, npc);
                 statement.executeUpdate();
             }
@@ -68,7 +68,7 @@ public final class NpcDefinitionRepository {
                 statement.executeUpdate();
             }
             for (Offer offer : npc.offers()) {
-                if (offer.definition() != null) upsertTrade(connection, offer.tradeId(), offer.definition());
+                if (offer.definition() != null) upsertTrade(connection, store.dialect(), offer.tradeId(), offer.definition());
                 insertOffer(connection, npc.id(), offer);
             }
             return null;
@@ -172,10 +172,9 @@ public final class NpcDefinitionRepository {
     public void saveIdentities(Map<String, Integer> assignments) throws SQLException {
         Objects.requireNonNull(assignments);
         store.transaction(connection -> {
-            try (var statement = connection.prepareStatement("""
-                    INSERT INTO definition_ids (identity, definition_id) VALUES (?, ?)
-                    ON CONFLICT(identity) DO UPDATE SET definition_id = excluded.definition_id
-                    """)) {
+            try (var statement = connection.prepareStatement(
+                    "INSERT INTO definition_ids (identity, definition_id) VALUES (?, ?)"
+                            + store.dialect().upsert("identity", "definition_id = excluded.definition_id"))) {
                 for (var entry : assignments.entrySet()) {
                     statement.setString(1, entry.getKey());
                     statement.setInt(2, entry.getValue());
@@ -202,14 +201,14 @@ public final class NpcDefinitionRepository {
         saveItems(connection, "trade_reward_items", id, trade.itemRewards());
     }
 
-    private static void upsertTrade(Connection connection, int id, TradeFileDefinition trade) throws SQLException {
-        try (var statement = connection.prepareStatement("""
-                INSERT INTO trades (id, title, type, currency_cost, currency_reward, completion_limit)
-                VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT(id) DO UPDATE SET title = excluded.title, type = excluded.type,
-                    currency_cost = excluded.currency_cost, currency_reward = excluded.currency_reward,
-                    completion_limit = excluded.completion_limit
-                """)) {
+    private static void upsertTrade(Connection connection, SqlDialect dialect, int id, TradeFileDefinition trade)
+            throws SQLException {
+        try (var statement = connection.prepareStatement(
+                "INSERT INTO trades (id, title, type, currency_cost, currency_reward, completion_limit) "
+                        + "VALUES (?, ?, ?, ?, ?, ?)"
+                        + dialect.upsert("id", "title = excluded.title, type = excluded.type, "
+                        + "currency_cost = excluded.currency_cost, currency_reward = excluded.currency_reward, "
+                        + "completion_limit = excluded.completion_limit"))) {
             statement.setInt(1, id);
             statement.setString(2, trade.title());
             statement.setString(3, trade.type().name());

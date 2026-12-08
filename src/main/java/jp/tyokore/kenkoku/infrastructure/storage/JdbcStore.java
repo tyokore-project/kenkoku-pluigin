@@ -4,26 +4,45 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.util.Objects;
 import org.sqlite.JDBC;
 import org.sqlite.SQLiteConfig;
 
-public final class SqliteStore implements AutoCloseable {
+public final class JdbcStore implements AutoCloseable {
     private final Connection connection;
+    private final SqlDialect dialect;
     private boolean failed;
 
-    SqliteStore(Connection connection) {
+    JdbcStore(Connection connection, SqlDialect dialect) {
         this.connection = connection;
+        this.dialect = dialect;
     }
 
-    public static SqliteStore open(Path dataDirectory) throws IOException, SQLException {
-        Files.createDirectories(dataDirectory);
+    public static JdbcStore open(Path dataDirectory) throws IOException, SQLException {
+        return openSqlite("jdbc:sqlite:" + dataDirectory.resolve("kenkoku.db"));
+    }
+
+    public static JdbcStore open(DatabaseSettings settings) throws IOException, SQLException {
+        Objects.requireNonNull(settings);
+        if (settings.driver() == DatabaseSettings.Driver.SQLITE) return openSqlite(settings.url());
+        var dialect = settings.driver() == DatabaseSettings.Driver.MYSQL ? SqlDialect.MYSQL : SqlDialect.POSTGRESQL;
+        return new JdbcStore(DriverManager.getConnection(settings.url(), settings.user(), settings.password()), dialect);
+    }
+
+    private static JdbcStore openSqlite(String url) throws IOException, SQLException {
+        Path file = Path.of(url.substring("jdbc:sqlite:".length()));
+        if (file.getParent() != null) Files.createDirectories(file.getParent());
         SQLiteConfig config = new SQLiteConfig();
         config.enforceForeignKeys(true);
         config.setBusyTimeout(5000);
         config.setSynchronous(SQLiteConfig.SynchronousMode.FULL);
-        Connection connection = new JDBC().connect("jdbc:sqlite:" + dataDirectory.resolve("kenkoku.db"), config.toProperties());
-        return new SqliteStore(connection);
+        return new JdbcStore(new JDBC().connect(url, config.toProperties()), SqlDialect.SQLITE);
+    }
+
+    public SqlDialect dialect() {
+        return dialect;
     }
 
     @FunctionalInterface

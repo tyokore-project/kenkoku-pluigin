@@ -3,7 +3,8 @@ package jp.tyokore.kenkoku;
 import java.util.Objects;
 import java.io.IOException;
 import java.sql.SQLException;
-import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+import jp.tyokore.kenkoku.infrastructure.storage.DatabaseSettings;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
 import jp.tyokore.kenkoku.application.currency.BalanceService;
 import jp.tyokore.kenkoku.infrastructure.currency.CurrencySettings;
@@ -18,7 +19,7 @@ import jp.tyokore.kenkoku.infrastructure.point.TeleportPointManager;
 
 public class KenkokuPlugin extends JavaPlugin {
     private TeleportPointManager pointManager;
-    private SqliteStore store;
+    private JdbcStore store;
     private BalanceRepository balances;
     private BalanceService balanceService;
     private CurrencySettings currencySettings;
@@ -32,7 +33,7 @@ public class KenkokuPlugin extends JavaPlugin {
             saveDefaultConfig();
             currencySettings = CurrencySettings.from(getConfig());
             pointManager = new TeleportPointManager(this);
-            store = SqliteStore.open(getDataFolder().toPath());
+            store = JdbcStore.open(DatabaseSettings.from(getConfig(), getDataFolder().toPath()));
             balances = new BalanceRepository(store);
             balanceService = new BalanceService(balances);
             PlayerBalanceListener balanceListener = new PlayerBalanceListener(balances, getLogger());
@@ -60,7 +61,7 @@ public class KenkokuPlugin extends JavaPlugin {
         try {
             store.close();
         } catch (SQLException e) {
-            getLogger().log(Level.SEVERE, "Failed to close SQLite storage", e);
+            getLogger().log(Level.SEVERE, "Failed to close storage", e);
         }
     }
 

@@ -7,15 +7,16 @@ import java.sql.SQLException;
 import java.util.Properties;
 import org.sqlite.JDBC;
 import org.junit.jupiter.api.Test;
+import static jp.tyokore.kenkoku.infrastructure.storage.SqlDialect.SQLITE;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 import static org.mockito.AdditionalAnswers.delegatesTo;
 
-class SqliteTransactionTest {
+class JdbcTransactionTest {
     @TempDir Path directory;
 
-    private void create(SqliteStore store) throws Exception {
+    private void create(JdbcStore store) throws Exception {
         store.execute(connection -> {
             try (var statement = connection.createStatement()) {
                 statement.executeUpdate("CREATE TABLE sample(value INTEGER)");
@@ -24,7 +25,7 @@ class SqliteTransactionTest {
             return null;
         });
     }
-    private int read(SqliteStore store) throws Exception {
+    private int read(JdbcStore store) throws Exception {
         return store.execute(connection -> {
             try (var statement = connection.createStatement(); var result = statement.executeQuery("SELECT value FROM sample")) {
                 return result.getInt(1);
@@ -36,7 +37,7 @@ class SqliteTransactionTest {
     }
 
     @Test void commitsWorkAndConfirmsRollbackBeforePropagatingFailure() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             create(store);
             store.transaction(connection -> { update(connection); return null; });
             assertEquals(9, read(store));
@@ -54,17 +55,17 @@ class SqliteTransactionTest {
             Path data = Files.createDirectory(directory.resolve(afterCommit + "-" + unchecked));
             Connection actual = new JDBC().connect("jdbc:sqlite:" + data.resolve("kenkoku.db"), new Properties());
             Connection boundary = mock(Connection.class, delegatesTo(actual));
-            try (var store = new SqliteStore(boundary)) {
+            try (var store = new JdbcStore(boundary, SQLITE)) {
                 create(store);
                 doAnswer(call -> {
                     if (afterCommit) actual.commit();
                     if (unchecked) throw new IllegalStateException("commit outcome not acknowledged");
                     throw new SQLException("commit outcome not acknowledged");
                 }).when(boundary).commit();
-                assertThrows(SqliteStore.UncertainTransactionException.class, () -> store.transaction(connection -> { update(connection); return null; }));
+                assertThrows(JdbcStore.UncertainTransactionException.class, () -> store.transaction(connection -> { update(connection); return null; }));
                 assertThrows(SQLException.class, () -> store.execute(connection -> 1));
             }
-            try (var reopened = SqliteStore.open(data)) { assertEquals(afterCommit ? 9 : 1, read(reopened)); }
+            try (var reopened = JdbcStore.open(data)) { assertEquals(afterCommit ? 9 : 1, read(reopened)); }
         }
         }
     }
@@ -72,10 +73,10 @@ class SqliteTransactionTest {
     @Test void failedRollbackDoesNotPretendThatCompensationIsSafe() throws Exception {
         Connection actual = new JDBC().connect("jdbc:sqlite:" + directory.resolve("kenkoku.db"), new Properties());
         Connection boundary = mock(Connection.class, delegatesTo(actual));
-        try (var store = new SqliteStore(boundary)) {
+        try (var store = new JdbcStore(boundary, SQLITE)) {
             create(store);
             doThrow(new SQLException("rollback failed")).when(boundary).rollback();
-            assertThrows(SqliteStore.UncertainTransactionException.class, () -> store.transaction(connection -> {
+            assertThrows(JdbcStore.UncertainTransactionException.class, () -> store.transaction(connection -> {
                 update(connection);
                 throw new SQLException("write failed");
             }));

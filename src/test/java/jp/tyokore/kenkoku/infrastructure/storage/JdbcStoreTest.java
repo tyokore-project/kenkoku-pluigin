@@ -7,11 +7,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
 
-class SqliteStoreTest {
+class JdbcStoreTest {
     @TempDir Path directory;
 
     @Test void createsDatabaseAndClosesIdempotently() throws Exception {
-        SqliteStore store = SqliteStore.open(directory.resolve("data"));
+        JdbcStore store = JdbcStore.open(directory.resolve("data"));
         assertTrue(Files.isRegularFile(directory.resolve("data/kenkoku.db")));
         int value = store.execute(connection -> {
             try (var statement = connection.createStatement(); var result = statement.executeQuery("SELECT 1")) {
@@ -26,11 +26,11 @@ class SqliteStoreTest {
 
     @Test void rejectsDatabaseConnectionFailure() throws Exception {
         Files.createDirectory(directory.resolve("kenkoku.db"));
-        assertThrows(SQLException.class, () -> SqliteStore.open(directory));
+        assertThrows(SQLException.class, () -> JdbcStore.open(directory));
     }
 
     @Test void rejectsInvalidDataDirectory() throws Exception {
         Path file = Files.createFile(directory.resolve("file"));
-        assertThrows(java.io.IOException.class, () -> SqliteStore.open(file));
+        assertThrows(java.io.IOException.class, () -> JdbcStore.open(file));
     }
 }

@@ -10,7 +10,7 @@ import java.util.logging.Logger;
 import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -18,7 +18,7 @@ class BalanceAdminCommandTest {
     @TempDir Path directory;
 
     @Test void rejectsUnauthorizedAndInvalidRequestsWithoutChangingBalance() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repo = new BalanceRepository(store);
             var command = new BalanceAdminCommand(repo, new BalanceService(repo), new CurrencySettings("共通", "円"), mock(Logger.class));
             var sender = mock(CommandSender.class);
@@ -35,7 +35,7 @@ class BalanceAdminCommandTest {
     }
 
     @Test void appliesCorrectionsDisplaysConfiguredUnitAndReportsSaveFailure() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repo = new BalanceRepository(store);
             var command = new BalanceAdminCommand(repo, new BalanceService(repo), new CurrencySettings("共通", "円"), mock(Logger.class));
             var sender = mock(CommandSender.class);

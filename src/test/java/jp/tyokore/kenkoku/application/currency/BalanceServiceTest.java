@@ -7,7 +7,7 @@ import java.sql.SQLException;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
-import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
@@ -17,7 +17,7 @@ class BalanceServiceTest {
 
     @Test void rejectsInsufficientFundsOverflowAndNegativeAmounts() throws Exception {
         UUID player = UUID.randomUUID();
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repo = new BalanceRepository(store);
             var service = new BalanceService(repo);
             assertFalse(service.withdraw(player, 1));
@@ -34,7 +34,7 @@ class BalanceServiceTest {
     }
 
     @Test void freeOperationsDoNotRequireAnExistingAccount() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repo = new BalanceRepository(store);
             assertTrue(new BalanceService(repo).withdraw(UUID.randomUUID(), 0));
         }
@@ -42,7 +42,7 @@ class BalanceServiceTest {
 
     @Test void competingConnectionsCannotSpendTheSameBalance() throws Exception {
         UUID player = UUID.randomUUID();
-        try (var first = SqliteStore.open(directory); var second = SqliteStore.open(directory);
+        try (var first = JdbcStore.open(directory); var second = JdbcStore.open(directory);
              var pool = Executors.newFixedThreadPool(2)) {
             var repo = new BalanceRepository(first);
             repo.set(player, 100);

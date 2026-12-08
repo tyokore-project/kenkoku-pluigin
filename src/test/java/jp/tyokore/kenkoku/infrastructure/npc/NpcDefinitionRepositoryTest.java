@@ -9,7 +9,7 @@ import jp.tyokore.kenkoku.domain.trade.TradeFileDefinition;
 import jp.tyokore.kenkoku.domain.trade.TradeFileDefinition.Type;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms.ItemAmount;
-import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
@@ -22,7 +22,7 @@ class NpcDefinitionRepositoryTest {
             3, List.of(new ItemAmount("minecraft:emerald", 1)), null);
 
     @Test void sharesOneTradeBetweenNpcsAndRoundTripsDefinitions() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var owner = new NpcFileDefinition(1, "Owner", NpcFileDefinition.Type.TRADE, null, 2, null,
                     List.of(new Offer(5, 0, "minecraft:emerald", quest)));
@@ -41,21 +41,21 @@ class NpcDefinitionRepositoryTest {
 
     @Test void keepsQuestCountsIndependentOfDefinitions() throws Exception {
         var player = java.util.UUID.randomUUID();
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var balances = new jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository(store);
             repository.save(new NpcFileDefinition(1, "Owner", NpcFileDefinition.Type.TRADE, null, 1, null,
                     List.of(new Offer(5, 0, "minecraft:emerald", quest))));
             balances.settleQuest(player, 5, 1, 0, 10);
         }
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             assertEquals(1, new jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository(store)
                     .questCount(player, 5));
         }
     }
 
     @Test void rejectsUnresolvedIdsAndUnknownReferences() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             assertThrows(IllegalArgumentException.class, () -> repository.save(new NpcFileDefinition(null, "NoId",
                     NpcFileDefinition.Type.TRADE, null, 1, null, List.of())));
@@ -67,7 +67,7 @@ class NpcDefinitionRepositoryTest {
     }
 
     @Test void rollsBackEverythingWhenOneOfferFails() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var npc = new NpcFileDefinition(1, "Owner", NpcFileDefinition.Type.TRADE, null, 1, null,
                     List.of(new Offer(5, 0, "minecraft:emerald", quest), new Offer(7, 1, "minecraft:paper", null)));

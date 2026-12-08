@@ -11,7 +11,7 @@ import jp.tyokore.kenkoku.domain.trade.TradeFileDefinition.Type;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms.ItemAmount;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
-import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
@@ -28,7 +28,7 @@ class NpcDefinitionReplaceTest {
 
     @Test void replacesOnlyTheTargetNpcAndKeepsCountsAndBalances() throws Exception {
         var player = UUID.randomUUID();
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var balances = new BalanceRepository(store);
             repository.save(new NpcFileDefinition(1, "First", NpcFileDefinition.Type.TRADE, null, 1, null,
@@ -51,7 +51,7 @@ class NpcDefinitionReplaceTest {
     }
 
     @Test void rollsBackTheWholeReplacementOnFailure() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var original = new NpcFileDefinition(1, "First", NpcFileDefinition.Type.TRADE, null, 1, null,
                     List.of(new Offer(5, 0, "minecraft:emerald", first)));
@@ -67,7 +67,7 @@ class NpcDefinitionReplaceTest {
     }
 
     @Test void replaceInsertsAnAbsentNpc() throws Exception {
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var npc = new NpcFileDefinition(3, "New", NpcFileDefinition.Type.TRADE, null, 1, null,
                     List.of(new Offer(4, 0, "minecraft:emerald", first)));

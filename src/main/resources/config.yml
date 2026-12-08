@@ -7,3 +7,16 @@ npc:
   format: hocon
   # 定義ファイルを置くディレクトリ（プラグインのデータフォルダ基準）
   directory: npcs
+
+storage:
+  # 保存先: sqlite / mysql / postgresql
+  driver: sqlite
+  # sqlite のファイル名（プラグインのデータフォルダ内）
+  file: kenkoku.db
+  # mysql / postgresql を使う場合の接続先
+  # host: 127.0.0.1
+  # port: 3306
+  # database: kenkoku
+  # user: kenkoku
+  # パスワードは平文で書かず、環境変数を参照する（例: KENKOKU_DB_PASSWORD=... を起動環境に設定）
+  # password: ${KENKOKU_DB_PASSWORD}

@@ -6,7 +6,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
-import jp.tyokore.kenkoku.infrastructure.storage.SqliteStore;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
@@ -16,7 +16,7 @@ class TradeServiceTest {
 
     @Test void settlesCostAndRewardTogetherAndRejectsInsufficientUpfrontFunds() throws Exception {
         UUID player = UUID.randomUUID();
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var balances = new BalanceRepository(store);
             var service = new TradeService(balances);
             balances.set(player, 100);
@@ -39,7 +39,7 @@ class TradeServiceTest {
 
     @Test void failedSaveDoesNotChargeOrReward() throws Exception {
         UUID player = UUID.randomUUID();
-        try (var store = SqliteStore.open(directory)) {
+        try (var store = JdbcStore.open(directory)) {
             var balances = new BalanceRepository(store);
             balances.set(player, 100);
             var service = new TradeService(balances);
@@ -58,7 +58,7 @@ class TradeServiceTest {
 
     @Test void competingConnectionsCannotPayUsingTheSameBalance() throws Exception {
         UUID player = UUID.randomUUID();
-        try (var first = SqliteStore.open(directory); var second = SqliteStore.open(directory);
+        try (var first = JdbcStore.open(directory); var second = JdbcStore.open(directory);
              var pool = Executors.newFixedThreadPool(2)) {
             var balances = new BalanceRepository(first);
             balances.set(player, 100);
