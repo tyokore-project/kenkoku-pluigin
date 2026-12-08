@@ -1,6 +1,7 @@
 package jp.tyokore.kenkoku.presentation.point;
 
 import java.sql.SQLException;
+import jp.tyokore.kenkoku.application.point.TeleportService;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository.StoredPoint;
 import org.bukkit.command.CommandSender;
@@ -11,7 +12,6 @@ import org.bukkit.command.CommandSender;
  * fee to bypass permissions or the balance check.
  */
 public final class TeleportArguments {
-    public static final long DEFAULT_FEE = 1000;
     public static final long MAX_FEE = 1_000_000;
     public static final String PERMISSION = "kenkoku.point.admin";
 
@@ -26,7 +26,7 @@ public final class TeleportArguments {
         if (args.length > 1 && !admin) {
             throw new IllegalArgumentException("料金や対象者を指定できるのは運営だけです");
         }
-        long fee = DEFAULT_FEE;
+        long fee = TeleportService.DEFAULT_FEE;
         if (args.length > 1) {
             fee = Long.parseLong(args[1]);
             if (fee < 0 || fee > MAX_FEE) {

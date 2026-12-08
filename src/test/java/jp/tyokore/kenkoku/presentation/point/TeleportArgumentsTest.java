@@ -4,10 +4,10 @@ import java.util.Optional;
 import jp.tyokore.kenkoku.domain.point.TeleportPoint;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository.StoredPoint;
+import jp.tyokore.kenkoku.application.point.TeleportService;
 import jp.tyokore.kenkoku.presentation.point.TeleportArguments.Parsed;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
-import static jp.tyokore.kenkoku.presentation.point.TeleportArguments.DEFAULT_FEE;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -22,7 +22,7 @@ class TeleportArgumentsTest {
         when(player.hasPermission(anyString())).thenReturn(false);
         when(points.find("spawn")).thenReturn(Optional.of(stored));
 
-        assertEquals(new Parsed(stored, DEFAULT_FEE, null),
+        assertEquals(new Parsed(stored, TeleportService.DEFAULT_FEE, null),
                 TeleportArguments.parse(player, new String[] {"spawn"}, points));
     }
 

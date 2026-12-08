@@ -13,6 +13,10 @@ commands:
     usage: /pts <point_name> [country ID] | /pts remove <point_name>
     permission: kenkoku.point.admin
 
+  ptlist:
+    description: List nearby teleport points
+    usage: /ptlist [radius]
+
   kbalance:
     description: Inspect or correct a common currency balance
     usage: /kbalance <get|set|add|take> <UUID> [amount]

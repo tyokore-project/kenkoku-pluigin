@@ -16,6 +16,11 @@ import org.bukkit.plugin.java.JavaPlugin;
 import jp.tyokore.kenkoku.presentation.point.PtpCommand;
 import jp.tyokore.kenkoku.presentation.currency.BalanceAdminCommand;
 import jp.tyokore.kenkoku.presentation.point.PtsCommand;
+import jp.tyokore.kenkoku.presentation.point.PointListCommand;
+import jp.tyokore.kenkoku.application.point.NearbyPointQuery;
+import jp.tyokore.kenkoku.application.point.PointListService;
+import jp.tyokore.kenkoku.application.point.TeleportService;
+import jp.tyokore.kenkoku.application.point.TeleportValidator;
 import jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand;
 import jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener;
 import jp.tyokore.kenkoku.presentation.npc.NpcPlacementListener;
@@ -58,6 +63,7 @@ public class KenkokuPlugin extends JavaPlugin {
             PluginCommand kembed = Objects.requireNonNull(getCommand("kembed"), "Missing command in plugin.yml: kembed");
             PluginCommand kcountry = Objects.requireNonNull(getCommand("kcountry"), "Missing command in plugin.yml: kcountry");
             PluginCommand knationality = Objects.requireNonNull(getCommand("knationality"), "Missing command in plugin.yml: knationality");
+            PluginCommand ptlist = Objects.requireNonNull(getCommand("ptlist"), "Missing command in plugin.yml: ptlist");
             saveDefaultConfig();
             currencySettings = CurrencySettings.from(getConfig());
             pointManager = new TeleportPointManager(this);
@@ -69,6 +75,10 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getOnlinePlayers().forEach(balanceListener::initialize);
             var pointRepository = new TeleportPointRepository(store);
             ptp.setExecutor(new PtpCommand(pointRepository));
+            var teleportService = new TeleportService(balances,
+                    new TeleportValidator(balances, getServer()::getWorld));
+            ptlist.setExecutor(new PointListCommand(new PointListService(new NearbyPointQuery(pointRepository),
+                    pointRepository, teleportService, getServer()::getWorld)));
             pts.setExecutor(new PtsCommand(pointRepository));
             kbalance.setExecutor(new BalanceAdminCommand(balances, balanceService, currencySettings, getLogger()));
             var npcDefinitions = new NpcDefinitionRepository(store);

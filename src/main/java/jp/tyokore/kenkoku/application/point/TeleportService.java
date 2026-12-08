@@ -13,6 +13,8 @@ import org.bukkit.entity.Player;
  * charge result are reported separately and nothing is refunded automatically.
  */
 public final class TeleportService {
+    public static final long DEFAULT_FEE = 1000;
+
     public enum Result {
         TELEPORTED, TELEPORT_REJECTED, INVALID_AMOUNT, WORLD_NOT_LOADED, DIMENSION_MISMATCH,
         INSUFFICIENT_BALANCE,
