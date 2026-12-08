@@ -42,6 +42,11 @@ commands:
     usage: /kcountry <create|rename> <ID> <name> | /kcountry king <add|remove> <ID> <UUID>
     permission: kenkoku.country.admin
 
+  knationality:
+    description: Set or clear a player's country membership
+    usage: /knationality <set|leave> <UUID> [country ID]
+    permission: kenkoku.country.admin
+
 permissions:
   kenkoku.balance.admin:
     description: Inspect and correct player balances

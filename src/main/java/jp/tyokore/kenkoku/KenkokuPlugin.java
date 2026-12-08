@@ -23,6 +23,8 @@ import jp.tyokore.kenkoku.presentation.npc.NpcUpdateCommand;
 import jp.tyokore.kenkoku.presentation.item.OriginalItemGiveCommand;
 import jp.tyokore.kenkoku.presentation.item.EmbeddedCommandCommand;
 import jp.tyokore.kenkoku.presentation.country.CountryAdminCommand;
+import jp.tyokore.kenkoku.presentation.country.NationalityAdminCommand;
+import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory;
@@ -54,6 +56,7 @@ public class KenkokuPlugin extends JavaPlugin {
             PluginCommand kgive = Objects.requireNonNull(getCommand("kgive"), "Missing command in plugin.yml: kgive");
             PluginCommand kembed = Objects.requireNonNull(getCommand("kembed"), "Missing command in plugin.yml: kembed");
             PluginCommand kcountry = Objects.requireNonNull(getCommand("kcountry"), "Missing command in plugin.yml: kcountry");
+            PluginCommand knationality = Objects.requireNonNull(getCommand("knationality"), "Missing command in plugin.yml: knationality");
             saveDefaultConfig();
             currencySettings = CurrencySettings.from(getConfig());
             pointManager = new TeleportPointManager(this);
@@ -80,6 +83,7 @@ public class KenkokuPlugin extends JavaPlugin {
             kgive.setExecutor(new OriginalItemGiveCommand(itemRepository, new OriginalItemFactory()));
             kembed.setExecutor(new EmbeddedCommandCommand(new EmbeddedCommandEditor()));
             kcountry.setExecutor(new CountryAdminCommand(new CountryRepository(store)));
+            knationality.setExecutor(new NationalityAdminCommand(new NationalityRepository(store)));
             npcupdate.setExecutor(new NpcUpdateCommand(npcRefresh,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getConfig().getString("npc.format", "hocon")));

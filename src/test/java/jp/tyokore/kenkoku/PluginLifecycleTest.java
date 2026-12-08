@@ -33,6 +33,7 @@ class PluginLifecycleTest {
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kgive");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kembed");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kcountry");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("knationality");
         return plugin;
     }
 
