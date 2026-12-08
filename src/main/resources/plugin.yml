@@ -32,6 +32,11 @@ commands:
     usage: /kgive <identifier> [amount]
     permission: kenkoku.item.admin
 
+  kembed:
+    description: Embed operator commands into the held item
+    usage: /kembed <acquire> <command...> | /kembed clear
+    permission: kenkoku.item.admin
+
 permissions:
   kenkoku.balance.admin:
     description: Inspect and correct player balances

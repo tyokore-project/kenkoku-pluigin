@@ -21,6 +21,8 @@ import jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener;
 import jp.tyokore.kenkoku.presentation.npc.NpcPlacementListener;
 import jp.tyokore.kenkoku.presentation.npc.NpcUpdateCommand;
 import jp.tyokore.kenkoku.presentation.item.OriginalItemGiveCommand;
+import jp.tyokore.kenkoku.presentation.item.EmbeddedCommandCommand;
+import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
 import jp.tyokore.kenkoku.application.npc.DefinitionReferenceValidator;
@@ -48,6 +50,7 @@ public class KenkokuPlugin extends JavaPlugin {
             PluginCommand npcspawn = Objects.requireNonNull(getCommand("npcspawn"), "Missing command in plugin.yml: npcspawn");
             PluginCommand npcupdate = Objects.requireNonNull(getCommand("npcupdate"), "Missing command in plugin.yml: npcupdate");
             PluginCommand kgive = Objects.requireNonNull(getCommand("kgive"), "Missing command in plugin.yml: kgive");
+            PluginCommand kembed = Objects.requireNonNull(getCommand("kembed"), "Missing command in plugin.yml: kembed");
             saveDefaultConfig();
             currencySettings = CurrencySettings.from(getConfig());
             pointManager = new TeleportPointManager(this);
@@ -72,6 +75,7 @@ public class KenkokuPlugin extends JavaPlugin {
                     () -> List.copyOf(getServer().getOnlinePlayers()));
             var itemRepository = new OriginalItemRepository(store);
             kgive.setExecutor(new OriginalItemGiveCommand(itemRepository, new OriginalItemFactory()));
+            kembed.setExecutor(new EmbeddedCommandCommand(new EmbeddedCommandEditor()));
             npcupdate.setExecutor(new NpcUpdateCommand(npcRefresh,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getConfig().getString("npc.format", "hocon")));

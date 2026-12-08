@@ -1,0 +1,52 @@
+package jp.tyokore.kenkoku.presentation.item;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Locale;
+import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
+import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.EmbeddedCommand;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+
+/** Embeds operator commands into the item held in the main hand. */
+public final class EmbeddedCommandCommand implements CommandExecutor {
+    private final EmbeddedCommandEditor editor;
+
+    public EmbeddedCommandCommand(EmbeddedCommandEditor editor) {
+        this.editor = editor;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(EmbeddedCommandEditor.PERMISSION)) {
+            sender.sendMessage("§c権限がありません。");
+            return true;
+        }
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage("§cプレイヤー専用コマンドです。");
+            return true;
+        }
+        ItemStack item = player.getInventory().getItemInMainHand();
+        try {
+            if (args.length == 1 && args[0].equals("clear")) {
+                editor.clear(sender, item);
+                player.sendMessage("§a埋め込みコマンドを削除しました。");
+                return true;
+            }
+            if (args.length < 2) throw new IllegalArgumentException();
+            var trigger = EmbeddedCommandEditor.Trigger.valueOf(args[0].toUpperCase(Locale.ROOT));
+            var commands = new ArrayList<String>();
+            EmbeddedCommandEditor.read(item).filter(existing -> existing.trigger() == trigger)
+                    .ifPresent(existing -> commands.addAll(existing.commands()));
+            commands.add(String.join(" ", Arrays.copyOfRange(args, 1, args.length)));
+            editor.write(sender, item, new EmbeddedCommand(trigger, commands));
+            player.sendMessage("§a埋め込みコマンドを設定しました(" + commands.size() + "件)。");
+        } catch (IllegalArgumentException e) {
+            player.sendMessage("§c使い方: /kembed <acquire> <command...> | /kembed clear");
+        }
+        return true;
+    }
+}
