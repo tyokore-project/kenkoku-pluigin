@@ -1,0 +1,89 @@
+package jp.tyokore.kenkoku.presentation.item;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import jp.tyokore.kenkoku.domain.item.OriginalItemDefinitions.Definition;
+import jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory;
+import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+class OriginalItemGiveCommandTest {
+    private final OriginalItemRepository items = mock(OriginalItemRepository.class);
+    private final OriginalItemFactory factory = mock(OriginalItemFactory.class);
+    private final OriginalItemGiveCommand command = new OriginalItemGiveCommand(items, factory);
+    private final Player player = mock(Player.class);
+    private final Definition potato = new Definition(1, "miner_potato", "minecraft:paper", "ポテト",
+            List.of(), Map.of(), List.of());
+
+    @Test void requiresPermission() throws Exception {
+        when(player.hasPermission(anyString())).thenReturn(false);
+
+        assertTrue(command.onCommand(player, null, "kgive", new String[] {"miner_potato"}));
+
+        verifyNoInteractions(items, factory);
+        verify(player, never()).getInventory();
+    }
+
+    @Test void rejectsUnknownIdentifiers() throws Exception {
+        when(player.hasPermission(anyString())).thenReturn(true);
+        when(items.find("ghost")).thenReturn(Optional.empty());
+
+        command.onCommand(player, null, "kgive", new String[] {"ghost"});
+
+        verify(factory, never()).create(any());
+        verify(player).sendMessage(contains("未登録"));
+    }
+
+    @Test void rejectsInvalidAmounts() throws Exception {
+        when(player.hasPermission(anyString())).thenReturn(true);
+
+        command.onCommand(player, null, "kgive", new String[] {"miner_potato", "0"});
+        command.onCommand(player, null, "kgive", new String[] {"miner_potato", "abc"});
+
+        verify(items, never()).find(anyString());
+    }
+
+    @Test void givesTheRequestedAmount() throws Exception {
+        when(player.hasPermission(anyString())).thenReturn(true);
+        when(items.find("miner_potato")).thenReturn(Optional.of(potato));
+        ItemStack item = mock(ItemStack.class);
+        when(item.clone()).thenReturn(item);
+        when(factory.create(potato)).thenReturn(item);
+        PlayerInventory inventory = mock(PlayerInventory.class);
+        when(player.getInventory()).thenReturn(inventory);
+
+        command.onCommand(player, null, "kgive", new String[] {"miner_potato", "2"});
+
+        verify(inventory, times(2)).addItem(item);
+        verify(player).sendMessage(contains("2 個付与"));
+    }
+
+    @Test void dropsTheOverflowWhenTheInventoryIsFull() throws Exception {
+        when(player.hasPermission(anyString())).thenReturn(true);
+        when(items.find("miner_potato")).thenReturn(Optional.of(potato));
+        ItemStack item = mock(ItemStack.class);
+        when(item.clone()).thenReturn(item);
+        when(factory.create(potato)).thenReturn(item);
+        PlayerInventory inventory = mock(PlayerInventory.class);
+        when(player.getInventory()).thenReturn(inventory);
+        var overflow = new java.util.HashMap<Integer, ItemStack>();
+        overflow.put(0, item);
+        when(inventory.addItem(any())).thenReturn(overflow);
+        World world = mock(World.class);
+        when(player.getWorld()).thenReturn(world);
+        when(player.getLocation()).thenReturn(new Location(world, 0, 64, 0));
+
+        command.onCommand(player, null, "kgive", new String[] {"miner_potato"});
+
+        verify(world).dropItemNaturally(any(Location.class), eq(item));
+    }
+}

@@ -27,10 +27,18 @@ commands:
     usage: /npcupdate
     permission: kenkoku.npc.spawn
 
+  kgive:
+    description: Give an original item by identifier
+    usage: /kgive <identifier> [amount]
+    permission: kenkoku.item.admin
+
 permissions:
   kenkoku.balance.admin:
     description: Inspect and correct player balances
     default: op
   kenkoku.npc.spawn:
     description: Place NPCs and use the NPC spawn egg
+    default: op
+  kenkoku.item.admin:
+    description: Give original items and edit their embedded commands
     default: op

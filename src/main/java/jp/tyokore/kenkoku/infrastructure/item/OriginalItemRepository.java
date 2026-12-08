@@ -122,6 +122,18 @@ public final class OriginalItemRepository {
         return store.execute(connection -> read(connection, id));
     }
 
+    public Optional<Definition> find(String identifier) throws SQLException {
+        Objects.requireNonNull(identifier);
+        return store.execute(connection -> {
+            try (var statement = connection.prepareStatement("SELECT id FROM original_items WHERE identifier = ?")) {
+                statement.setString(1, identifier);
+                try (var result = statement.executeQuery()) {
+                    return result.next() ? read(connection, result.getInt(1)) : Optional.empty();
+                }
+            }
+        });
+    }
+
     public OriginalItemDefinitions all() throws SQLException {
         return store.execute(connection -> {
             var definitions = new ArrayList<Definition>();
