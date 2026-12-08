@@ -26,6 +26,7 @@ import jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand;
 import jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener;
 import jp.tyokore.kenkoku.presentation.npc.NpcPlacementListener;
 import jp.tyokore.kenkoku.presentation.npc.NpcUpdateCommand;
+import jp.tyokore.kenkoku.presentation.npc.TeleportNpcListener;
 import jp.tyokore.kenkoku.presentation.item.OriginalItemGiveCommand;
 import jp.tyokore.kenkoku.presentation.item.EmbeddedCommandCommand;
 import jp.tyokore.kenkoku.presentation.country.CountryAdminCommand;
@@ -95,6 +96,8 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(npcPlacement, this);
             npcspawn.setExecutor(new NpcSpawnCommand(npcPlacement));
             var placementRepository = new NpcPlacementRepository(store);
+            getServer().getPluginManager().registerEvents(new TeleportNpcListener(npcDefinitions,
+                    getConfig().getString("npc.teleport-display-command", "")), this);
             getServer().getPluginManager().registerEvents(new NpcPlacementListener(placementRepository, getLogger()), this);
             var npcReload = new NpcReloadService(npcDefinitions, new DefinitionReferenceValidator(npcDefinitions));
             var npcRefresh = new NpcRefreshService(npcDefinitions, new NpcSpawner(), placementRepository,

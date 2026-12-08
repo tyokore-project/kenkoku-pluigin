@@ -119,6 +119,23 @@ trades = [
 
 CSV は固定ヘッダー `kind,id,slot,name,type,view_item_id,skin,level,profession,limit,amount` を使います。先頭の `npc` 行に NPC の項目を書き、`trade` または `reference` 行を続けます。取引の `name` は HOCON・JSON の `title` に対応します。`cost` と `reward` の行は、先に現れた `trade` の `slot` を指定します。`id` にアイテム識別子を入れると `amount` は個数になり、`id` を空にすると通貨額になります。引用符とフィールド内の改行は RFC 4180 の形式に従います。金額と個数は小数点や指数を使わない整数で入力します。読込ライブラリは [Lightbend Config](https://lightbend.github.io/config/latest/api/com/typesafe/config/Config.html) と [Apache Commons CSV](https://commons.apache.org/proper/commons-csv/) です。
 
+## Skript 連携（P074〜P077）
+
+Skript がサーバーに入っている場合だけ、起動時に式とエフェクトを登録します。Skript がなくても他の機能は動きます。ビルドには Skript 2.12.2 の jar をローカルの Maven リポジトリへ導入してください。
+
+```sh
+mvn install:install-file -Dfile=<Skript jar> -DgroupId=org.skriptlang -DartifactId=skript -Dversion=2.12.2 -Dpackaging=jar
+```
+
+GUI スクリプトを作る人向けの契約です。
+
+- 式: `nearby point entries of %player% within %number% [blocks]`
+  - 戻り値は文字列のリストで、1ポイントにつき `id|name|x|y|z|fee` を連結した1行です。
+  - プレイヤーと同じワールド・ディメンションにあり、高さを含む半径 N 以内（境界を含む）のポイントを近い順に返します。
+- エフェクト: `teleport %player% to point %number%`
+  - `number` には式が返した `id` を渡します。残高の増減は Skript 側で実装せず、必ずこのエフェクトを通します。
+  - 失敗時はプレイヤーへ結果名を表示します: `INSUFFICIENT_BALANCE`、`WORLD_NOT_LOADED`、`DIMENSION_MISMATCH`、`TELEPORT_REJECTED`、`UNCHARGED_MOVE`、`UNCERTAIN_CHARGE`。引数不正・DB エラーは `ERROR` です。
+
 ## 検証範囲と残作業
 
 自動テストでは、金額範囲・起動失敗・SQLiteの接続と保存・同時引き落とし・保存失敗・再接続・コマンド権限・アイテム付与・識別・NPC生成・取引要求の照合を確認しています。SQLiteは実際の一時DBを使い、Paperのイベントとインベントリの境界は模擬オブジェクトで確認しています。

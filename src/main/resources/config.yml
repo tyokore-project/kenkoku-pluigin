@@ -7,6 +7,9 @@ npc:
   format: hocon
   # 定義ファイルを置くディレクトリ（プラグインのデータフォルダ基準）
   directory: npcs
+  # テレポート専用 NPC に話しかけたときに実行するコマンド（Skript 側の GUI スクリプトが定義）
+  # 空にすると一覧を表示しません
+  teleport-display-command: 
 
 storage:
   # 保存先: sqlite / mysql / postgresql

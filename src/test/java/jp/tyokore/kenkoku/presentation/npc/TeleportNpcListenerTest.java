@@ -1,0 +1,88 @@
+package jp.tyokore.kenkoku.presentation.npc;
+
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Villager;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+class TeleportNpcListenerTest {
+    @TempDir Path directory;
+
+    private final Player player = mock(Player.class);
+
+    @Test void sendsTeleportNpcsToThePointListButNotTradeNpcs() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            var repository = new NpcDefinitionRepository(store);
+            repository.save(new NpcFileDefinition(1, "Shop", NpcFileDefinition.Type.TRADE, null, 1, null, List.of()));
+            repository.save(new NpcFileDefinition(2, "Guide", NpcFileDefinition.Type.TELEPORT, null, 1, null, List.of()));
+            var listener = new TeleportNpcListener(repository, "kenkoku-points");
+
+            var trade = event(managed(1));
+            listener.onInteract(trade);
+            verify(trade, never()).setCancelled(true);
+            verify(player, never()).performCommand(anyString());
+
+            var guide = event(managed(2));
+            listener.onInteract(guide);
+            verify(guide).setCancelled(true);
+            verify(player).performCommand("kenkoku-points");
+        }
+    }
+
+    @Test void reportsWhenTheSkriptListIsNotConnected() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            var repository = new NpcDefinitionRepository(store);
+            repository.save(new NpcFileDefinition(2, "Guide", NpcFileDefinition.Type.TELEPORT, null, 1, null, List.of()));
+            var listener = new TeleportNpcListener(repository, "");
+
+            listener.onInteract(event(managed(2)));
+
+            verify(player).sendMessage(contains("利用できません"));
+            verify(player, never()).performCommand(anyString());
+        }
+    }
+
+    @Test void ignoresUnmanagedVillagers() {
+        var listener = new TeleportNpcListener(mock(NpcDefinitionRepository.class), "kenkoku-points");
+        Villager villager = mock(Villager.class);
+        when(villager.getScoreboardTags()).thenReturn(new HashSet<>());
+        var event = mock(PlayerInteractEntityEvent.class);
+        when(event.getRightClicked()).thenReturn(villager);
+
+        listener.onInteract(event);
+
+        verify(event, never()).setCancelled(anyBoolean());
+        verify(player, never()).performCommand(anyString());
+    }
+
+    private PlayerInteractEntityEvent event(Villager npc) {
+        var event = mock(PlayerInteractEntityEvent.class);
+        when(event.getRightClicked()).thenReturn(npc);
+        when(event.getPlayer()).thenReturn(player);
+        return event;
+    }
+
+    private static Villager managed(int id) {
+        Villager npc = mock(Villager.class);
+        Set<String> tags = new HashSet<>(Set.of(NpcSpawner.MANAGED_TAG));
+        when(npc.getScoreboardTags()).thenReturn(tags);
+        PersistentDataContainer data = mock(PersistentDataContainer.class);
+        when(npc.getPersistentDataContainer()).thenReturn(data);
+        when(data.get(NpcSpawner.ID_KEY, PersistentDataType.INTEGER)).thenReturn(id);
+        return npc;
+    }
+}
