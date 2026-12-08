@@ -15,7 +15,10 @@ import jp.tyokore.kenkoku.infrastructure.item.ItemDelivery;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeInventory;
 
 public final class TradeService {
-    public enum Result { SUCCESS, INSUFFICIENT_BALANCE, INSUFFICIENT_ITEMS, BALANCE_REJECTED, INVENTORY_CHANGED }
+    public enum Result {
+        SUCCESS, INSUFFICIENT_BALANCE, INSUFFICIENT_ITEMS, BALANCE_REJECTED, INVENTORY_CHANGED,
+        QUEST_LIMIT_REACHED, EXECUTION_ERROR, PAYMENT_UNCERTAIN, DELIVERY_UNCERTAIN
+    }
 
     public static final class DeliveryException extends IllegalStateException {
         private DeliveryException(RuntimeException cause) {
@@ -34,6 +37,17 @@ public final class TradeService {
     }
 
     public Result execute(Player player, TradeTerms terms, long currencyReward, List<ItemStack> rewards) throws SQLException {
+        return execute(player, terms, currencyReward, rewards, 0, 0);
+    }
+
+    public Result executeQuest(TradeRequest request, int limit, TradeTerms terms, long currencyReward, List<ItemStack> rewards)
+            throws SQLException {
+        if (limit <= 0) throw new IllegalArgumentException("Quest limit must be positive");
+        return execute(request.player(), terms, currencyReward, rewards, request.tradeId(), limit);
+    }
+
+    private Result execute(Player player, TradeTerms terms, long currencyReward, List<ItemStack> rewards, int questId, int limit)
+            throws SQLException {
         if (!Bukkit.isPrimaryThread()) throw new IllegalStateException("Trades must execute on the server thread");
         Objects.requireNonNull(player);
         Objects.requireNonNull(terms);
@@ -44,16 +58,18 @@ public final class TradeService {
             if (copy.getAmount() <= 0 || copy.getType().isAir()) throw new IllegalArgumentException("Reward must be a non-empty item");
             preparedRewards.add(copy);
         }
+        UUID playerId = player.getUniqueId();
+        if (questId != 0 && balances.questCount(playerId, questId) >= limit) return Result.QUEST_LIMIT_REACHED;
         var prepared = TradeInventory.prepare(player.getInventory(), terms.items());
         if (prepared.isEmpty()) return Result.INSUFFICIENT_ITEMS;
         var plan = prepared.get();
-        var validation = TradeValidator.validate(terms, balances.get(player.getUniqueId()), plan.available());
+        var validation = TradeValidator.validate(terms, balances.get(playerId), plan.available());
         if (validation == TradeValidator.Result.INSUFFICIENT_BALANCE) return Result.INSUFFICIENT_BALANCE;
         if (validation == TradeValidator.Result.INSUFFICIENT_ITEMS) return Result.INSUFFICIENT_ITEMS;
         if (!plan.apply()) return Result.INVENTORY_CHANGED;
-        boolean settled;
+        Result settlement;
         try {
-            settled = settleCurrency(player.getUniqueId(), terms.currencyCost(), currencyReward);
+            settlement = settle(playerId, terms.currencyCost(), currencyReward, questId, limit);
         } catch (BalanceRepository.SettlementUncertainException failure) {
             // The database may have committed; restoring payment could create value.
             throw failure;
@@ -62,9 +78,9 @@ public final class TradeService {
             catch (RuntimeException | Error recovery) { failure.addSuppressed(recovery); }
             throw failure;
         }
-        if (!settled) {
+        if (settlement != Result.SUCCESS) {
             plan.rollback();
-            return Result.BALANCE_REJECTED;
+            return settlement;
         }
         // A delivery exception after payment may follow partial delivery; do not refund or repeat it automatically.
         try {
@@ -74,4 +90,13 @@ public final class TradeService {
         }
         return Result.SUCCESS;
     }
+    private Result settle(UUID player, long cost, long reward, int questId, int limit) throws SQLException {
+        if (questId == 0) return settleCurrency(player, cost, reward) ? Result.SUCCESS : Result.BALANCE_REJECTED;
+        return switch (balances.settleQuest(player, questId, limit, cost, reward)) {
+            case SETTLED -> Result.SUCCESS;
+            case BALANCE_REJECTED -> Result.BALANCE_REJECTED;
+            case LIMIT_REACHED -> Result.QUEST_LIMIT_REACHED;
+        };
+    }
+
 }

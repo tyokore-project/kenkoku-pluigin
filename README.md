@@ -79,13 +79,51 @@ sh build.sh clean
 | `BalanceRepository.SettlementUncertainException` | コミット・ロールバックの確定状態が不明です。接続の再利用を止め、支払いアイテムを自動返却せず、報酬を渡しません。確認前の再実行はできません。 |
 | `TradeService.DeliveryException` | 決済は確定しましたが報酬の受渡し結果が不明です。返金や再付与を自動実行しません。 |
 
-収納内容の外部変更やアイテムAPIの障害で復元自体に失敗する場合があります。復元の失敗は元の例外へ付加します。処理途中のクラッシュ、保留状態の永続化、自動照合・復旧は P079 に残っています。現在のAPIには同じ操作の重複実行防止がなく、P022で実装します。
+収納内容の外部変更やアイテムAPIの障害で復元自体に失敗する場合があります。復元の失敗は元の例外へ付加します。処理途中のクラッシュ、保留状態の永続化、自動照合・復旧は P079 に残っています。
+
+## 取引イベントとクエスト回数（P022〜P025）
+
+同じプレイヤー・NPC・取引 ID の操作は、1サーバーティック（処理周期）につき1回受理します。画面を置き換えると、古い画面で発行したレシピは無効になります。バニラの取引結果はキャンセルします。
+
+`KenkokuTradeEvent` は、受付済みの取引を専用処理が終えた時点で1回通知する同期イベントです。`getPlayer()`、`getNpcEntityId()`、`getNpcDefinitionId()`、`getTradeId()`、`getResult()` で結果を取得できます。受理されなかった操作には発火しません。
+
+| イベントの結果 | 発火条件 |
+|---|---|
+| `SUCCESS` | 支払い、残高更新、報酬付与が完了しました。 |
+| 支払い条件・回数上限などの不成立 | 取引処理が不成立の理由を返しました。 |
+| `PAYMENT_UNCERTAIN` | DBの決済結果が未確定です。 |
+| `DELIVERY_UNCERTAIN` | DBが確定し、報酬の付与結果が未確定です。 |
+| `EXECUTION_ERROR` | その他の決済処理エラーを記録しました。 |
+
+クエスト回数はプレイヤー UUID と取引 ID の組で SQLite に保存します。同じ ID を扱う NPC 間で回数を共有し、販売と買取には回数上限を適用しません。残高と回数を同一トランザクションで確定します。DB 確定後にアイテム報酬の付与結果が不明になった場合は、確定した残高と回数を保持します。
+
+## NPC 定義の読込形式（P026〜P030）
+
+HOCON と JSON は1ファイルに1体分を記述します。`name` は必須です。`id`、`skin`、`profession` は省略でき、`type` は `trade`、`level` は `1`、`trades` は空リストが既定値です。タイプは `trade` と `teleport` です。取引は表示位置 `slot` と表示用アイテム `view_item_id` を持ちます。取引の本体は `title`、`type`（`quest`、`sell`、`buy`）、`costs`、`rewards` で表します。クエストの `limit` の既定値は1回です。`id`、`slot`、`view_item_id` だけの取引行は共有取引 ID への参照です。
+
+```hocon
+id = 8
+name = "商人"
+trades = [
+  {
+    id = 12
+    slot = 0
+    view_item_id = "minecraft:emerald"
+    title = "石の納品"
+    type = quest
+    costs = { items = [{ id = "minecraft:stone", amount = 2 }] }
+    rewards = { currency = 15 }
+  }
+]
+```
+
+CSV は固定ヘッダー `kind,id,slot,name,type,view_item_id,skin,level,profession,limit,amount` を使います。先頭の `npc` 行に NPC の項目を書き、`trade` または `reference` 行を続けます。取引の `name` は HOCON・JSON の `title` に対応します。`cost` と `reward` の行は、先に現れた `trade` の `slot` を指定します。`id` にアイテム識別子を入れると `amount` は個数になり、`id` を空にすると通貨額になります。引用符とフィールド内の改行は RFC 4180 の形式に従います。金額と個数は小数点や指数を使わない整数で入力します。読込ライブラリは [Lightbend Config](https://lightbend.github.io/config/latest/api/com/typesafe/config/Config.html) と [Apache Commons CSV](https://commons.apache.org/proper/commons-csv/) です。
 
 ## 検証範囲と残作業
 
 自動テストでは、金額範囲・起動失敗・SQLiteの接続と保存・同時引き落とし・保存失敗・再接続・コマンド権限・アイテム付与・識別・NPC生成・取引要求の照合を確認しています。SQLiteは実際の一時DBを使い、Paperのイベントとインベントリの境界は模擬オブジェクトで確認しています。
 
-Java版・統合版での操作、取引画面の見た目、実インベントリのスタック結合、サーバー上での起動は未確認です。2026-12-08 のクリーンビルドでは58テストが成功しています。次は P022〜P025 の二重実行防止・専用イベント・回数制限を実装します。
+Java版・統合版での操作、取引画面の見た目、実インベントリのスタック結合、サーバー上での起動は未確認です。2026-12-08 のクリーンビルドでは75テストが成功しています。次は P031 の ID 採番と保持です。設定の DB 反映と取引入口の接続は後続です。
 
 ## 参照資料
 

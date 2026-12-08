@@ -6,6 +6,11 @@ import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
 import java.util.ArrayList;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.logging.Logger;
+import jp.tyokore.kenkoku.application.trade.TradeService.Result;
+import jp.tyokore.kenkoku.presentation.trade.event.KenkokuTradeEvent;
+import org.bukkit.plugin.PluginManager;
 import io.papermc.paper.event.player.PlayerTradeEvent;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
@@ -31,14 +36,26 @@ class MerchantTradeListenerTest {
         final PlayerTradeEvent event = mock(PlayerTradeEvent.class);
         final PersistentDataContainer displayData = mock(PersistentDataContainer.class);
         final ArrayList<TradeRequest> processed = new ArrayList<>();
-        final MerchantTradeListener listener = new MerchantTradeListener(processed::add);
+        int tick = 42;
+        final MerchantTradeListener listener;
 
         Context() {
+            this(request -> {});
+        }
+
+        Context(Consumer<TradeRequest> handler) {
+            listener = new MerchantTradeListener(request -> {
+                processed.add(request);
+                handler.accept(request);
+            }, () -> tick);
+            when(player.getUniqueId()).thenReturn(UUID.randomUUID());
             when(npc.getUniqueId()).thenReturn(UUID.randomUUID());
             when(npc.getScoreboardTags()).thenReturn(Set.of(NpcSpawner.MANAGED_TAG));
             var npcData = mock(PersistentDataContainer.class);
             when(npc.getPersistentDataContainer()).thenReturn(npcData);
             when(npcData.get(NpcSpawner.ID_KEY, PersistentDataType.INTEGER)).thenReturn(7);
+            when(view.viewId()).thenReturn("original");
+            when(displayData.get(MerchantView.VIEW_KEY, PersistentDataType.STRING)).thenReturn("original");
             when(view.merchant()).thenReturn(npc);
             when(view.tradeId(0)).thenReturn(11);
             var open = mock(InventoryView.class);
@@ -78,6 +95,38 @@ class MerchantTradeListenerTest {
         assertEquals(7, c.processed.getFirst().npcDefinitionId());
         assertEquals(c.npc.getUniqueId(), c.processed.getFirst().npcEntityId());
         assertEquals(11, c.processed.getFirst().tradeId());
+    }
+
+    @Test void handlesSameOfferOnlyOncePerPlayerAndServerTick() {
+        var plugins = mock(PluginManager.class);
+        var dispatcher = new TradeEventDispatcher(request -> Result.SUCCESS, plugins, mock(Logger.class));
+        var c = new Context(dispatcher);
+        var duplicate = mock(PlayerTradeEvent.class);
+        when(duplicate.getMerchant()).thenReturn(c.npc);
+        when(duplicate.getPlayer()).thenReturn(c.player);
+        var recipe = c.event.getTrade();
+        when(duplicate.getTrade()).thenReturn(recipe);
+        c.listener.onTrade(c.event);
+        c.listener.onTrade(duplicate);
+        verify(duplicate).setCancelled(true);
+        assertEquals(1, c.processed.size());
+        verify(plugins).callEvent(any(KenkokuTradeEvent.class));
+
+        c.tick++;
+        c.listener.onTrade(c.event);
+        assertEquals(2, c.processed.size());
+    }
+
+    @Test void rejectsResultFromInvalidatedViewEvenWhenTradeIdMatches() {
+        var c = new Context();
+        var replacement = mock(MerchantView.class);
+        when(replacement.viewId()).thenReturn("replacement");
+        when(replacement.merchant()).thenReturn(c.npc);
+        when(replacement.tradeId(0)).thenReturn(11);
+        c.listener.register(replacement);
+        c.listener.onTrade(c.event);
+        verify(c.event).setCancelled(true);
+        assertTrue(c.processed.isEmpty());
     }
 
     @Test void rejectsReplacedViewFakeTradeIdAndNonTicketInput() {

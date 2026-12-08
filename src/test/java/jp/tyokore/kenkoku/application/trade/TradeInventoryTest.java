@@ -60,6 +60,52 @@ class TradeInventoryTest {
         }
     }
 
+    @Test void questLimitIsSharedAcrossNpcsAndLeavesNormalTradesUnlimited() throws Exception {
+        try (var store = SqliteStore.open(directory)) {
+            var c = context(store, stack(Material.STONE, 4, null));
+            var first = new TradeRequest(c.player, UUID.randomUUID(), 1, 11);
+            var otherNpc = new TradeRequest(c.player, UUID.randomUUID(), 2, 11);
+            assertEquals(TradeService.Result.INSUFFICIENT_BALANCE,
+                    c.service.executeQuest(first, 1, terms(101, 1), 0, List.of()));
+            assertEquals(0, c.balances.questCount(c.player.getUniqueId(), 11));
+
+            assertEquals(TradeService.Result.SUCCESS,
+                    c.service.executeQuest(first, 1, terms(20, 1), 5, List.of()));
+            assertEquals(TradeService.Result.QUEST_LIMIT_REACHED,
+                    c.service.executeQuest(otherNpc, 1, terms(20, 1), 5, List.of()));
+            assertEquals(1, c.balances.questCount(c.player.getUniqueId(), 11));
+            assertEquals(85, c.balances.get(c.player.getUniqueId()));
+            assertEquals(3, c.inventory.getStorageContents()[0].getAmount());
+
+            assertEquals(TradeService.Result.SUCCESS, c.service.execute(c.player, terms(20, 1), 5, List.of()));
+            assertEquals(TradeService.Result.SUCCESS, c.service.execute(c.player, terms(20, 1), 5, List.of()));
+            assertEquals(55, c.balances.get(c.player.getUniqueId()));
+            assertEquals(1, c.balances.questCount(c.player.getUniqueId(), 11));
+        }
+    }
+
+    @Test void questLosingALateRaceRestoresPaymentItems() throws Exception {
+        try (var store = SqliteStore.open(directory); var other = SqliteStore.open(directory)) {
+            var c = context(store, stack(Material.STONE, 4, null));
+            UUID playerId = c.player.getUniqueId();
+            var competing = new BalanceRepository(other);
+            var racing = spy(c.balances);
+            doAnswer(call -> {
+                assertEquals(BalanceRepository.QuestSettlement.SETTLED, competing.settleQuest(playerId, 11, 1, 0, 10));
+                return call.callRealMethod();
+            }).when(racing).settleQuest(playerId, 11, 1, 20, 5);
+
+            var request = new TradeRequest(c.player, UUID.randomUUID(), 1, 11);
+            assertEquals(TradeService.Result.QUEST_LIMIT_REACHED,
+                    new TradeService(racing).executeQuest(request, 1, terms(20, 2), 5,
+                            List.of(stack(Material.DIAMOND, 1, null))));
+            assertEquals(1, c.balances.questCount(playerId, 11));
+            assertEquals(110, c.balances.get(playerId));
+            assertEquals(4, c.inventory.getStorageContents()[0].getAmount());
+            verify(c.inventory, never()).addItem(any(ItemStack.class));
+        }
+    }
+
     @Test void failedValidationConsumesNothing() throws Exception {
         try (var store = SqliteStore.open(directory)) {
             var c = context(store, stack(Material.STONE, 4, null));

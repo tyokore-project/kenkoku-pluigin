@@ -9,11 +9,15 @@ public record TradeTerms(long currencyCost, List<ItemAmount> items) {
         items = List.copyOf(items);
     }
 
+    public static void requireItemKey(String key) {
+        if (key == null || !key.matches("[a-z][a-z0-9_]*|[a-z0-9_.-]+:[a-z0-9_./-]+")) {
+            throw new IllegalArgumentException("Item key must be namespaced or an original item identifier");
+        }
+    }
+
     public record ItemAmount(String key, int amount) {
         public ItemAmount {
-            if (key == null || !key.matches("[a-z][a-z0-9_]*|[a-z0-9_.-]+:[a-z0-9_./-]+")) {
-                throw new IllegalArgumentException("Item key must be namespaced or an original item identifier");
-            }
+            requireItemKey(key);
             if (amount <= 0) throw new IllegalArgumentException("Item amount must be positive");
         }
     }
