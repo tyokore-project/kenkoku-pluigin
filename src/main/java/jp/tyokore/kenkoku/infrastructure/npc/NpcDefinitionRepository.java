@@ -3,7 +3,9 @@ package jp.tyokore.kenkoku.infrastructure.npc;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
@@ -152,6 +154,36 @@ public final class NpcDefinitionRepository {
                 while (result.next()) ids.add(result.getInt(1));
             }
             return ids;
+        });
+    }
+
+    /** Identity to ID assignments saved from earlier reloads. */
+    public Map<String, Integer> identities() throws SQLException {
+        return store.execute(connection -> {
+            var assignments = new LinkedHashMap<String, Integer>();
+            try (var statement = connection.createStatement();
+                    var result = statement.executeQuery("SELECT identity, definition_id FROM definition_ids")) {
+                while (result.next()) assignments.put(result.getString(1), result.getInt(2));
+            }
+            return assignments;
+        });
+    }
+
+    public void saveIdentities(Map<String, Integer> assignments) throws SQLException {
+        Objects.requireNonNull(assignments);
+        store.transaction(connection -> {
+            try (var statement = connection.prepareStatement("""
+                    INSERT INTO definition_ids (identity, definition_id) VALUES (?, ?)
+                    ON CONFLICT(identity) DO UPDATE SET definition_id = excluded.definition_id
+                    """)) {
+                for (var entry : assignments.entrySet()) {
+                    statement.setString(1, entry.getKey());
+                    statement.setInt(2, entry.getValue());
+                    statement.addBatch();
+                }
+                statement.executeBatch();
+            }
+            return null;
         });
     }
 

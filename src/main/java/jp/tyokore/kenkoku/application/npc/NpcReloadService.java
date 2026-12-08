@@ -41,7 +41,7 @@ public final class NpcReloadService {
             throws SQLException {
         this.repository = Objects.requireNonNull(repository);
         this.validator = Objects.requireNonNull(validator);
-        this.allocator = new DefinitionIdAllocator(repository.knownIds());
+        this.allocator = new DefinitionIdAllocator(repository.identities(), repository.knownIds());
     }
 
     public ReloadResult reload(Path directory, String format) throws IOException, SQLException {
@@ -61,6 +61,7 @@ public final class NpcReloadService {
                 failed.add(new Failure(file.getFileName().toString(), e.getMessage()));
             }
         }
+        repository.saveIdentities(allocator.assignments());
         return new ReloadResult(applied, failed);
     }
 
@@ -77,6 +78,7 @@ public final class NpcReloadService {
             case "hocon" -> name.endsWith(".conf") || name.endsWith(".hocon");
             case "json" -> name.endsWith(".json");
             case "csv" -> name.endsWith(".csv");
+            case "yaml" -> name.endsWith(".yml") || name.endsWith(".yaml");
             default -> throw new IllegalArgumentException("Unknown NPC format " + format);
         };
     }

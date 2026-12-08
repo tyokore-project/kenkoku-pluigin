@@ -66,4 +66,51 @@ class NpcReloadServiceTest {
             assertEquals(2, repository.npc(1).orElseThrow().offers().getFirst().tradeId());
         }
     }
+
+    @Test void keepsAllocatedIdsAcrossRestarts() throws Exception {
+        Path files = Files.createDirectories(directory.resolve("npcs"));
+        Files.writeString(files.resolve("new.conf"), """
+                name = "NewNpc"
+                type = trade
+                trades = [ { slot = 0, view_item_id = "minecraft:emerald", title = "Quest", type = quest,
+                             costs = { currency = 1 } } ]
+                """);
+        try (var store = SqliteStore.open(directory)) {
+            var repository = new NpcDefinitionRepository(store);
+            var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
+            assertEquals(List.of(1), service.reload(files, "hocon").applied());
+        }
+        try (var store = SqliteStore.open(directory)) {
+            var repository = new NpcDefinitionRepository(store);
+            var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
+            assertEquals(List.of(1), service.reload(files, "hocon").applied());
+            assertEquals(List.of(1, 2), repository.knownIds());
+        }
+    }
+
+    @Test void readsOnlyFilesMatchingTheConfiguredFormat() throws Exception {
+        Path files = Files.createDirectories(directory.resolve("npcs"));
+        Files.writeString(files.resolve("npc.yml"), """
+                id: 1
+                name: YamlNpc
+                type: trade
+                trades:
+                  - id: 5
+                    slot: 0
+                    view_item_id: minecraft:emerald
+                    title: Quest
+                    type: quest
+                    costs:
+                      currency: 1
+                """);
+        Files.writeString(files.resolve("ignored.conf"), "this is not { valid hocon");
+        try (var store = SqliteStore.open(directory)) {
+            var repository = new NpcDefinitionRepository(store);
+            var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
+            var result = service.reload(files, "yaml");
+            assertEquals(List.of(1), result.applied());
+            assertEquals(List.of(), result.failed());
+            assertEquals(5, repository.npc(1).orElseThrow().offers().getFirst().tradeId());
+        }
+    }
 }

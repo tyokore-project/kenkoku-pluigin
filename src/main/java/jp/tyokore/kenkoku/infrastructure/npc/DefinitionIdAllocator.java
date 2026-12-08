@@ -22,7 +22,25 @@ public final class DefinitionIdAllocator {
     private final Map<String, Integer> identities = new HashMap<>();
 
     public DefinitionIdAllocator(Collection<Integer> knownIds) {
+        this(Map.of(), knownIds);
+    }
+
+    /** Restores assignments saved by a previous run so reloads keep their IDs. */
+    public DefinitionIdAllocator(Map<String, Integer> assignments, Collection<Integer> knownIds) {
         used.addAll(knownIds);
+        assignments.forEach((identity, id) -> {
+            if (identity == null || identity.isBlank() || id == null || id <= 0) {
+                throw new IllegalArgumentException("Invalid stored definition ID assignment");
+            }
+            used.add(id);
+            identities.put(identity, id);
+            owners.put(id, identity);
+        });
+    }
+
+    /** The current identity to ID assignments, to be persisted by the caller. */
+    public synchronized Map<String, Integer> assignments() {
+        return Map.copyOf(identities);
     }
 
     public synchronized int resolve(String identity, Integer explicitId) {

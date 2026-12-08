@@ -14,6 +14,7 @@ import com.typesafe.config.ConfigResolveOptions;
 import com.typesafe.config.ConfigSyntax;
 import com.typesafe.config.ConfigValue;
 import com.typesafe.config.ConfigValueType;
+import com.typesafe.config.ConfigValueFactory;
 import java.io.File;
 import java.io.IOException;
 import java.net.URL;
@@ -27,23 +28,33 @@ import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition.Offer;
 import jp.tyokore.kenkoku.domain.trade.TradeFileDefinition;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms.ItemAmount;
+import org.yaml.snakeyaml.Yaml;
 
 public final class NpcDefinitionReader {
-    public enum Format { HOCON, JSON }
+    public enum Format { HOCON, JSON, YAML }
 
     public NpcFileDefinition read(Path file, Format format) throws IOException {
-        var syntax = switch (format) {
-            case HOCON -> ConfigSyntax.CONF;
-            case JSON -> ConfigSyntax.JSON;
-        };
-        var options = ConfigParseOptions.defaults().setSyntax(syntax)
+        var options = ConfigParseOptions.defaults()
                 .setOriginDescription(file.getFileName().toString()).setIncluder(new NoIncludes());
         try {
-            var parsed = ConfigFactory.parseString(Files.readString(file), options);
-            return decode(parsed.resolve(ConfigResolveOptions.noSystem()).root());
+            var text = Files.readString(file);
+            var root = switch (format) {
+                case HOCON -> ConfigFactory.parseString(text, options.setSyntax(ConfigSyntax.CONF))
+                        .resolve(ConfigResolveOptions.noSystem()).root();
+                case JSON -> ConfigFactory.parseString(text, options.setSyntax(ConfigSyntax.JSON))
+                        .resolve(ConfigResolveOptions.noSystem()).root();
+                case YAML -> yaml(text);
+            };
+            return decode(root);
         } catch (ConfigException | IllegalArgumentException e) {
             throw new IllegalArgumentException(file.getFileName() + ": " + e.getMessage(), e);
         }
+    }
+
+    private static ConfigObject yaml(String text) {
+        Object loaded = new Yaml().load(text);
+        if (!(loaded instanceof java.util.Map<?, ?>)) throw new IllegalArgumentException("NPC YAML must be an object");
+        return (ConfigObject) ConfigValueFactory.fromAnyRef(loaded);
     }
 
     static NpcFileDefinition decode(ConfigObject root) {

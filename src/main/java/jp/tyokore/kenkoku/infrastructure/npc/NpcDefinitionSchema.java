@@ -56,6 +56,12 @@ final class NpcDefinitionSchema {
                     PRIMARY KEY (npc_id, slot)
                 ) STRICT
                 """);
+            statement.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS definition_ids (
+                    identity TEXT PRIMARY KEY,
+                    definition_id INTEGER NOT NULL CHECK(definition_id > 0)
+                ) STRICT
+                """);
         }
     }
 }

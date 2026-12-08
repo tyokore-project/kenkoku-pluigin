@@ -47,4 +47,15 @@ class DefinitionIdAllocatorTest {
         assertThrows(IllegalArgumentException.class, () -> allocator.resolve(" ", null));
         assertThrows(IllegalArgumentException.class, () -> allocator.resolve("npc:a", 0));
     }
+
+    @Test void restoresSavedAssignments() {
+        var first = new DefinitionIdAllocator(List.of());
+        assertEquals(1, first.resolve("npc:a", null));
+        assertEquals(4, first.resolve("npc:b", 4));
+
+        var second = new DefinitionIdAllocator(first.assignments(), List.of());
+        assertEquals(1, second.resolve("npc:a", null));
+        assertEquals(4, second.resolve("npc:b", null));
+        assertEquals(5, second.resolve("npc:c", null));
+    }
 }

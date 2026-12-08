@@ -3,7 +3,7 @@ currency:
   unit: G
 
 npc:
-  # 定義ファイルの形式: hocon / json / csv
+  # 定義ファイルの形式: hocon / json / csv / yaml（形式に応じた拡張子のファイルだけを読みます）
   format: hocon
   # 定義ファイルを置くディレクトリ（プラグインのデータフォルダ基準）
   directory: npcs

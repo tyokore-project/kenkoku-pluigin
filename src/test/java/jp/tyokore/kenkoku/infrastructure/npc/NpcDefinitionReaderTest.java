@@ -12,6 +12,35 @@ class NpcDefinitionReaderTest {
     @TempDir Path directory;
     private final NpcDefinitionReader reader = new NpcDefinitionReader();
 
+    @Test void readsYamlIntoTheSameModel() throws Exception {
+        var yaml = Files.writeString(directory.resolve("merchant.yml"), """
+                id: 8
+                name: 商人
+                type: trade
+                trades:
+                  - id: 12
+                    slot: 1
+                    view_item_id: minecraft:emerald
+                    title: 収集
+                    type: quest
+                    costs:
+                      currency: 9007199254740993
+                      items:
+                        - id: minecraft:stone
+                          amount: 2
+                    rewards:
+                      currency: 15
+                """);
+        var definition = reader.read(yaml, NpcDefinitionReader.Format.YAML);
+        assertEquals(8, definition.id());
+        assertEquals("商人", definition.name());
+        var offer = definition.offers().getFirst();
+        assertEquals(12, offer.tradeId());
+        assertEquals(9007199254740993L, offer.definition().costs().currencyCost());
+        assertEquals(2, offer.definition().costs().items().getFirst().amount());
+        assertEquals(15, offer.definition().currencyReward());
+    }
+
     @Test void readsHoconAndJsonIntoTheSameModel() throws Exception {
         var hocon = Files.writeString(directory.resolve("merchant.conf"), """
                 id = 8
