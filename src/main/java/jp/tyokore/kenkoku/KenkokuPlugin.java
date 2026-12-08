@@ -5,6 +5,9 @@ import java.util.Objects;
 import java.io.IOException;
 import java.sql.SQLException;
 import jp.tyokore.kenkoku.infrastructure.storage.DatabaseSettings;
+import jp.tyokore.kenkoku.infrastructure.storage.StorageShutdown;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery;
+import jp.tyokore.kenkoku.infrastructure.currency.BanknoteRecovery;
 import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
 import jp.tyokore.kenkoku.application.currency.BalanceService;
@@ -49,6 +52,9 @@ import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
 public class KenkokuPlugin extends JavaPlugin {
     private TeleportPointManager pointManager;
     private JdbcStore store;
+    private StorageShutdown shutdown;
+    private TradeRecovery tradeRecovery;
+    private BanknoteRecovery banknoteRecovery;
     private BalanceRepository balances;
     private BalanceService balanceService;
     private CurrencySettings currencySettings;
@@ -70,6 +76,9 @@ public class KenkokuPlugin extends JavaPlugin {
             currencySettings = CurrencySettings.from(getConfig());
             pointManager = new TeleportPointManager(this);
             store = JdbcStore.open(DatabaseSettings.from(getConfig(), getDataFolder().toPath()));
+            shutdown = new StorageShutdown(store, getLogger());
+            tradeRecovery = new TradeRecovery(store);
+            banknoteRecovery = new BanknoteRecovery(store);
             balances = new BalanceRepository(store);
             balanceService = new BalanceService(balances);
             PlayerBalanceListener balanceListener = new PlayerBalanceListener(balances, getLogger());
@@ -126,6 +135,18 @@ public class KenkokuPlugin extends JavaPlugin {
     }
 
     private void closeStorage() {
+        if (shutdown != null) {
+            shutdown.shutdown(java.util.List.of(
+                    () -> {
+                        int count = tradeRecovery.pending().size();
+                        return count == 0 ? null : "取引の復旧待ち " + count + " 件";
+                    },
+                    () -> {
+                        int count = banknoteRecovery.all().size();
+                        return count == 0 ? null : "紙幣の復旧待ち " + count + " 件";
+                    }));
+            return;
+        }
         if (store == null) return;
         try {
             store.close();
