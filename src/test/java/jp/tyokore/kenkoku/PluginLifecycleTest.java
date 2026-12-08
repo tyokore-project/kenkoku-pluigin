@@ -28,6 +28,7 @@ class PluginLifecycleTest {
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("ptp");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("pts");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kbalance");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("npcspawn");
         return plugin;
     }
 
@@ -40,6 +41,8 @@ class PluginLifecycleTest {
         verify(plugin.getCommand("ptp")).setExecutor(any());
         verify(plugin.getCommand("pts")).setExecutor(any());
         verify(plugin.getCommand("kbalance")).setExecutor(any(jp.tyokore.kenkoku.presentation.currency.BalanceAdminCommand.class));
+        verify(plugin.getCommand("npcspawn")).setExecutor(any(jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand.class));
+        verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener.class), eq(plugin));
         verify(plugin.getServer().getPluginManager(), never()).disablePlugin(plugin);
         plugin.onDisable();
     }

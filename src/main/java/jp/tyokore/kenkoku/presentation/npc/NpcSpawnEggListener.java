@@ -1,0 +1,90 @@
+package jp.tyokore.kenkoku.presentation.npc;
+
+import java.sql.SQLException;
+import jp.tyokore.kenkoku.domain.npc.NpcDefinition;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcAppearance;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.block.Block;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataType;
+
+/** Places stored NPC definitions, from a spawn egg or from the command. */
+public final class NpcSpawnEggListener implements Listener {
+    public static final String PERMISSION = "kenkoku.npc.spawn";
+    public static final NamespacedKey NPC_ID_KEY = new NamespacedKey("kenkoku", "npc_spawn_id");
+
+    private final NpcDefinitionRepository definitions;
+    private final NpcSpawner spawner;
+
+    public NpcSpawnEggListener(NpcDefinitionRepository definitions, NpcSpawner spawner) {
+        this.definitions = definitions;
+        this.spawner = spawner;
+    }
+
+    public static ItemStack egg(int npcId) {
+        if (npcId <= 0) throw new IllegalArgumentException("NPC ID must be positive");
+        ItemStack egg = new ItemStack(Material.VILLAGER_SPAWN_EGG);
+        ItemMeta meta = egg.getItemMeta();
+        if (meta == null) throw new IllegalStateException("Spawn egg does not support metadata");
+        meta.displayName(Component.text("NPC スポーンエッグ #" + npcId));
+        meta.getPersistentDataContainer().set(NPC_ID_KEY, PersistentDataType.INTEGER, npcId);
+        egg.setItemMeta(meta);
+        return egg;
+    }
+
+    public static Integer npcId(ItemStack item) {
+        if (item == null || item.getType() != Material.VILLAGER_SPAWN_EGG || !item.hasItemMeta()) return null;
+        ItemMeta meta = item.getItemMeta();
+        return meta == null ? null : meta.getPersistentDataContainer().get(NPC_ID_KEY, PersistentDataType.INTEGER);
+    }
+
+    /** Shared by the egg and the command. Returns false when nothing was spawned. */
+    public boolean place(Player player, int npcId, Location location) {
+        if (!player.hasPermission(PERMISSION)) {
+            player.sendMessage("§c権限がありません。");
+            return false;
+        }
+        try {
+            var stored = definitions.npc(npcId);
+            if (stored.isEmpty()) {
+                player.sendMessage("§c未登録の NPC ID です: " + npcId);
+                return false;
+            }
+            var definition = stored.get();
+            spawner.spawn(new NpcDefinition(definition.id(), definition.name()), NpcAppearance.from(definition),
+                    location);
+            return true;
+        } catch (SQLException e) {
+            player.sendMessage("§cNPC 定義の取得に失敗しました。");
+            return false;
+        }
+    }
+
+    @EventHandler
+    public void onInteract(PlayerInteractEvent event) {
+        if (event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
+        Integer npcId = npcId(event.getItem());
+        if (npcId == null) return;
+        event.setCancelled(true);
+        Block block = event.getClickedBlock();
+        if (block == null) return;
+        Player player = event.getPlayer();
+        Location location = block.getRelative(event.getBlockFace()).getLocation().add(0.5, 0, 0.5);
+        location.setYaw(player.getLocation().getYaw());
+        if (place(player, npcId, location)) {
+            ItemStack item = event.getItem();
+            item.setAmount(item.getAmount() - 1);
+        }
+    }
+}

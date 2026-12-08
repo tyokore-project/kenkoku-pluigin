@@ -14,6 +14,10 @@ public final class NpcSpawner {
     public static final NamespacedKey ID_KEY = new NamespacedKey("kenkoku", "npc_id");
 
     public Villager spawn(NpcDefinition definition, Location location) {
+        return spawn(definition, null, location);
+    }
+
+    public Villager spawn(NpcDefinition definition, NpcAppearance appearance, Location location) {
         if (location.getWorld() == null) throw new IllegalArgumentException("NPC world must be loaded");
         location.checkFinite();
         return location.getWorld().spawn(location, Villager.class, npc -> {
@@ -25,6 +29,7 @@ public final class NpcSpawner {
             npc.setInvulnerable(true);
             npc.setPersistent(true);
             npc.setRemoveWhenFarAway(false);
+            if (appearance != null) appearance.apply(npc);
         });
     }
 

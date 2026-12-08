@@ -17,7 +17,15 @@ commands:
     usage: /kbalance <get|set|add|take> <UUID> [amount]
     permission: kenkoku.balance.admin
 
+  npcspawn:
+    description: Give the NPC spawn egg or place an NPC
+    usage: /npcspawn <egg|place> <NPC ID>
+    permission: kenkoku.npc.spawn
+
 permissions:
   kenkoku.balance.admin:
     description: Inspect and correct player balances
+    default: op
+  kenkoku.npc.spawn:
+    description: Place NPCs and use the NPC spawn egg
     default: op

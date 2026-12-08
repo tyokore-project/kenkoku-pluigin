@@ -15,6 +15,10 @@ import org.bukkit.plugin.java.JavaPlugin;
 import jp.tyokore.kenkoku.presentation.point.PtpCommand;
 import jp.tyokore.kenkoku.presentation.currency.BalanceAdminCommand;
 import jp.tyokore.kenkoku.presentation.point.PtsCommand;
+import jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand;
+import jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointManager;
 
 public class KenkokuPlugin extends JavaPlugin {
@@ -30,6 +34,7 @@ public class KenkokuPlugin extends JavaPlugin {
             PluginCommand ptp = Objects.requireNonNull(getCommand("ptp"), "Missing command in plugin.yml: ptp");
             PluginCommand pts = Objects.requireNonNull(getCommand("pts"), "Missing command in plugin.yml: pts");
             PluginCommand kbalance = Objects.requireNonNull(getCommand("kbalance"), "Missing command in plugin.yml: kbalance");
+            PluginCommand npcspawn = Objects.requireNonNull(getCommand("npcspawn"), "Missing command in plugin.yml: npcspawn");
             saveDefaultConfig();
             currencySettings = CurrencySettings.from(getConfig());
             pointManager = new TeleportPointManager(this);
@@ -42,6 +47,10 @@ public class KenkokuPlugin extends JavaPlugin {
             ptp.setExecutor(new PtpCommand(pointManager));
             pts.setExecutor(new PtsCommand(pointManager));
             kbalance.setExecutor(new BalanceAdminCommand(balances, balanceService, currencySettings, getLogger()));
+            var npcDefinitions = new NpcDefinitionRepository(store);
+            var npcPlacement = new NpcSpawnEggListener(npcDefinitions, new NpcSpawner());
+            getServer().getPluginManager().registerEvents(npcPlacement, this);
+            npcspawn.setExecutor(new NpcSpawnCommand(npcPlacement));
             getLogger().info("KenkokuPlugin enabled");
         } catch (IOException | SQLException | RuntimeException e) {
             closeStorage();
