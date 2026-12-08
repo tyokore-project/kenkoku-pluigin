@@ -21,6 +21,7 @@ import jp.tyokore.kenkoku.application.point.NearbyPointQuery;
 import jp.tyokore.kenkoku.application.point.PointListService;
 import jp.tyokore.kenkoku.application.point.TeleportService;
 import jp.tyokore.kenkoku.application.point.TeleportValidator;
+import jp.tyokore.kenkoku.presentation.point.skript.KenkokuSkriptAddon;
 import jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand;
 import jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener;
 import jp.tyokore.kenkoku.presentation.npc.NpcPlacementListener;
@@ -77,8 +78,16 @@ public class KenkokuPlugin extends JavaPlugin {
             ptp.setExecutor(new PtpCommand(pointRepository));
             var teleportService = new TeleportService(balances,
                     new TeleportValidator(balances, getServer()::getWorld));
-            ptlist.setExecutor(new PointListCommand(new PointListService(new NearbyPointQuery(pointRepository),
-                    pointRepository, teleportService, getServer()::getWorld)));
+            var pointListService = new PointListService(new NearbyPointQuery(pointRepository), pointRepository,
+                    teleportService, getServer()::getWorld);
+            ptlist.setExecutor(new PointListCommand(pointListService));
+            if (KenkokuSkriptAddon.isAvailable(getServer().getPluginManager())) {
+                try {
+                    KenkokuSkriptAddon.register(this, pointListService);
+                } catch (NoClassDefFoundError e) {
+                    getLogger().info("Skript integration is disabled: Skript API is not available");
+                }
+            }
             pts.setExecutor(new PtsCommand(pointRepository));
             kbalance.setExecutor(new BalanceAdminCommand(balances, balanceService, currencySettings, getLogger()));
             var npcDefinitions = new NpcDefinitionRepository(store);

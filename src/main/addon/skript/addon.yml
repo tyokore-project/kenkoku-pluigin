@@ -1,7 +1,0 @@
-name: KenkokuTeleport
-version: 1.0.0
-description: Teleport point system for KenkokuPlugin
-author: Beam
-main: jp.tyokore.kenkoku.skript.TeleportAddon
-api: [1.0]
-depend: [KenkokuPlugin]
