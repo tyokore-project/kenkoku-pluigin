@@ -66,6 +66,7 @@ public final class NpcReloadService {
     }
 
     private static List<Path> files(Path directory, String format) throws IOException {
+        Files.createDirectories(directory);
         try (var stream = Files.list(directory)) {
             return stream.filter(Files::isRegularFile).filter(file -> matches(file, format)).sorted().toList();
         }

@@ -3,6 +3,7 @@ version: ${project.version}
 main: jp.tyokore.kenkoku.KenkokuPlugin
 api-version: '${paper.api-version}'
 description: Kenkoku 2026 winter event plugin
+softdepend: [Skript]
 
 commands:
   ptp:

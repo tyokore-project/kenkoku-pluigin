@@ -92,10 +92,11 @@ public class KenkokuPlugin extends JavaPlugin {
                     teleportService, getServer()::getWorld);
             ptlist.setExecutor(new PointListCommand(pointListService));
             if (KenkokuSkriptAddon.isAvailable(getServer().getPluginManager())) {
+                // Skript is optional: a failed registration must not disable the plugin.
                 try {
                     KenkokuSkriptAddon.register(this, pointListService);
-                } catch (NoClassDefFoundError e) {
-                    getLogger().info("Skript integration is disabled: Skript API is not available");
+                } catch (NoClassDefFoundError | RuntimeException e) {
+                    getLogger().log(Level.WARNING, "Skript integration is disabled", e);
                 }
             }
             pts.setExecutor(new PtsCommand(pointRepository));
