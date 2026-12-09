@@ -5,6 +5,7 @@ import java.util.Objects;
 import java.io.IOException;
 import java.sql.SQLException;
 import jp.tyokore.kenkoku.infrastructure.storage.DatabaseSettings;
+import jp.tyokore.kenkoku.infrastructure.storage.DefinitionFolders;
 import jp.tyokore.kenkoku.infrastructure.storage.StorageShutdown;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteRecovery;
@@ -73,9 +74,8 @@ public class KenkokuPlugin extends JavaPlugin {
             PluginCommand knationality = Objects.requireNonNull(getCommand("knationality"), "Missing command in plugin.yml: knationality");
             PluginCommand ptlist = Objects.requireNonNull(getCommand("ptlist"), "Missing command in plugin.yml: ptlist");
             saveDefaultConfig();
-            // Definition files are edited on disk, so their folder exists before the first command.
-            java.nio.file.Files.createDirectories(
-                    getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")));
+            // Definition files are edited on disk, so their folders and examples exist before the first command.
+            DefinitionFolders.create(getDataFolder().toPath());
             currencySettings = CurrencySettings.from(getConfig());
             pointManager = new TeleportPointManager(this);
             store = JdbcStore.open(DatabaseSettings.from(getConfig(), getDataFolder().toPath()));

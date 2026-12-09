@@ -75,6 +75,7 @@ public final class NpcReloadService {
     // shortcut: the file extension convention is provisional; revisit with the server file layout.
     private static boolean matches(Path file, String format) {
         String name = file.getFileName().toString();
+        if (name.startsWith("_")) return false; // templates and notes
         return switch (format) {
             case "hocon" -> name.endsWith(".conf") || name.endsWith(".hocon");
             case "json" -> name.endsWith(".json");

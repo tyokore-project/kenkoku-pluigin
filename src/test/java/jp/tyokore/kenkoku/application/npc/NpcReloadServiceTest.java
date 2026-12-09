@@ -104,6 +104,7 @@ class NpcReloadServiceTest {
                       currency: 1
                 """);
         Files.writeString(files.resolve("ignored.conf"), "this is not { valid hocon");
+        Files.writeString(files.resolve("_example.conf"), "this is not { valid hocon either");
         try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
