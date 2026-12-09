@@ -36,6 +36,8 @@ import jp.tyokore.kenkoku.presentation.item.OriginalItemGiveCommand;
 import jp.tyokore.kenkoku.presentation.item.EmbeddedCommandCommand;
 import jp.tyokore.kenkoku.presentation.npc.NpcTradeListener;
 import jp.tyokore.kenkoku.presentation.trade.MerchantTradeListener;
+import jp.tyokore.kenkoku.presentation.trade.TradeTicketListener;
+import jp.tyokore.kenkoku.presentation.npc.NpcInteractionListener;
 import jp.tyokore.kenkoku.presentation.trade.StoredTradeProcessor;
 import jp.tyokore.kenkoku.presentation.trade.TradeEventDispatcher;
 import jp.tyokore.kenkoku.application.trade.TradeService;
@@ -132,6 +134,8 @@ public class KenkokuPlugin extends JavaPlugin {
                     new StoredTradeProcessor(npcDefinitions, itemRepository, itemFactory, new TradeService(balances)),
                     getServer().getPluginManager(), getLogger()));
             getServer().getPluginManager().registerEvents(merchantTrades, this);
+            getServer().getPluginManager().registerEvents(new NpcInteractionListener(TradeTicket::create), this);
+            getServer().getPluginManager().registerEvents(new TradeTicketListener(), this);
             getServer().getPluginManager().registerEvents(new NpcTradeListener(npcDefinitions, itemRepository,
                     itemFactory, merchantTrades, TradeTicket::create), this);
             kembed.setExecutor(new EmbeddedCommandCommand(new EmbeddedCommandEditor()));

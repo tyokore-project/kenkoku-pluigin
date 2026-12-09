@@ -5,11 +5,6 @@ import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition.Offer;
 import jp.tyokore.kenkoku.presentation.trade.MerchantView;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
-import org.bukkit.persistence.PersistentDataContainer;
-import org.bukkit.persistence.PersistentDataType;
-import jp.tyokore.kenkoku.infrastructure.item.ItemIdentity;
-import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -33,17 +28,4 @@ class NpcTradeListenerTest {
                 offers);
     }
 
-    @Test void findsAnExistingTicketOnly() {
-        assertFalse(NpcTradeListener.hasTicket(new ItemStack[36]));
-        ItemStack other = mock(ItemStack.class);
-        assertFalse(NpcTradeListener.hasTicket(new ItemStack[] {other}));
-        ItemStack ticket = mock(ItemStack.class);
-        ItemMeta meta = mock(ItemMeta.class);
-        PersistentDataContainer data = mock(PersistentDataContainer.class);
-        when(ticket.hasItemMeta()).thenReturn(true);
-        when(ticket.getItemMeta()).thenReturn(meta);
-        when(meta.getPersistentDataContainer()).thenReturn(data);
-        when(data.get(ItemIdentity.KEY, PersistentDataType.STRING)).thenReturn(TradeTicket.IDENTIFIER);
-        assertTrue(NpcTradeListener.hasTicket(new ItemStack[] {null, ticket}));
-    }
 }

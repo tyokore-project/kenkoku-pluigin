@@ -49,7 +49,25 @@ class NpcInteractionListenerTest {
         verify(event, never()).setCancelled(anyBoolean());
     }
 
-    @Test void createsIdentifiedPaperTicket() {
+    @Test void plainDamageIsCancelledWithoutATicket() {
+        var npc = mock(Entity.class);
+        when(npc.getScoreboardTags()).thenReturn(Set.of(NpcSpawner.MANAGED_TAG));
+        var data = mock(PersistentDataContainer.class);
+        when(npc.getPersistentDataContainer()).thenReturn(data);
+        when(data.get(NpcSpawner.ID_KEY, PersistentDataType.INTEGER)).thenReturn(1);
+        Supplier<ItemStack> tickets = () -> {
+            throw new AssertionError("no ticket for plain damage");
+        };
+        var event = mock(org.bukkit.event.entity.EntityDamageEvent.class);
+        when(event.getEntity()).thenReturn(npc);
+
+        new NpcInteractionListener(tickets).onDamage(event);
+
+        verify(event).setCancelled(true);
+    }
+
+    @Test void createsIdentifiedTicket() {
+        assertEquals(org.bukkit.Material.WANDERING_TRADER_SPAWN_EGG, TradeTicket.MATERIAL);
         var meta = mock(ItemMeta.class);
         var data = mock(PersistentDataContainer.class);
         when(meta.getPersistentDataContainer()).thenReturn(data);

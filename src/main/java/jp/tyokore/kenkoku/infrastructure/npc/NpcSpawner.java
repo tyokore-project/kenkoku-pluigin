@@ -26,7 +26,7 @@ public final class NpcSpawner {
             npc.customName(Component.text(definition.name()));
             npc.setCustomNameVisible(true);
             npc.setAI(false);
-            npc.setInvulnerable(true);
+            npc.setInvulnerable(false); // hittable on purpose; the interaction listener cancels the damage
             npc.setPersistent(true);
             npc.setRemoveWhenFarAway(false);
             if (appearance != null) appearance.apply(npc);
