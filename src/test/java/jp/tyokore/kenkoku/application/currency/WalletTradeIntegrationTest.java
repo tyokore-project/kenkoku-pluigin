@@ -11,6 +11,7 @@ import jp.tyokore.kenkoku.application.trade.TradeService;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
 import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -51,7 +52,8 @@ class WalletTradeIntegrationTest {
         try (var store = JdbcStore.open(directory)) {
             var balances = new BalanceRepository(store);
             var definitions = new NpcDefinitionRepository(store);
-            var reload = new NpcReloadService(definitions, new DefinitionReferenceValidator(definitions));
+            var reload = new NpcReloadService(definitions, new OriginalItemRepository(store),
+                    new DefinitionReferenceValidator(definitions));
             Path npcs = directory.resolve("npcs");
             java.nio.file.Files.createDirectories(npcs);
             java.nio.file.Files.copy(Path.of("src/test/resources/wallet-npc.conf"), npcs.resolve("wallet-npc.conf"));

@@ -30,6 +30,7 @@ import jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand;
 import jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener;
 import jp.tyokore.kenkoku.presentation.npc.NpcPlacementListener;
 import jp.tyokore.kenkoku.presentation.npc.NpcUpdateCommand;
+import jp.tyokore.kenkoku.presentation.npc.KUpdateCommand;
 import jp.tyokore.kenkoku.presentation.npc.TeleportNpcListener;
 import jp.tyokore.kenkoku.presentation.item.OriginalItemGiveCommand;
 import jp.tyokore.kenkoku.presentation.item.EmbeddedCommandCommand;
@@ -68,6 +69,7 @@ public class KenkokuPlugin extends JavaPlugin {
             PluginCommand kbalance = Objects.requireNonNull(getCommand("kbalance"), "Missing command in plugin.yml: kbalance");
             PluginCommand npcspawn = Objects.requireNonNull(getCommand("npcspawn"), "Missing command in plugin.yml: npcspawn");
             PluginCommand npcupdate = Objects.requireNonNull(getCommand("npcupdate"), "Missing command in plugin.yml: npcupdate");
+            PluginCommand kupdate = Objects.requireNonNull(getCommand("kupdate"), "Missing command in plugin.yml: kupdate");
             PluginCommand kgive = Objects.requireNonNull(getCommand("kgive"), "Missing command in plugin.yml: kgive");
             PluginCommand kembed = Objects.requireNonNull(getCommand("kembed"), "Missing command in plugin.yml: kembed");
             PluginCommand kcountry = Objects.requireNonNull(getCommand("kcountry"), "Missing command in plugin.yml: kcountry");
@@ -112,15 +114,21 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(new TeleportNpcListener(npcDefinitions,
                     getConfig().getString("npc.teleport-display-command", "")), this);
             getServer().getPluginManager().registerEvents(new NpcPlacementListener(placementRepository, getLogger()), this);
-            var npcReload = new NpcReloadService(npcDefinitions, new DefinitionReferenceValidator(npcDefinitions));
+            var itemRepository = new OriginalItemRepository(store);
+            var npcReload = new NpcReloadService(npcDefinitions, itemRepository,
+                    new DefinitionReferenceValidator(npcDefinitions));
             var npcRefresh = new NpcRefreshService(npcDefinitions, new NpcSpawner(), placementRepository,
                     new NpcRefreshLoader(getServer()::getWorld), npcReload,
                     () -> List.copyOf(getServer().getOnlinePlayers()));
-            var itemRepository = new OriginalItemRepository(store);
             kgive.setExecutor(new OriginalItemGiveCommand(itemRepository, new OriginalItemFactory()));
             kembed.setExecutor(new EmbeddedCommandCommand(new EmbeddedCommandEditor()));
             kcountry.setExecutor(new CountryAdminCommand(new CountryRepository(store)));
             knationality.setExecutor(new NationalityAdminCommand(new NationalityRepository(store)));
+            kupdate.setExecutor(new KUpdateCommand(npcRefresh, npcReload,
+                    getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
+                    getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
+                    getDataFolder().toPath().resolve(getConfig().getString("items.directory", "items")),
+                    getConfig().getString("npc.format", "hocon")));
             npcupdate.setExecutor(new NpcUpdateCommand(npcRefresh,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),

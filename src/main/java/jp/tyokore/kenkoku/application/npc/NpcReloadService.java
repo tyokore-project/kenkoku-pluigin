@@ -10,6 +10,8 @@ import java.util.Locale;
 import java.util.Objects;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition.Offer;
+import com.typesafe.config.ConfigValueFactory;
+import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.CsvNpcReader;
 import jp.tyokore.kenkoku.infrastructure.npc.DefinitionIdAllocator;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionReader;
@@ -32,14 +34,16 @@ public final class NpcReloadService {
     }
 
     private final NpcDefinitionRepository repository;
+    private final OriginalItemRepository items;
     private final DefinitionReferenceValidator validator;
     private final DefinitionIdAllocator allocator;
     private final NpcDefinitionReader reader = new NpcDefinitionReader();
     private final CsvNpcReader csvReader = new CsvNpcReader();
 
-    public NpcReloadService(NpcDefinitionRepository repository, DefinitionReferenceValidator validator)
-            throws SQLException {
+    public NpcReloadService(NpcDefinitionRepository repository, OriginalItemRepository items,
+            DefinitionReferenceValidator validator) throws SQLException {
         this.repository = Objects.requireNonNull(repository);
+        this.items = Objects.requireNonNull(items);
         this.validator = Objects.requireNonNull(validator);
         this.allocator = new DefinitionIdAllocator(repository.identities(), repository.knownIds());
     }
@@ -65,6 +69,29 @@ public final class NpcReloadService {
         return new ReloadResult(applied, failed);
     }
 
+    /** Reads every original item definition file and stores each valid one by its ID. */
+    public ReloadResult reloadItems(Path directory, String format) throws IOException, SQLException {
+        var applied = new ArrayList<Integer>();
+        var failed = new ArrayList<Failure>();
+        for (Path file : files(directory, format)) {
+            try {
+                if (format.equals("csv")) throw new IllegalArgumentException("CSV is not supported for item files");
+                var root = NpcDefinitionReader.parse(file,
+                        NpcDefinitionReader.Format.valueOf(format.toUpperCase(Locale.ROOT)));
+                Integer explicitId = root.get("id") == null ? null
+                        : ((Number) root.get("id").unwrapped()).intValue();
+                int id = allocator.resolve(identity("item-file", file), explicitId);
+                items.save(OriginalItemRepository.fromConfig(
+                        root.withValue("id", ConfigValueFactory.fromAnyRef(id))));
+                applied.add(id);
+            } catch (IOException | RuntimeException | SQLException e) {
+                failed.add(new Failure(file.getFileName().toString(), e.getMessage()));
+            }
+        }
+        repository.saveIdentities(allocator.assignments());
+        return new ReloadResult(applied, failed);
+    }
+
     /** Reads every trade definition file and stores each valid one by its ID. */
     public ReloadResult reloadTrades(Path directory, String format) throws IOException, SQLException {
         var applied = new ArrayList<Integer>();
@@ -74,8 +101,7 @@ public final class NpcReloadService {
                 if (format.equals("csv")) throw new IllegalArgumentException("CSV is not supported for trade files");
                 var trade = reader.readTrade(file,
                         NpcDefinitionReader.Format.valueOf(format.toUpperCase(Locale.ROOT)));
-                String identity = "trade-file:" + file.getFileName().toString().replaceAll("\\.[^.]+$", "");
-                int id = allocator.resolve(identity, trade.id());
+                int id = allocator.resolve(identity("trade-file", file), trade.id());
                 repository.saveTrade(id, trade.definition());
                 applied.add(id);
             } catch (IOException | RuntimeException | SQLException e) {
@@ -84,6 +110,10 @@ public final class NpcReloadService {
         }
         repository.saveIdentities(allocator.assignments());
         return new ReloadResult(applied, failed);
+    }
+
+    private static String identity(String kind, Path file) {
+        return kind + ":" + file.getFileName().toString().replaceAll("\\.[^.]+$", "");
     }
 
     private static List<Path> files(Path directory, String format) throws IOException {

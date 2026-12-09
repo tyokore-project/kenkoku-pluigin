@@ -19,6 +19,7 @@ import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
+import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
 import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -68,7 +69,8 @@ class PluginAcceptanceTest {
                         costs = { currency = 0 }, rewards = { currency = 100 } }
                     ]
                     """);
-            var reload = new NpcReloadService(definitions, new DefinitionReferenceValidator(definitions));
+            var reload = new NpcReloadService(definitions, new OriginalItemRepository(store),
+                    new DefinitionReferenceValidator(definitions));
             assertEquals(List.of(1), reload.reload(npcs, "hocon").applied());
 
             var trades = new TradeService(balances);

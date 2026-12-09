@@ -5,6 +5,7 @@ import java.nio.file.Path;
 import java.util.List;
 import jp.tyokore.kenkoku.application.npc.NpcReloadService.Failure;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
 import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -35,7 +36,8 @@ class NpcReloadServiceTest {
                 """);
         try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
-            var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
+            var service = new NpcReloadService(repository, new OriginalItemRepository(store),
+                    new DefinitionReferenceValidator(repository));
 
             var result = service.reload(files, "hocon");
 
@@ -57,7 +59,8 @@ class NpcReloadServiceTest {
                 """);
         try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
-            var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
+            var service = new NpcReloadService(repository, new OriginalItemRepository(store),
+                    new DefinitionReferenceValidator(repository));
 
             assertEquals(List.of(1), service.reload(files, "json").applied());
             assertEquals(List.of(1), service.reload(files, "json").applied());
@@ -77,12 +80,14 @@ class NpcReloadServiceTest {
                 """);
         try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
-            var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
+            var service = new NpcReloadService(repository, new OriginalItemRepository(store),
+                    new DefinitionReferenceValidator(repository));
             assertEquals(List.of(1), service.reload(files, "hocon").applied());
         }
         try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
-            var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
+            var service = new NpcReloadService(repository, new OriginalItemRepository(store),
+                    new DefinitionReferenceValidator(repository));
             assertEquals(List.of(1), service.reload(files, "hocon").applied());
             assertEquals(List.of(1, 2), repository.knownIds());
         }
@@ -104,13 +109,43 @@ class NpcReloadServiceTest {
                 """);
         try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
-            var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
+            var service = new NpcReloadService(repository, new OriginalItemRepository(store),
+                    new DefinitionReferenceValidator(repository));
 
             assertEquals(List.of(10), service.reloadTrades(trades, "hocon").applied());
             assertEquals(List.of(1), service.reload(npcs, "hocon").applied());
 
             assertTrue(repository.trade(10).isPresent());
             assertEquals(10, repository.npc(1).orElseThrow().offers().getFirst().tradeId());
+        }
+    }
+
+    @Test void reloadsOriginalItemFilesAndReportsInvalidOnes() throws Exception {
+        Path items = Files.createDirectories(directory.resolve("items"));
+        Files.writeString(items.resolve("miner_potato.conf"), """
+                id = 1
+                identifier = "miner_potato"
+                material = "minecraft:potato"
+                display_name = "鉱夫のポテト"
+                """);
+        Files.writeString(items.resolve("broken.conf"), """
+                id = 2
+                identifier = "broken"
+                material = "minecraft:not_a_real_item"
+                display_name = "壊れ"
+                """);
+        try (var store = JdbcStore.open(directory)) {
+            var repository = new NpcDefinitionRepository(store);
+            var itemRepository = new OriginalItemRepository(store);
+            var service = new NpcReloadService(repository, itemRepository,
+                    new DefinitionReferenceValidator(repository));
+
+            var result = service.reloadItems(items, "hocon");
+
+            assertEquals(List.of(1), result.applied());
+            assertEquals(List.of("broken.conf"),
+                    result.failed().stream().map(NpcReloadService.Failure::file).toList());
+            assertEquals("miner_potato", itemRepository.find(1).orElseThrow().identifier());
         }
     }
 
@@ -133,7 +168,8 @@ class NpcReloadServiceTest {
         Files.writeString(files.resolve("_example.conf"), "this is not { valid hocon either");
         try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
-            var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
+            var service = new NpcReloadService(repository, new OriginalItemRepository(store),
+                    new DefinitionReferenceValidator(repository));
             var result = service.reload(files, "yaml");
             assertEquals(List.of(1), result.applied());
             assertEquals(List.of(), result.failed());

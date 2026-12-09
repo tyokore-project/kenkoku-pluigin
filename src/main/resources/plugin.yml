@@ -29,8 +29,13 @@ commands:
     permission: kenkoku.npc.spawn
 
   npcupdate:
-    description: Reload NPC definition files and replace all placed NPCs
+    description: Reload NPC and trade definition files and replace all placed NPCs
     usage: /npcupdate
+    permission: kenkoku.npc.spawn
+
+  kupdate:
+    description: Reload every definition folder (items, trades, NPCs) and replace all placed NPCs
+    usage: /kupdate
     permission: kenkoku.npc.spawn
 
   kgive:

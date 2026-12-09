@@ -60,7 +60,8 @@ public final class NpcDefinitionReader {
         }
     }
 
-    private static ConfigObject parse(Path file, Format format) throws IOException {
+    /** Parses one definition file with the adopted config parsers. */
+    public static ConfigObject parse(Path file, Format format) throws IOException {
         var options = ConfigParseOptions.defaults()
                 .setOriginDescription(file.getFileName().toString()).setIncluder(new NoIncludes());
         var text = Files.readString(file);
