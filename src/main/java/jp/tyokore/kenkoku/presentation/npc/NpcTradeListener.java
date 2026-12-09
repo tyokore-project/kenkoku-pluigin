@@ -6,10 +6,13 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
+import jp.tyokore.kenkoku.infrastructure.item.ItemDelivery;
+import jp.tyokore.kenkoku.infrastructure.item.ItemIdentity;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
 import jp.tyokore.kenkoku.presentation.trade.MerchantTradeListener;
 import jp.tyokore.kenkoku.presentation.trade.MerchantView;
 import org.bukkit.Material;
@@ -56,8 +59,23 @@ public final class NpcTradeListener implements Listener {
             player.sendMessage("§c表示できる取引がありません。");
             return;
         }
+        ensureTicket(player);
         trades.register(new MerchantView(npc, offers, tickets.get()));
         player.openMerchant(npc, true);
+    }
+
+    private void ensureTicket(Player player) {
+        if (hasTicket(player.getInventory().getContents())) return;
+        ItemDelivery.give(player, tickets.get());
+        player.sendMessage("§e取引チケットを渡しました。取引画面のスロットに置いてください。");
+    }
+
+    /** True when the contents already hold a trade ticket, so it is given only once. */
+    static boolean hasTicket(ItemStack[] contents) {
+        for (ItemStack item : contents) {
+            if (item != null && TradeTicket.IDENTIFIER.equals(ItemIdentity.get(item))) return true;
+        }
+        return false;
     }
 
     /** The display list of one NPC, skipping entries whose display item cannot be built. */
