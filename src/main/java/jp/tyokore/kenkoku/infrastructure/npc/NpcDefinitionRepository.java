@@ -140,6 +140,16 @@ public final class NpcDefinitionRepository {
         });
     }
 
+    /** Saves or updates one trade definition by ID. */
+    public void saveTrade(int id, TradeFileDefinition trade) throws SQLException {
+        if (id <= 0) throw new IllegalArgumentException("Trade ID must be positive");
+        Objects.requireNonNull(trade);
+        store.transaction(connection -> {
+            upsertTrade(connection, store.dialect(), id, trade);
+            return null;
+        });
+    }
+
     public Optional<TradeFileDefinition> trade(int id) throws SQLException {
         if (id <= 0) throw new IllegalArgumentException("Trade ID must be positive");
         return store.execute(connection -> Optional.ofNullable(trade(connection, id)));

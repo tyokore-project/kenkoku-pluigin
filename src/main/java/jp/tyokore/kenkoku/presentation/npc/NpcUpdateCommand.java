@@ -11,12 +11,14 @@ import org.bukkit.command.CommandSender;
 /** Runs one NPC update: definition files into the database, then every placed NPC is replaced. */
 public final class NpcUpdateCommand implements CommandExecutor {
     private final NpcRefreshService service;
-    private final Path directory;
+    private final Path npcDirectory;
+    private final Path tradeDirectory;
     private final String format;
 
-    public NpcUpdateCommand(NpcRefreshService service, Path directory, String format) {
+    public NpcUpdateCommand(NpcRefreshService service, Path npcDirectory, Path tradeDirectory, String format) {
         this.service = service;
-        this.directory = directory;
+        this.npcDirectory = npcDirectory;
+        this.tradeDirectory = tradeDirectory;
         this.format = format;
     }
 
@@ -27,7 +29,7 @@ public final class NpcUpdateCommand implements CommandExecutor {
             return true;
         }
         try {
-            var result = service.refresh(directory, format);
+            var result = service.refresh(npcDirectory, tradeDirectory, format);
             sender.sendMessage("§aNPC 更新: 成功 " + result.updated() + "件、失敗 " + result.failed()
                     + "件、消失 " + result.missing() + "件、ファイル不正 " + result.rejectedFiles() + "件");
         } catch (IOException | SQLException e) {

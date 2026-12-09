@@ -35,6 +35,7 @@ class NpcRefreshFailureTest {
     @Test void keepsTheOldNpcWhenItsReplacementFailsAndCompletesOnRetry() throws Exception {
         Villager first = managed(7);
         Villager second = managed(8);
+        when(reloader.reloadTrades(any(), anyString())).thenReturn(new NpcReloadService.ReloadResult(List.of(), List.of()));
         when(reloader.reload(any(), anyString())).thenReturn(new NpcReloadService.ReloadResult(List.of(), List.of()));
         when(loader.load(any())).thenReturn(CompletableFuture.completedFuture(List.of(
                 new NpcRefreshLoader.Result(placement(7), NpcRefreshLoader.Status.READY, first, null),
@@ -47,7 +48,7 @@ class NpcRefreshFailureTest {
                 .thenThrow(new IllegalStateException("spawn failed"));
 
         var service = new NpcRefreshService(definitions, spawner, placements, loader, reloader, players);
-        var result = service.refresh(Path.of("npcs"), "hocon");
+        var result = service.refresh(Path.of("npcs"), Path.of("trades"), "hocon");
 
         assertEquals(new NpcRefreshService.RefreshResult(1, 1, 1, 0), result);
         verify(placements).remove(first.getUniqueId());
@@ -56,7 +57,7 @@ class NpcRefreshFailureTest {
         verify(second, never()).remove();
 
         doReturn(mock(Villager.class)).when(spawner).spawn(any(), any(), any());
-        var retried = service.refresh(Path.of("npcs"), "hocon");
+        var retried = service.refresh(Path.of("npcs"), Path.of("trades"), "hocon");
 
         assertEquals(new NpcRefreshService.RefreshResult(2, 0, 1, 0), retried);
         verify(placements).remove(second.getUniqueId());

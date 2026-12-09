@@ -17,6 +17,7 @@ public final class DefinitionFolders {
 
     public static final List<Template> TEMPLATES = List.of(
             new Template("npcs", "_example.conf"),
+            new Template("trades", "_example.conf"),
             new Template("items", "_example.conf"));
 
     private DefinitionFolders() {}

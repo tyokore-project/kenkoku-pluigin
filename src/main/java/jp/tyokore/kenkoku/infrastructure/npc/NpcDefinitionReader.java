@@ -33,21 +33,47 @@ import org.yaml.snakeyaml.Yaml;
 public final class NpcDefinitionReader {
     public enum Format { HOCON, JSON, YAML }
 
+    /** One trade definition file: the ID is optional and allocated by the caller. */
+    public record TradeFile(Integer id, TradeFileDefinition definition) {}
+
     public NpcFileDefinition read(Path file, Format format) throws IOException {
+        try {
+            return decode(parse(file, format));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(file.getFileName() + ": " + e.getMessage(), e);
+        }
+    }
+
+    public TradeFile readTrade(Path file, Format format) throws IOException {
+        try {
+            var row = new Fields(parse(file, format));
+            row.allow("id", "title", "type", "costs", "rewards", "limit");
+            var costs = row.object("costs");
+            var rewards = row.object("rewards");
+            var trade = new TradeFileDefinition(row.text("title"),
+                    type(TradeFileDefinition.Type.class, row.text("type")),
+                    new TradeTerms(currency(costs), items(costs)), currency(rewards), items(rewards),
+                    row.integer("limit", null));
+            return new TradeFile(row.integer("id", null), trade);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException(file.getFileName() + ": " + e.getMessage(), e);
+        }
+    }
+
+    private static ConfigObject parse(Path file, Format format) throws IOException {
         var options = ConfigParseOptions.defaults()
                 .setOriginDescription(file.getFileName().toString()).setIncluder(new NoIncludes());
+        var text = Files.readString(file);
         try {
-            var text = Files.readString(file);
-            var root = switch (format) {
+            return switch (format) {
                 case HOCON -> ConfigFactory.parseString(text, options.setSyntax(ConfigSyntax.CONF))
                         .resolve(ConfigResolveOptions.noSystem()).root();
                 case JSON -> ConfigFactory.parseString(text, options.setSyntax(ConfigSyntax.JSON))
                         .resolve(ConfigResolveOptions.noSystem()).root();
                 case YAML -> yaml(text);
             };
-            return decode(root);
-        } catch (ConfigException | IllegalArgumentException e) {
-            throw new IllegalArgumentException(file.getFileName() + ": " + e.getMessage(), e);
+        } catch (ConfigException e) {
+            throw new IllegalArgumentException(e.getMessage(), e);
         }
     }
 

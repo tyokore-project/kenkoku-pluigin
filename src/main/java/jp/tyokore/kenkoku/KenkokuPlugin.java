@@ -123,6 +123,7 @@ public class KenkokuPlugin extends JavaPlugin {
             knationality.setExecutor(new NationalityAdminCommand(new NationalityRepository(store)));
             npcupdate.setExecutor(new NpcUpdateCommand(npcRefresh,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
+                    getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
                     getConfig().getString("npc.format", "hocon")));
             getLogger().info("KenkokuPlugin enabled");
         } catch (IOException | SQLException | RuntimeException e) {

@@ -65,6 +65,27 @@ public final class NpcReloadService {
         return new ReloadResult(applied, failed);
     }
 
+    /** Reads every trade definition file and stores each valid one by its ID. */
+    public ReloadResult reloadTrades(Path directory, String format) throws IOException, SQLException {
+        var applied = new ArrayList<Integer>();
+        var failed = new ArrayList<Failure>();
+        for (Path file : files(directory, format)) {
+            try {
+                if (format.equals("csv")) throw new IllegalArgumentException("CSV is not supported for trade files");
+                var trade = reader.readTrade(file,
+                        NpcDefinitionReader.Format.valueOf(format.toUpperCase(Locale.ROOT)));
+                String identity = "trade-file:" + file.getFileName().toString().replaceAll("\\.[^.]+$", "");
+                int id = allocator.resolve(identity, trade.id());
+                repository.saveTrade(id, trade.definition());
+                applied.add(id);
+            } catch (IOException | RuntimeException | SQLException e) {
+                failed.add(new Failure(file.getFileName().toString(), e.getMessage()));
+            }
+        }
+        repository.saveIdentities(allocator.assignments());
+        return new ReloadResult(applied, failed);
+    }
+
     private static List<Path> files(Path directory, String format) throws IOException {
         Files.createDirectories(directory);
         try (var stream = Files.list(directory)) {
@@ -91,10 +112,13 @@ public final class NpcReloadService {
     }
 
     // shortcut: an inline trade is identified by NPC name and slot; revisit if trades are renamed or moved.
+    // A reference to an existing trade is not owned here, so it does not take an identity.
     private NpcFileDefinition resolve(NpcFileDefinition npc) {
         int npcId = allocator.resolve("npc:" + npc.name(), npc.id());
         var offers = npc.offers().stream().map(offer -> new Offer(
-                allocator.resolve("trade:" + npc.name() + ":" + offer.slot(), offer.tradeId()),
+                offer.definition() == null && offer.tradeId() != null
+                        ? offer.tradeId()
+                        : allocator.resolve("trade:" + npc.name() + ":" + offer.slot(), offer.tradeId()),
                 offer.slot(), offer.viewItemId(), offer.definition())).toList();
         return new NpcFileDefinition(npcId, npc.name(), npc.type(), npc.skin(), npc.level(), npc.profession(), offers);
     }

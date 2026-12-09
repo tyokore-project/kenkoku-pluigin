@@ -12,6 +12,26 @@ class NpcDefinitionReaderTest {
     @TempDir Path directory;
     private final NpcDefinitionReader reader = new NpcDefinitionReader();
 
+    @Test void readsTradeFiles() throws Exception {
+        var hocon = Files.writeString(directory.resolve("stone.conf"), """
+                id = 10
+                title = "石の納品"
+                type = quest
+                costs = { currency = 10, items = [ { id = "minecraft:stone", amount = 2 } ] }
+                rewards = { currency = 15 }
+                """);
+        var trade = reader.readTrade(hocon, NpcDefinitionReader.Format.HOCON);
+
+        assertEquals(10, trade.id());
+        assertEquals("石の納品", trade.definition().title());
+        assertEquals(10, trade.definition().costs().currencyCost());
+        assertEquals(1, trade.definition().limit());
+
+        var invalid = Files.writeString(directory.resolve("bad.conf"), "id = 1\nunknown = true");
+        assertThrows(IllegalArgumentException.class,
+                () -> reader.readTrade(invalid, NpcDefinitionReader.Format.HOCON));
+    }
+
     @Test void readsYamlIntoTheSameModel() throws Exception {
         var yaml = Files.writeString(directory.resolve("merchant.yml"), """
                 id: 8

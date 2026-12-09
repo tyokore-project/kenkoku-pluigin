@@ -56,8 +56,10 @@ public final class NpcRefreshService {
      * An old NPC is removed only after its replacement was spawned, so a
      * failed spawn keeps the old individual for the next run.
      */
-    public RefreshResult refresh(Path directory, String format) throws IOException, SQLException {
-        var reload = reloader.reload(directory, format);
+    public RefreshResult refresh(Path npcDirectory, Path tradeDirectory, String format)
+            throws IOException, SQLException {
+        var reloadedTrades = reloader.reloadTrades(tradeDirectory, format);
+        var reload = reloader.reload(npcDirectory, format);
         var present = new ArrayList<Entity>();
         int missing = 0;
         for (var result : loader.load(placements.placements()).join()) {
@@ -81,7 +83,7 @@ public final class NpcRefreshService {
                 failed++;
             }
         }
-        return new RefreshResult(updated, failed, missing, reload.failed().size());
+        return new RefreshResult(updated, failed, missing, reload.failed().size() + reloadedTrades.failed().size());
     }
 
     /** Tags and returns the currently managed NPCs among the given entities of every world. */

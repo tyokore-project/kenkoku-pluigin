@@ -88,6 +88,32 @@ class NpcReloadServiceTest {
         }
     }
 
+    @Test void reloadsTradesBeforeNpcReferences() throws Exception {
+        Path trades = Files.createDirectories(directory.resolve("trades"));
+        Path npcs = Files.createDirectories(directory.resolve("npcs"));
+        Files.writeString(trades.resolve("stone-delivery.conf"), """
+                id = 10
+                title = "石の納品"
+                type = quest
+                costs = { currency = 1 }
+                """);
+        Files.writeString(npcs.resolve("trader.conf"), """
+                id = 1
+                name = "Trader"
+                trades = [ { id = 10, slot = 0, view_item_id = "minecraft:emerald" } ]
+                """);
+        try (var store = JdbcStore.open(directory)) {
+            var repository = new NpcDefinitionRepository(store);
+            var service = new NpcReloadService(repository, new DefinitionReferenceValidator(repository));
+
+            assertEquals(List.of(10), service.reloadTrades(trades, "hocon").applied());
+            assertEquals(List.of(1), service.reload(npcs, "hocon").applied());
+
+            assertTrue(repository.trade(10).isPresent());
+            assertEquals(10, repository.npc(1).orElseThrow().offers().getFirst().tradeId());
+        }
+    }
+
     @Test void readsOnlyFilesMatchingTheConfiguredFormat() throws Exception {
         Path files = Files.createDirectories(directory.resolve("npcs"));
         Files.writeString(files.resolve("npc.yml"), """
