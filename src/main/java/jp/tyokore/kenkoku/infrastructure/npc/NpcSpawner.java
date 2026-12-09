@@ -30,6 +30,8 @@ public final class NpcSpawner {
             npc.setPersistent(true);
             npc.setRemoveWhenFarAway(false);
             if (appearance != null) appearance.apply(npc);
+            // No vanilla trades: the custom view sets its own recipes when opened.
+            npc.setRecipes(java.util.List.of());
         });
     }
 

@@ -34,6 +34,12 @@ import jp.tyokore.kenkoku.presentation.npc.KUpdateCommand;
 import jp.tyokore.kenkoku.presentation.npc.TeleportNpcListener;
 import jp.tyokore.kenkoku.presentation.item.OriginalItemGiveCommand;
 import jp.tyokore.kenkoku.presentation.item.EmbeddedCommandCommand;
+import jp.tyokore.kenkoku.presentation.npc.NpcTradeListener;
+import jp.tyokore.kenkoku.presentation.trade.MerchantTradeListener;
+import jp.tyokore.kenkoku.presentation.trade.StoredTradeProcessor;
+import jp.tyokore.kenkoku.presentation.trade.TradeEventDispatcher;
+import jp.tyokore.kenkoku.application.trade.TradeService;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
 import jp.tyokore.kenkoku.presentation.country.CountryAdminCommand;
 import jp.tyokore.kenkoku.presentation.country.NationalityAdminCommand;
 import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
@@ -120,7 +126,14 @@ public class KenkokuPlugin extends JavaPlugin {
             var npcRefresh = new NpcRefreshService(npcDefinitions, new NpcSpawner(), placementRepository,
                     new NpcRefreshLoader(getServer()::getWorld), npcReload,
                     () -> List.copyOf(getServer().getOnlinePlayers()));
-            kgive.setExecutor(new OriginalItemGiveCommand(itemRepository, new OriginalItemFactory()));
+            var itemFactory = new OriginalItemFactory();
+            kgive.setExecutor(new OriginalItemGiveCommand(itemRepository, itemFactory));
+            var merchantTrades = new MerchantTradeListener(new TradeEventDispatcher(
+                    new StoredTradeProcessor(npcDefinitions, itemRepository, itemFactory, new TradeService(balances)),
+                    getServer().getPluginManager(), getLogger()));
+            getServer().getPluginManager().registerEvents(merchantTrades, this);
+            getServer().getPluginManager().registerEvents(new NpcTradeListener(npcDefinitions, itemRepository,
+                    itemFactory, merchantTrades, TradeTicket::create), this);
             kembed.setExecutor(new EmbeddedCommandCommand(new EmbeddedCommandEditor()));
             kcountry.setExecutor(new CountryAdminCommand(new CountryRepository(store)));
             knationality.setExecutor(new NationalityAdminCommand(new NationalityRepository(store)));
