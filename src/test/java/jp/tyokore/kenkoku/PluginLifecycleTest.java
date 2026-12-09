@@ -43,6 +43,7 @@ class PluginLifecycleTest {
         plugin.onEnable();
         assertNotNull(plugin.getPointManager());
         assertNull(plugin.getPointManager().getPoint("unknown"));
+        assertTrue(java.nio.file.Files.isDirectory(directory.resolve("data").resolve("npcs")));
         verify(plugin, never()).saveResource(anyString(), anyBoolean());
         verify(plugin.getCommand("ptp")).setExecutor(any());
         verify(plugin.getCommand("pts")).setExecutor(any());

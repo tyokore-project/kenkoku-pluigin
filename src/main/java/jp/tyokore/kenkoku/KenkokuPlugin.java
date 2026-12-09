@@ -73,6 +73,9 @@ public class KenkokuPlugin extends JavaPlugin {
             PluginCommand knationality = Objects.requireNonNull(getCommand("knationality"), "Missing command in plugin.yml: knationality");
             PluginCommand ptlist = Objects.requireNonNull(getCommand("ptlist"), "Missing command in plugin.yml: ptlist");
             saveDefaultConfig();
+            // Definition files are edited on disk, so their folder exists before the first command.
+            java.nio.file.Files.createDirectories(
+                    getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")));
             currencySettings = CurrencySettings.from(getConfig());
             pointManager = new TeleportPointManager(this);
             store = JdbcStore.open(DatabaseSettings.from(getConfig(), getDataFolder().toPath()));
