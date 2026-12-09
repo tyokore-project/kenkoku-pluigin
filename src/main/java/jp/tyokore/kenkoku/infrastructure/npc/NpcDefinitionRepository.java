@@ -56,12 +56,24 @@ public final class NpcDefinitionRepository {
     public void replace(NpcFileDefinition npc) throws SQLException {
         requireResolved(npc);
         store.transaction(connection -> {
+            // Update first: an upsert on the ID would abort when the unique name conflicts with the same row.
+            int updated;
             try (var statement = connection.prepareStatement(
-                    "INSERT INTO npcs (id, name, type, skin, level, profession) VALUES (?, ?, ?, ?, ?, ?)"
-                            + store.dialect().upsert("id", "name = excluded.name, type = excluded.type, "
-                            + "skin = excluded.skin, level = excluded.level, profession = excluded.profession"))) {
-                bindNpc(statement, npc);
-                statement.executeUpdate();
+                    "UPDATE npcs SET name = ?, type = ?, skin = ?, level = ?, profession = ? WHERE id = ?")) {
+                statement.setString(1, npc.name());
+                statement.setString(2, npc.type().name());
+                statement.setString(3, npc.skin());
+                statement.setInt(4, npc.level());
+                statement.setString(5, npc.profession());
+                statement.setInt(6, npc.id());
+                updated = statement.executeUpdate();
+            }
+            if (updated == 0) {
+                try (var statement = connection.prepareStatement(
+                        "INSERT INTO npcs (id, name, type, skin, level, profession) VALUES (?, ?, ?, ?, ?, ?)")) {
+                    bindNpc(statement, npc);
+                    statement.executeUpdate();
+                }
             }
             try (var statement = connection.prepareStatement("DELETE FROM npc_offers WHERE npc_id = ?")) {
                 statement.setInt(1, npc.id());
@@ -155,12 +167,20 @@ public final class NpcDefinitionRepository {
         return store.execute(connection -> Optional.ofNullable(trade(connection, id)));
     }
 
-    /** Every NPC and trade ID currently stored, for seeding {@link DefinitionIdAllocator}. */
-    public List<Integer> knownIds() throws SQLException {
+    /** Every stored NPC ID, for seeding {@link DefinitionIdAllocator}. */
+    public List<Integer> npcIds() throws SQLException {
+        return ids("SELECT id FROM npcs ORDER BY id");
+    }
+
+    /** Every stored trade ID, for seeding {@link DefinitionIdAllocator}. */
+    public List<Integer> tradeIds() throws SQLException {
+        return ids("SELECT id FROM trades ORDER BY id");
+    }
+
+    private List<Integer> ids(String sql) throws SQLException {
         return store.execute(connection -> {
             var ids = new ArrayList<Integer>();
-            try (var statement = connection.createStatement();
-                    var result = statement.executeQuery("SELECT id FROM npcs UNION SELECT id FROM trades ORDER BY id")) {
+            try (var statement = connection.createStatement(); var result = statement.executeQuery(sql)) {
                 while (result.next()) ids.add(result.getInt(1));
             }
             return ids;

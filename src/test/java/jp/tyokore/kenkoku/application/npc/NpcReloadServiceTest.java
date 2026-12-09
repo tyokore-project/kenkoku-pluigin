@@ -65,8 +65,9 @@ class NpcReloadServiceTest {
             assertEquals(List.of(1), service.reload(files, "json").applied());
             assertEquals(List.of(1), service.reload(files, "json").applied());
 
-            assertEquals(List.of(1, 2), repository.knownIds());
-            assertEquals(2, repository.npc(1).orElseThrow().offers().getFirst().tradeId());
+            assertEquals(List.of(1), repository.npcIds());
+            assertEquals(List.of(1), repository.tradeIds());
+            assertEquals(1, repository.npc(1).orElseThrow().offers().getFirst().tradeId());
         }
     }
 
@@ -82,14 +83,17 @@ class NpcReloadServiceTest {
             var repository = new NpcDefinitionRepository(store);
             var service = new NpcReloadService(repository, new OriginalItemRepository(store),
                     new DefinitionReferenceValidator(repository));
-            assertEquals(List.of(1), service.reload(files, "hocon").applied());
+            var second = service.reload(files, "hocon");
+            assertEquals(List.of(1), second.applied(), () -> "failed: " + second.failed());
         }
         try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var service = new NpcReloadService(repository, new OriginalItemRepository(store),
                     new DefinitionReferenceValidator(repository));
-            assertEquals(List.of(1), service.reload(files, "hocon").applied());
-            assertEquals(List.of(1, 2), repository.knownIds());
+            var second = service.reload(files, "hocon");
+            assertEquals(List.of(1), second.applied(), () -> "failed: " + second.failed());
+            assertEquals(List.of(1), repository.npcIds());
+            assertEquals(List.of(1), repository.tradeIds());
         }
     }
 

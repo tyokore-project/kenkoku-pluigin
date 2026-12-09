@@ -5,7 +5,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
@@ -36,7 +38,10 @@ public final class NpcReloadService {
     private final NpcDefinitionRepository repository;
     private final OriginalItemRepository items;
     private final DefinitionReferenceValidator validator;
-    private final DefinitionIdAllocator allocator;
+    // Each kind has its own ID space: an NPC, a trade and an item may share a number.
+    private final DefinitionIdAllocator npcIds;
+    private final DefinitionIdAllocator tradeIds;
+    private final DefinitionIdAllocator itemIds;
     private final NpcDefinitionReader reader = new NpcDefinitionReader();
     private final CsvNpcReader csvReader = new CsvNpcReader();
 
@@ -45,7 +50,18 @@ public final class NpcReloadService {
         this.repository = Objects.requireNonNull(repository);
         this.items = Objects.requireNonNull(items);
         this.validator = Objects.requireNonNull(validator);
-        this.allocator = new DefinitionIdAllocator(repository.identities(), repository.knownIds());
+        var identities = repository.identities();
+        this.npcIds = new DefinitionIdAllocator(subset(identities, "npc:"), repository.npcIds());
+        this.tradeIds = new DefinitionIdAllocator(subset(identities, "trade"), repository.tradeIds());
+        this.itemIds = new DefinitionIdAllocator(subset(identities, "item-file:"), items.ids());
+    }
+
+    private static Map<String, Integer> subset(Map<String, Integer> identities, String prefix) {
+        var result = new LinkedHashMap<String, Integer>();
+        identities.forEach((identity, id) -> {
+            if (identity.startsWith(prefix)) result.put(identity, id);
+        });
+        return result;
     }
 
     public ReloadResult reload(Path directory, String format) throws IOException, SQLException {
@@ -65,7 +81,9 @@ public final class NpcReloadService {
                 failed.add(new Failure(file.getFileName().toString(), e.getMessage()));
             }
         }
-        repository.saveIdentities(allocator.assignments());
+        repository.saveIdentities(npcIds.assignments());
+        // Inline trades are allocated here too.
+        repository.saveIdentities(tradeIds.assignments());
         return new ReloadResult(applied, failed);
     }
 
@@ -80,7 +98,7 @@ public final class NpcReloadService {
                         NpcDefinitionReader.Format.valueOf(format.toUpperCase(Locale.ROOT)));
                 Integer explicitId = root.get("id") == null ? null
                         : ((Number) root.get("id").unwrapped()).intValue();
-                int id = allocator.resolve(identity("item-file", file), explicitId);
+                int id = itemIds.resolve(identity("item-file", file), explicitId);
                 items.save(OriginalItemRepository.fromConfig(
                         root.withValue("id", ConfigValueFactory.fromAnyRef(id))));
                 applied.add(id);
@@ -88,7 +106,7 @@ public final class NpcReloadService {
                 failed.add(new Failure(file.getFileName().toString(), e.getMessage()));
             }
         }
-        repository.saveIdentities(allocator.assignments());
+        repository.saveIdentities(itemIds.assignments());
         return new ReloadResult(applied, failed);
     }
 
@@ -101,14 +119,14 @@ public final class NpcReloadService {
                 if (format.equals("csv")) throw new IllegalArgumentException("CSV is not supported for trade files");
                 var trade = reader.readTrade(file,
                         NpcDefinitionReader.Format.valueOf(format.toUpperCase(Locale.ROOT)));
-                int id = allocator.resolve(identity("trade-file", file), trade.id());
+                int id = tradeIds.resolve(identity("trade-file", file), trade.id());
                 repository.saveTrade(id, trade.definition());
                 applied.add(id);
             } catch (IOException | RuntimeException | SQLException e) {
                 failed.add(new Failure(file.getFileName().toString(), e.getMessage()));
             }
         }
-        repository.saveIdentities(allocator.assignments());
+        repository.saveIdentities(tradeIds.assignments());
         return new ReloadResult(applied, failed);
     }
 
@@ -144,11 +162,11 @@ public final class NpcReloadService {
     // shortcut: an inline trade is identified by NPC name and slot; revisit if trades are renamed or moved.
     // A reference to an existing trade is not owned here, so it does not take an identity.
     private NpcFileDefinition resolve(NpcFileDefinition npc) {
-        int npcId = allocator.resolve("npc:" + npc.name(), npc.id());
+        int npcId = npcIds.resolve("npc:" + npc.name(), npc.id());
         var offers = npc.offers().stream().map(offer -> new Offer(
                 offer.definition() == null && offer.tradeId() != null
                         ? offer.tradeId()
-                        : allocator.resolve("trade:" + npc.name() + ":" + offer.slot(), offer.tradeId()),
+                        : tradeIds.resolve("trade:" + npc.name() + ":" + offer.slot(), offer.tradeId()),
                 offer.slot(), offer.viewItemId(), offer.definition())).toList();
         return new NpcFileDefinition(npcId, npc.name(), npc.type(), npc.skin(), npc.level(), npc.profession(), offers);
     }

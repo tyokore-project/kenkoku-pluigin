@@ -69,15 +69,25 @@ public final class OriginalItemRepository {
             throw new IllegalArgumentException("Unknown material " + definition.material());
         }
         store.transaction(connection -> {
+            // Update first: an upsert on the ID would abort when the unique identifier conflicts with the same row.
+            int updated;
             try (var statement = connection.prepareStatement(
-                    "INSERT INTO original_items (id, identifier, material, display_name) VALUES (?, ?, ?, ?)"
-                            + store.dialect().upsert("id", "identifier = excluded.identifier, "
-                            + "material = excluded.material, display_name = excluded.display_name"))) {
-                statement.setInt(1, definition.id());
-                statement.setString(2, definition.identifier());
-                statement.setString(3, definition.material());
-                statement.setString(4, definition.displayName());
-                statement.executeUpdate();
+                    "UPDATE original_items SET identifier = ?, material = ?, display_name = ? WHERE id = ?")) {
+                statement.setString(1, definition.identifier());
+                statement.setString(2, definition.material());
+                statement.setString(3, definition.displayName());
+                statement.setInt(4, definition.id());
+                updated = statement.executeUpdate();
+            }
+            if (updated == 0) {
+                try (var statement = connection.prepareStatement(
+                        "INSERT INTO original_items (id, identifier, material, display_name) VALUES (?, ?, ?, ?)")) {
+                    statement.setInt(1, definition.id());
+                    statement.setString(2, definition.identifier());
+                    statement.setString(3, definition.material());
+                    statement.setString(4, definition.displayName());
+                    statement.executeUpdate();
+                }
             }
             for (String table : List.of("original_item_lore", "original_item_data", "original_item_enchants")) {
                 try (var statement = connection.prepareStatement(
@@ -131,6 +141,17 @@ public final class OriginalItemRepository {
                     return result.next() ? read(connection, result.getInt(1)) : Optional.empty();
                 }
             }
+        });
+    }
+
+    public List<Integer> ids() throws SQLException {
+        return store.execute(connection -> {
+            var ids = new ArrayList<Integer>();
+            try (var statement = connection.createStatement();
+                    var result = statement.executeQuery("SELECT id FROM original_items ORDER BY id")) {
+                while (result.next()) ids.add(result.getInt(1));
+            }
+            return ids;
         });
     }
 
