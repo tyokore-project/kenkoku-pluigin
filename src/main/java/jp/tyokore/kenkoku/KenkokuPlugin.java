@@ -137,7 +137,7 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(new NpcInteractionListener(TradeTicket::create), this);
             getServer().getPluginManager().registerEvents(new TradeTicketListener(), this);
             getServer().getPluginManager().registerEvents(new NpcTradeListener(npcDefinitions, itemRepository,
-                    itemFactory, merchantTrades, TradeTicket::create), this);
+                    itemFactory, merchantTrades, TradeTicket::create, currencySettings), this);
             kembed.setExecutor(new EmbeddedCommandCommand(new EmbeddedCommandEditor()));
             kcountry.setExecutor(new CountryAdminCommand(new CountryRepository(store)));
             knationality.setExecutor(new NationalityAdminCommand(new NationalityRepository(store)));

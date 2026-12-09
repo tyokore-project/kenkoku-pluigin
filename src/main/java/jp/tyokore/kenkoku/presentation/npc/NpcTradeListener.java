@@ -3,15 +3,18 @@ package jp.tyokore.kenkoku.presentation.npc;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
+import jp.tyokore.kenkoku.domain.trade.TradeFileDefinition;
+import jp.tyokore.kenkoku.domain.trade.TradeTerms.ItemAmount;
+import jp.tyokore.kenkoku.infrastructure.currency.CurrencySettings;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import jp.tyokore.kenkoku.presentation.trade.MerchantTradeListener;
 import jp.tyokore.kenkoku.presentation.trade.MerchantView;
+import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
@@ -19,6 +22,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
 
 /** Opens the stored trade list on a trade NPC, replacing the vanilla villager trades. */
 public final class NpcTradeListener implements Listener {
@@ -27,14 +31,17 @@ public final class NpcTradeListener implements Listener {
     private final OriginalItemFactory factory;
     private final MerchantTradeListener trades;
     private final Supplier<ItemStack> tickets;
+    private final CurrencySettings currency;
 
     public NpcTradeListener(NpcDefinitionRepository definitions, OriginalItemRepository items,
-            OriginalItemFactory factory, MerchantTradeListener trades, Supplier<ItemStack> tickets) {
+            OriginalItemFactory factory, MerchantTradeListener trades, Supplier<ItemStack> tickets,
+            CurrencySettings currency) {
         this.definitions = definitions;
         this.items = items;
         this.factory = factory;
         this.trades = trades;
         this.tickets = tickets;
+        this.currency = currency;
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -51,7 +58,13 @@ public final class NpcTradeListener implements Listener {
         if (stored == null || stored.type() != NpcFileDefinition.Type.TRADE) return;
         event.setCancelled(true);
         Player player = event.getPlayer();
-        var offers = offers(stored, this::display);
+        List<MerchantView.Offer> offers;
+        try {
+            offers = offers(stored);
+        } catch (SQLException e) {
+            player.sendMessage("§c取引定義の取得に失敗しました。");
+            return;
+        }
         if (offers.isEmpty()) {
             player.sendMessage("§c表示できる取引がありません。");
             return;
@@ -60,16 +73,48 @@ public final class NpcTradeListener implements Listener {
         player.openMerchant(npc, true);
     }
 
-    /** The display list of one NPC, skipping entries whose display item cannot be built. */
-    static List<MerchantView.Offer> offers(NpcFileDefinition npc, Function<String, ItemStack> display) {
+    /** The display list of one NPC, skipping entries whose display item or trade cannot be built. */
+    private List<MerchantView.Offer> offers(NpcFileDefinition npc) throws SQLException {
         var offers = new ArrayList<MerchantView.Offer>();
         int order = 0;
         for (var offer : npc.offers()) {
-            ItemStack item = display.apply(offer.viewItemId());
+            var trade = offer.definition() != null
+                    ? offer.definition()
+                    : definitions.trade(offer.tradeId()).orElse(null);
+            if (trade == null) continue;
+            ItemStack item = display(offer.viewItemId());
             if (item == null) continue;
-            offers.add(new MerchantView.Offer(offer.tradeId(), order++, item));
+            offers.add(new MerchantView.Offer(offer.tradeId(), order++, decorate(item, trade, currency)));
         }
         return offers;
+    }
+
+    /** Writes the trade title and a short description onto the display item. */
+    static ItemStack decorate(ItemStack item, TradeFileDefinition trade, CurrencySettings currency) {
+        ItemMeta meta = item.getItemMeta();
+        if (meta == null) return item;
+        meta.displayName(Component.text(trade.title()));
+        var lore = new ArrayList<Component>();
+        lore.add(Component.text("種別: " + switch (trade.type()) {
+            case QUEST -> "クエスト";
+            case SELL -> "販売";
+            case BUY -> "買取";
+        }));
+        lore.add(Component.text("支払い: " + terms(trade.costs().currencyCost(), trade.costs().items(), currency)));
+        lore.add(Component.text("受取: " + terms(trade.currencyReward(), trade.itemRewards(), currency)));
+        if (trade.type() == TradeFileDefinition.Type.QUEST) {
+            lore.add(Component.text("回数上限: " + trade.limit()));
+        }
+        meta.lore(lore);
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private static String terms(long currencyAmount, List<ItemAmount> items, CurrencySettings currency) {
+        var parts = new ArrayList<String>();
+        if (currencyAmount > 0) parts.add(currency.display(currencyAmount));
+        for (ItemAmount item : items) parts.add(item.key() + " x" + item.amount());
+        return parts.isEmpty() ? "なし" : String.join(", ", parts);
     }
 
     private ItemStack display(String key) {
