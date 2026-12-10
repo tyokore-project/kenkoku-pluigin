@@ -2,6 +2,7 @@ package jp.tyokore.kenkoku.presentation.npc;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.function.Function;
 import java.util.List;
 import java.util.function.Supplier;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
@@ -84,13 +85,14 @@ public final class NpcTradeListener implements Listener {
             if (trade == null) continue;
             ItemStack item = display(offer.viewItemId());
             if (item == null) continue;
-            offers.add(new MerchantView.Offer(offer.tradeId(), order++, decorate(item, trade, currency)));
+            offers.add(new MerchantView.Offer(offer.tradeId(), order++, decorate(item, trade, currency, this::itemName)));
         }
         return offers;
     }
 
     /** Writes the trade title and a short description onto the display item. */
-    static ItemStack decorate(ItemStack item, TradeFileDefinition trade, CurrencySettings currency) {
+    static ItemStack decorate(ItemStack item, TradeFileDefinition trade, CurrencySettings currency,
+            Function<String, Component> itemNames) {
         ItemMeta meta = item.getItemMeta();
         if (meta == null) return item;
         meta.displayName(Component.text(trade.title()));
@@ -100,8 +102,10 @@ public final class NpcTradeListener implements Listener {
             case SELL -> "販売";
             case BUY -> "買取";
         }));
-        lore.add(Component.text("支払い: ").append(terms(trade.costs().currencyCost(), trade.costs().items(), currency)));
-        lore.add(Component.text("受取: ").append(terms(trade.currencyReward(), trade.itemRewards(), currency)));
+        lore.add(Component.text("支払い: ")
+                .append(terms(trade.costs().currencyCost(), trade.costs().items(), currency, itemNames)));
+        lore.add(Component.text("受取: ")
+                .append(terms(trade.currencyReward(), trade.itemRewards(), currency, itemNames)));
         if (trade.type() == TradeFileDefinition.Type.QUEST) {
             lore.add(Component.text("回数上限: " + trade.limit()));
         }
@@ -110,11 +114,12 @@ public final class NpcTradeListener implements Listener {
         return item;
     }
 
-    private static Component terms(long currencyAmount, List<ItemAmount> items, CurrencySettings currency) {
+    private static Component terms(long currencyAmount, List<ItemAmount> items, CurrencySettings currency,
+            Function<String, Component> itemNames) {
         var parts = new ArrayList<Component>();
         if (currencyAmount > 0) parts.add(Component.text(currency.display(currencyAmount)));
         for (ItemAmount item : items) {
-            parts.add(itemName(item.key()).append(Component.text(" x" + item.amount())));
+            parts.add(itemNames.apply(item.key()).append(Component.text(" x" + item.amount())));
         }
         var line = Component.text("");
         for (int i = 0; i < parts.size(); i++) {
@@ -128,9 +133,16 @@ public final class NpcTradeListener implements Listener {
      * A vanilla item is a translatable component, so every client shows its own language.
      * Original identifiers have no client translation and stay as written.
      */
-    static Component itemName(String key) {
+    private Component itemName(String key) {
         Material material = Material.matchMaterial(key);
-        return material == null ? Component.text(key) : itemName(material);
+        if (material != null) return itemName(material);
+        try {
+            return items.find(key)
+                    .<Component>map(definition -> Component.text(definition.displayName()))
+                    .orElseGet(() -> Component.text(key));
+        } catch (SQLException e) {
+            return Component.text(key);
+        }
     }
 
     static Component itemName(Material material) {

@@ -25,17 +25,27 @@ class NpcTradeListenerTest {
                 new TradeTerms(10, List.of(new ItemAmount("miner_potato", 2))), 15,
                 List.of(new ItemAmount("miner_potato", 1)), null);
 
-        NpcTradeListener.decorate(item, trade, currency);
+        NpcTradeListener.decorate(item, trade, currency, key -> Component.text(key.equals("miner_potato") ? "鉱夫のポテト" : key));
 
         verify(meta).displayName(Component.text("石の納品"));
         verify(meta).lore(argThat(lore -> lore.size() == 4
-                && lore.get(0).toString().contains("クエスト")
-                && lore.get(1).toString().contains("10 G")
-                && lore.get(1).toString().contains("miner_potato")
-                && lore.get(1).toString().contains("x2")
-                && lore.get(2).toString().contains("15 G")
-                && lore.get(2).toString().contains("miner_potato")
-                && lore.get(3).toString().contains("回数上限: 1")));
+                && flatten(lore.get(0)).contains("クエスト")
+                && flatten(lore.get(1)).contains("10 G")
+                && flatten(lore.get(1)).contains("鉱夫のポテト")
+                && flatten(lore.get(1)).contains("x2")
+                && flatten(lore.get(2)).contains("15 G")
+                && flatten(lore.get(2)).contains("鉱夫のポテト")
+                && flatten(lore.get(3)).contains("回数上限: 1")));
+    }
+
+    private static String flatten(Component component) {
+        var text = new StringBuilder();
+        if (component instanceof net.kyori.adventure.text.TextComponent plain) text.append(plain.content());
+        if (component instanceof net.kyori.adventure.text.TranslatableComponent translatable) {
+            text.append(translatable.key());
+        }
+        for (Component child : component.children()) text.append(flatten(child));
+        return text.toString();
     }
 
     @Test void vanillaItemsUseTheirClientTranslation() {
@@ -50,7 +60,7 @@ class NpcTradeListenerTest {
         var trade = new TradeFileDefinition("販売", TradeFileDefinition.Type.SELL,
                 new TradeTerms(0, List.of()), 0, List.of(), null);
 
-        assertSame(item, NpcTradeListener.decorate(item, trade, currency));
+        assertSame(item, NpcTradeListener.decorate(item, trade, currency, Component::text));
         verify(item, never()).setItemMeta(any());
     }
 }
