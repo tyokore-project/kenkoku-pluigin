@@ -100,8 +100,8 @@ public final class NpcTradeListener implements Listener {
             case SELL -> "販売";
             case BUY -> "買取";
         }));
-        lore.add(Component.text("支払い: " + terms(trade.costs().currencyCost(), trade.costs().items(), currency)));
-        lore.add(Component.text("受取: " + terms(trade.currencyReward(), trade.itemRewards(), currency)));
+        lore.add(Component.text("支払い: ").append(terms(trade.costs().currencyCost(), trade.costs().items(), currency)));
+        lore.add(Component.text("受取: ").append(terms(trade.currencyReward(), trade.itemRewards(), currency)));
         if (trade.type() == TradeFileDefinition.Type.QUEST) {
             lore.add(Component.text("回数上限: " + trade.limit()));
         }
@@ -110,11 +110,31 @@ public final class NpcTradeListener implements Listener {
         return item;
     }
 
-    private static String terms(long currencyAmount, List<ItemAmount> items, CurrencySettings currency) {
-        var parts = new ArrayList<String>();
-        if (currencyAmount > 0) parts.add(currency.display(currencyAmount));
-        for (ItemAmount item : items) parts.add(item.key() + " x" + item.amount());
-        return parts.isEmpty() ? "なし" : String.join(", ", parts);
+    private static Component terms(long currencyAmount, List<ItemAmount> items, CurrencySettings currency) {
+        var parts = new ArrayList<Component>();
+        if (currencyAmount > 0) parts.add(Component.text(currency.display(currencyAmount)));
+        for (ItemAmount item : items) {
+            parts.add(itemName(item.key()).append(Component.text(" x" + item.amount())));
+        }
+        var line = Component.text("");
+        for (int i = 0; i < parts.size(); i++) {
+            if (i > 0) line = line.append(Component.text(", "));
+            line = line.append(parts.get(i));
+        }
+        return parts.isEmpty() ? Component.text("なし") : line;
+    }
+
+    /**
+     * A vanilla item is a translatable component, so every client shows its own language.
+     * Original identifiers have no client translation and stay as written.
+     */
+    static Component itemName(String key) {
+        Material material = Material.matchMaterial(key);
+        return material == null ? Component.text(key) : itemName(material);
+    }
+
+    static Component itemName(Material material) {
+        return Component.translatable(material.translationKey());
     }
 
     private ItemStack display(String key) {
