@@ -33,7 +33,6 @@ import jp.tyokore.kenkoku.presentation.npc.NpcUpdateCommand;
 import jp.tyokore.kenkoku.presentation.npc.KUpdateCommand;
 import jp.tyokore.kenkoku.presentation.npc.TeleportNpcListener;
 import jp.tyokore.kenkoku.presentation.item.OriginalItemGiveCommand;
-import jp.tyokore.kenkoku.presentation.currency.WalletCommand;
 import jp.tyokore.kenkoku.presentation.item.EmbeddedCommandCommand;
 import jp.tyokore.kenkoku.presentation.npc.NpcTradeListener;
 import jp.tyokore.kenkoku.presentation.trade.MerchantTradeListener;
@@ -80,7 +79,6 @@ public class KenkokuPlugin extends JavaPlugin {
             PluginCommand npcupdate = Objects.requireNonNull(getCommand("npcupdate"), "Missing command in plugin.yml: npcupdate");
             PluginCommand kupdate = Objects.requireNonNull(getCommand("kupdate"), "Missing command in plugin.yml: kupdate");
             PluginCommand kgive = Objects.requireNonNull(getCommand("kgive"), "Missing command in plugin.yml: kgive");
-            PluginCommand kwallet = Objects.requireNonNull(getCommand("kwallet"), "Missing command in plugin.yml: kwallet");
             PluginCommand kembed = Objects.requireNonNull(getCommand("kembed"), "Missing command in plugin.yml: kembed");
             PluginCommand kcountry = Objects.requireNonNull(getCommand("kcountry"), "Missing command in plugin.yml: kcountry");
             PluginCommand knationality = Objects.requireNonNull(getCommand("knationality"), "Missing command in plugin.yml: knationality");
@@ -132,7 +130,6 @@ public class KenkokuPlugin extends JavaPlugin {
                     () -> List.copyOf(getServer().getOnlinePlayers()));
             var itemFactory = new OriginalItemFactory();
             kgive.setExecutor(new OriginalItemGiveCommand(itemRepository, itemFactory));
-            kwallet.setExecutor(new WalletCommand());
             var merchantTrades = new MerchantTradeListener(new TradeEventDispatcher(
                     new StoredTradeProcessor(npcDefinitions, itemRepository, itemFactory, new TradeService(balances)),
                     getServer().getPluginManager(), getLogger()));

@@ -30,13 +30,27 @@ public final class OriginalItemFactory {
         for (var entry : definition.customData().entrySet()) {
             NamespacedKey key = NamespacedKey.fromString(entry.getKey());
             if (key == null) throw new IllegalArgumentException("Invalid data key " + entry.getKey());
-            data.set(key, PersistentDataType.STRING, entry.getValue());
+            setData(data, key, entry.getValue());
         }
         for (Enchantment enchantment : definition.enchantments()) {
             meta.addEnchant(enchantment(enchantment.key()), enchantment.level(), true);
         }
         if (!item.setItemMeta(meta)) throw new IllegalArgumentException("Item rejected metadata");
         ItemIdentity.set(item, definition.identifier());
+    }
+
+    /**
+     * Values are stored as text unless they start with {@code integer:} or
+     * {@code long:}, so special items keep the data type their readers expect.
+     */
+    static void setData(org.bukkit.persistence.PersistentDataContainer data, NamespacedKey key, String value) {
+        if (value.startsWith("integer:")) {
+            data.set(key, PersistentDataType.INTEGER, Integer.parseInt(value.substring("integer:".length())));
+        } else if (value.startsWith("long:")) {
+            data.set(key, PersistentDataType.LONG, Long.parseLong(value.substring("long:".length())));
+        } else {
+            data.set(key, PersistentDataType.STRING, value);
+        }
     }
 
     public static Material material(String key) {

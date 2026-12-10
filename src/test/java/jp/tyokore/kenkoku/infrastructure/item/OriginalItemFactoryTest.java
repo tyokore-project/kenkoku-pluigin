@@ -36,6 +36,20 @@ class OriginalItemFactoryTest {
         verify(item, atLeastOnce()).setItemMeta(meta);
     }
 
+    @Test void keepsTypedCustomData() {
+        PersistentDataContainer data = mock(PersistentDataContainer.class);
+        var key = NamespacedKey.fromString("kenkoku:sample");
+
+        OriginalItemFactory.setData(data, key, "integer:7");
+        OriginalItemFactory.setData(data, key, "long:100");
+        OriginalItemFactory.setData(data, key, "value");
+
+        verify(data).set(key, PersistentDataType.INTEGER, 7);
+        verify(data).set(key, PersistentDataType.LONG, 100L);
+        verify(data).set(key, PersistentDataType.STRING, "value");
+        assertThrows(NumberFormatException.class, () -> OriginalItemFactory.setData(data, key, "integer:x"));
+    }
+
     @Test void resolvesMaterialsAndKeepsThemDistinctFromIdentifiers() {
         assertEquals(Material.DIAMOND_SWORD, OriginalItemFactory.material("minecraft:diamond_sword"));
         assertThrows(IllegalArgumentException.class, () -> OriginalItemFactory.material("miner_potato"));

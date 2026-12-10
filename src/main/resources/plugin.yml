@@ -18,11 +18,6 @@ commands:
     description: List nearby teleport points
     usage: /ptlist [radius]
 
-  kwallet:
-    description: Give a wallet
-    usage: /kwallet
-    permission: kenkoku.item.admin
-
   kbalance:
     description: Inspect or correct a common currency balance
     usage: /kbalance <get|set|add|take> <UUID> [amount]

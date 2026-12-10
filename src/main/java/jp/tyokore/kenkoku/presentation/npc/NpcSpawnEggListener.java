@@ -22,7 +22,7 @@ import org.bukkit.persistence.PersistentDataType;
 /** Places stored NPC definitions, from a spawn egg or from the command. */
 public final class NpcSpawnEggListener implements Listener {
     public static final String PERMISSION = "kenkoku.npc.spawn";
-    public static final NamespacedKey NPC_ID_KEY = new NamespacedKey("kenkoku", "npc_spawn_id");
+    public static final NamespacedKey NPC_ID_KEY = new NamespacedKey("kenkoku", "id");
 
     private final NpcDefinitionRepository definitions;
     private final NpcSpawner spawner;
