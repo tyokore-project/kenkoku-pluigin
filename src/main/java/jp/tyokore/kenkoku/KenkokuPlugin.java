@@ -105,9 +105,9 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(balanceListener, this);
             getServer().getOnlinePlayers().forEach(balanceListener::initialize);
             var pointRepository = new TeleportPointRepository(store);
-            ptp.setExecutor(new PtpCommand(pointRepository));
             var teleportService = new TeleportService(balances,
                     new TeleportValidator(balances, getServer()::getWorld));
+            ptp.setExecutor(new PtpCommand(pointRepository, teleportService));
             var pointListService = new PointListService(new NearbyPointQuery(pointRepository), pointRepository,
                     teleportService, getServer()::getWorld);
             ptlist.setExecutor(new PointListCommand(pointListService));
