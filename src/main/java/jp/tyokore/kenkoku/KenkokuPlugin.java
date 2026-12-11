@@ -144,15 +144,16 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(new NpcInteractionListener(TradeTicket::create), this);
             getServer().getPluginManager().registerEvents(new TradeTicketListener(), this);
             var banknoteFactory = new BanknoteFactory(currencySettings);
-            getServer().getPluginManager().registerEvents(
-                    new WalletUseListener(new WalletService(balances, banknoteFactory)), this);
+            var walletUse = new WalletUseListener(new WalletService(balances, banknoteFactory));
+            getServer().getPluginManager().registerEvents(walletUse, this);
             getServer().getPluginManager().registerEvents(
                     new BanknoteUseListener(new BanknoteService(balances)), this);
             var walletDisplay = new WalletBalanceDisplay();
             getServer().getScheduler().runTaskTimer(this, () -> {
                 for (Player online : getServer().getOnlinePlayers()) {
                     try {
-                        walletDisplay.tick(online, currencySettings.display(balances.get(online.getUniqueId())));
+                        walletDisplay.tick(online, currencySettings.display(balances.get(online.getUniqueId())),
+                                walletUse.amount(online.getUniqueId()));
                     } catch (SQLException e) {
                         getLogger().log(Level.WARNING, "Failed to read a balance", e);
                     }

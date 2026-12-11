@@ -35,7 +35,7 @@ public final class WalletUseListener implements Listener {
             var amount = use(player.getUniqueId(), event.getItem(), true);
             if (amount.isEmpty()) return;
             event.setCancelled(true);
-            player.sendMessage(Component.text("引き出し額: " + amount.getAsLong()));
+            player.sendActionBar(Component.text("引き出し額: " + amount.getAsLong()));
             return;
         }
         if (!WalletFactory.isWallet(event.getItem())) return;

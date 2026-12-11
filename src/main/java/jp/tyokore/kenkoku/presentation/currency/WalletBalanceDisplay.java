@@ -28,10 +28,15 @@ public final class WalletBalanceDisplay {
     }
 
     /** Sends the balance text when a wallet is held; call from a repeating task. */
-    public void tick(Player player, String balanceText) {
+    public void tick(Player player, String balanceText, long withdrawAmount) {
         if (!update(player.getUniqueId(), player.isOnline(), player.getInventory().getItemInMainHand())) {
             return;
         }
-        player.sendActionBar(Component.text(balanceText));
+        player.sendActionBar(Component.text(text(player.isSneaking(), balanceText, withdrawAmount)));
+    }
+
+    /** While sneaking the withdraw amount wins, because it is being adjusted then. */
+    static String text(boolean sneaking, String balanceText, long withdrawAmount) {
+        return sneaking ? "引き出し額: " + withdrawAmount : balanceText;
     }
 }

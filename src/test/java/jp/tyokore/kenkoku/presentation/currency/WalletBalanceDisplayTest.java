@@ -37,6 +37,11 @@ class WalletBalanceDisplayTest {
         assertFalse(display.isShowing(player));
     }
 
+    @Test void prefersTheWithdrawAmountWhileSneaking() {
+        assertEquals("100 G", WalletBalanceDisplay.text(false, "100 G", 1_000));
+        assertEquals("引き出し額: 1000", WalletBalanceDisplay.text(true, "100 G", 1_000));
+    }
+
     private static ItemStack wallet() {
         ItemStack item = mock(ItemStack.class);
         when(item.getType()).thenReturn(Material.LEATHER_HORSE_ARMOR);
