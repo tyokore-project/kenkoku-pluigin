@@ -10,7 +10,11 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -65,6 +69,27 @@ class OriginalItemGiveCommandTest {
 
         verify(inventory, times(2)).addItem(item);
         verify(player).sendMessage(contains("2 個付与"));
+    }
+
+    @Test void appliesCustomDataPairs() throws Exception {
+        when(player.hasPermission(anyString())).thenReturn(true);
+        when(items.find("miner_potato")).thenReturn(Optional.of(potato));
+        ItemStack item = mock(ItemStack.class);
+        ItemMeta meta = mock(ItemMeta.class);
+        PersistentDataContainer data = mock(PersistentDataContainer.class);
+        when(item.getItemMeta()).thenReturn(meta);
+        when(item.setItemMeta(meta)).thenReturn(true);
+        when(meta.getPersistentDataContainer()).thenReturn(data);
+        when(factory.create(potato)).thenReturn(item);
+        when(item.clone()).thenReturn(item);
+        PlayerInventory inventory = mock(PlayerInventory.class);
+        when(player.getInventory()).thenReturn(inventory);
+
+        command.onCommand(player, null, "kgive",
+                new String[] {"miner_potato", "1", "kenkoku:sample", "integer:7"});
+
+        verify(data).set(NamespacedKey.fromString("kenkoku:sample"), PersistentDataType.INTEGER, 7);
+        verify(inventory).addItem(item);
     }
 
     @Test void dropsTheOverflowWhenTheInventoryIsFull() throws Exception {

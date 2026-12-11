@@ -1,6 +1,9 @@
 package jp.tyokore.kenkoku.presentation.item;
 
 import java.sql.SQLException;
+import java.util.LinkedHashMap;
+import org.bukkit.NamespacedKey;
+import org.bukkit.inventory.ItemStack;
 import jp.tyokore.kenkoku.infrastructure.item.ItemDelivery;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
@@ -32,12 +35,29 @@ public final class OriginalItemGiveCommand implements CommandExecutor {
             return true;
         }
         try {
-            if (args.length < 1 || args.length > 2) throw new IllegalArgumentException();
-            int amount = args.length == 2 ? Integer.parseInt(args[1]) : 1;
+            if (args.length < 1 || (args.length > 2 && (args.length - 2) % 2 != 0)) {
+                throw new IllegalArgumentException();
+            }
+            int amount = args.length >= 2 ? Integer.parseInt(args[1]) : 1;
             if (amount < 1 || amount > 64) throw new IllegalArgumentException();
+            var data = new LinkedHashMap<NamespacedKey, String>();
+            for (int i = 2; i < args.length; i += 2) {
+                NamespacedKey key = NamespacedKey.fromString(args[i]);
+                if (key == null) throw new IllegalArgumentException("不正なデータキーです: " + args[i]);
+                data.put(key, args[i + 1]);
+            }
             var definition = items.find(args[0]).orElseThrow(
                     () -> new IllegalArgumentException("未登録のアイテム識別子です: " + args[0]));
-            for (int i = 0; i < amount; i++) ItemDelivery.give(player, factory.create(definition));
+            for (int i = 0; i < amount; i++) {
+                ItemStack item = factory.create(definition);
+                for (var entry : data.entrySet()) {
+                    var meta = item.getItemMeta();
+                    if (meta == null) throw new IllegalArgumentException("アイテムにデータを付与できません");
+                    OriginalItemFactory.setData(meta.getPersistentDataContainer(), entry.getKey(), entry.getValue());
+                    if (!item.setItemMeta(meta)) throw new IllegalArgumentException("アイテムがデータを拒否しました");
+                }
+                ItemDelivery.give(player, item);
+            }
             player.sendMessage("§a" + definition.displayName() + " を " + amount + " 個付与しました。");
         } catch (IllegalArgumentException e) {
             player.sendMessage("§c" + (e.getMessage() == null ? "使い方: /kgive <識別子> [個数]" : e.getMessage()));

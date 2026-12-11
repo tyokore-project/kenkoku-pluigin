@@ -43,7 +43,7 @@ public final class OriginalItemFactory {
      * Values are stored as text unless they start with {@code integer:} or
      * {@code long:}, so special items keep the data type their readers expect.
      */
-    static void setData(org.bukkit.persistence.PersistentDataContainer data, NamespacedKey key, String value) {
+    public static void setData(org.bukkit.persistence.PersistentDataContainer data, NamespacedKey key, String value) {
         if (value.startsWith("integer:")) {
             data.set(key, PersistentDataType.INTEGER, Integer.parseInt(value.substring("integer:".length())));
         } else if (value.startsWith("long:")) {
