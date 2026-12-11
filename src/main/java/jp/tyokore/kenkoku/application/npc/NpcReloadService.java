@@ -13,6 +13,7 @@ import java.util.Objects;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition.Offer;
 import com.typesafe.config.ConfigValueFactory;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.CsvNpcReader;
 import jp.tyokore.kenkoku.infrastructure.npc.DefinitionIdAllocator;
@@ -37,6 +38,7 @@ public final class NpcReloadService {
 
     private final NpcDefinitionRepository repository;
     private final OriginalItemRepository items;
+    private final CountryRepository countries;
     private final DefinitionReferenceValidator validator;
     // Each kind has its own ID space: an NPC, a trade and an item may share a number.
     private final DefinitionIdAllocator npcIds;
@@ -46,9 +48,10 @@ public final class NpcReloadService {
     private final CsvNpcReader csvReader = new CsvNpcReader();
 
     public NpcReloadService(NpcDefinitionRepository repository, OriginalItemRepository items,
-            DefinitionReferenceValidator validator) throws SQLException {
+            CountryRepository countries, DefinitionReferenceValidator validator) throws SQLException {
         this.repository = Objects.requireNonNull(repository);
         this.items = Objects.requireNonNull(items);
+        this.countries = Objects.requireNonNull(countries);
         this.validator = Objects.requireNonNull(validator);
         var identities = repository.identities();
         this.npcIds = new DefinitionIdAllocator(subset(identities, "npc:"), repository.npcIds());
@@ -107,6 +110,33 @@ public final class NpcReloadService {
             }
         }
         repository.saveIdentities(itemIds.assignments());
+        return new ReloadResult(applied, failed);
+    }
+
+    /**
+     * Reads every country file and stores its master name by ID. Kings and
+     * nationalities are variable data and are not touched.
+     */
+    public ReloadResult reloadCountries(Path directory, String format) throws IOException, SQLException {
+        var applied = new ArrayList<Integer>();
+        var failed = new ArrayList<Failure>();
+        for (Path file : files(directory, format)) {
+            try {
+                if (format.equals("csv")) throw new IllegalArgumentException("CSV is not supported for country files");
+                var root = NpcDefinitionReader.parse(file,
+                        NpcDefinitionReader.Format.valueOf(format.toUpperCase(Locale.ROOT)));
+                if (root.get("id") == null || !(root.get("id").unwrapped() instanceof Number id)) {
+                    throw new IllegalArgumentException("id is required");
+                }
+                if (root.get("name") == null || !(root.get("name").unwrapped() instanceof String name)) {
+                    throw new IllegalArgumentException("name is required");
+                }
+                countries.saveName(id.intValue(), name);
+                applied.add(id.intValue());
+            } catch (IOException | RuntimeException | SQLException e) {
+                failed.add(new Failure(file.getFileName().toString(), e.getMessage()));
+            }
+        }
         return new ReloadResult(applied, failed);
     }
 

@@ -37,6 +37,7 @@ class NpcReloadServiceTest {
         try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var service = new NpcReloadService(repository, new OriginalItemRepository(store),
+                    new jp.tyokore.kenkoku.infrastructure.country.CountryRepository(store),
                     new DefinitionReferenceValidator(repository));
 
             var result = service.reload(files, "hocon");
@@ -60,6 +61,7 @@ class NpcReloadServiceTest {
         try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var service = new NpcReloadService(repository, new OriginalItemRepository(store),
+                    new jp.tyokore.kenkoku.infrastructure.country.CountryRepository(store),
                     new DefinitionReferenceValidator(repository));
 
             assertEquals(List.of(1), service.reload(files, "json").applied());
@@ -82,6 +84,7 @@ class NpcReloadServiceTest {
         try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var service = new NpcReloadService(repository, new OriginalItemRepository(store),
+                    new jp.tyokore.kenkoku.infrastructure.country.CountryRepository(store),
                     new DefinitionReferenceValidator(repository));
             var second = service.reload(files, "hocon");
             assertEquals(List.of(1), second.applied(), () -> "failed: " + second.failed());
@@ -89,6 +92,7 @@ class NpcReloadServiceTest {
         try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var service = new NpcReloadService(repository, new OriginalItemRepository(store),
+                    new jp.tyokore.kenkoku.infrastructure.country.CountryRepository(store),
                     new DefinitionReferenceValidator(repository));
             var second = service.reload(files, "hocon");
             assertEquals(List.of(1), second.applied(), () -> "failed: " + second.failed());
@@ -114,6 +118,7 @@ class NpcReloadServiceTest {
         try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var service = new NpcReloadService(repository, new OriginalItemRepository(store),
+                    new jp.tyokore.kenkoku.infrastructure.country.CountryRepository(store),
                     new DefinitionReferenceValidator(repository));
 
             assertEquals(List.of(10), service.reloadTrades(trades, "hocon").applied());
@@ -142,6 +147,7 @@ class NpcReloadServiceTest {
             var repository = new NpcDefinitionRepository(store);
             var itemRepository = new OriginalItemRepository(store);
             var service = new NpcReloadService(repository, itemRepository,
+                    new jp.tyokore.kenkoku.infrastructure.country.CountryRepository(store),
                     new DefinitionReferenceValidator(repository));
 
             var result = service.reloadItems(items, "hocon");
@@ -150,6 +156,34 @@ class NpcReloadServiceTest {
             assertEquals(List.of("broken.conf"),
                     result.failed().stream().map(NpcReloadService.Failure::file).toList());
             assertEquals("miner_potato", itemRepository.find(1).orElseThrow().identifier());
+        }
+    }
+
+    @Test void reloadsCountryNamesWithoutTouchingKingsOrDeletion() throws Exception {
+        Path countriesDir = Files.createDirectories(directory.resolve("countries"));
+        Files.writeString(countriesDir.resolve("kenkoku.conf"), "id = 1\nname = \"建国\"\n");
+        Files.writeString(countriesDir.resolve("broken.conf"), "id = 2\n");
+        try (var store = JdbcStore.open(directory)) {
+            var countryRepository = new jp.tyokore.kenkoku.infrastructure.country.CountryRepository(store);
+            var king = java.util.UUID.randomUUID();
+            countryRepository.save(new jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country(
+                    1, "旧名", List.of(king)));
+            countryRepository.save(new jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country(
+                    2, "削除国", List.of()));
+            countryRepository.delete(2);
+            var definitions = new NpcDefinitionRepository(store);
+            var service = new NpcReloadService(definitions, new OriginalItemRepository(store), countryRepository,
+                    new DefinitionReferenceValidator(definitions));
+
+            var result = service.reloadCountries(countriesDir, "hocon");
+
+            assertEquals(List.of(1), result.applied());
+            assertEquals(List.of("broken.conf"),
+                    result.failed().stream().map(NpcReloadService.Failure::file).toList());
+            assertEquals("建国", countryRepository.find(1).orElseThrow().name());
+            assertEquals(List.of(king), countryRepository.find(1).orElseThrow().kings());
+            assertTrue(countryRepository.find(2).isEmpty());
+            assertEquals("削除国", countryRepository.findAny(2).orElseThrow().name());
         }
     }
 
@@ -173,6 +207,7 @@ class NpcReloadServiceTest {
         try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var service = new NpcReloadService(repository, new OriginalItemRepository(store),
+                    new jp.tyokore.kenkoku.infrastructure.country.CountryRepository(store),
                     new DefinitionReferenceValidator(repository));
             var result = service.reload(files, "yaml");
             assertEquals(List.of(1), result.applied());

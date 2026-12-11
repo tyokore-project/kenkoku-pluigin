@@ -131,7 +131,7 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(new NpcPlacementListener(placementRepository, getLogger()), this);
             var itemRepository = new OriginalItemRepository(store);
             var npcReload = new NpcReloadService(npcDefinitions, itemRepository,
-                    new DefinitionReferenceValidator(npcDefinitions));
+                    new CountryRepository(store), new DefinitionReferenceValidator(npcDefinitions));
             var npcRefresh = new NpcRefreshService(npcDefinitions, new NpcSpawner(), placementRepository,
                     new NpcRefreshLoader(getServer()::getWorld), npcReload,
                     () -> List.copyOf(getServer().getOnlinePlayers()));
@@ -168,6 +168,7 @@ public class KenkokuPlugin extends JavaPlugin {
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
                     getDataFolder().toPath().resolve(getConfig().getString("items.directory", "items")),
+                    getDataFolder().toPath().resolve(getConfig().getString("countries.directory", "countries")),
                     getConfig().getString("npc.format", "hocon")));
             npcupdate.setExecutor(new NpcUpdateCommand(npcRefresh,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),

@@ -53,6 +53,7 @@ class WalletTradeIntegrationTest {
             var balances = new BalanceRepository(store);
             var definitions = new NpcDefinitionRepository(store);
             var reload = new NpcReloadService(definitions, new OriginalItemRepository(store),
+                    new jp.tyokore.kenkoku.infrastructure.country.CountryRepository(store),
                     new DefinitionReferenceValidator(definitions));
             Path npcs = directory.resolve("npcs");
             java.nio.file.Files.createDirectories(npcs);

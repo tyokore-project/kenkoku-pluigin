@@ -76,6 +76,31 @@ public final class CountryRepository {
         });
     }
 
+    /**
+     * Sets the master name of one country without touching its kings or its
+     * deletion state. A missing country is created without kings.
+     */
+    public void saveName(int id, String name) throws SQLException {
+        var country = new Country(id, name, List.of());
+        store.execute(connection -> {
+            int updated;
+            try (var statement = connection.prepareStatement("UPDATE countries SET name = ? WHERE id = ?")) {
+                statement.setString(1, country.name());
+                statement.setInt(2, country.id());
+                updated = statement.executeUpdate();
+            }
+            if (updated == 0) {
+                try (var statement = connection.prepareStatement(
+                        "INSERT INTO countries (id, name) VALUES (?, ?)")) {
+                    statement.setInt(1, country.id());
+                    statement.setString(2, country.name());
+                    statement.executeUpdate();
+                }
+            }
+            return null;
+        });
+    }
+
     public Optional<Country> find(int id) throws SQLException {
         return find(id, false);
     }

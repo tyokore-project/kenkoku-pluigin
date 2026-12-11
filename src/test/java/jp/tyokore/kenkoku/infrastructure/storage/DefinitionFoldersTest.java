@@ -13,9 +13,9 @@ class DefinitionFoldersTest {
     @Test void createsEachFolderWithItsTemplateOnlyOnce() throws Exception {
         var folders = DefinitionFolders.create(directory);
 
-        assertEquals(List.of(directory.resolve("npcs"), directory.resolve("trades"), directory.resolve("items")),
-                folders);
-        for (String folder : List.of("npcs", "trades", "items")) {
+        assertEquals(List.of(directory.resolve("npcs"), directory.resolve("trades"), directory.resolve("items"),
+                directory.resolve("countries")), folders);
+        for (String folder : List.of("npcs", "trades", "items", "countries")) {
             Path template = directory.resolve(folder).resolve("_example.conf");
             assertTrue(Files.isRegularFile(template), folder);
             assertFalse(Files.readString(template).isBlank(), folder);

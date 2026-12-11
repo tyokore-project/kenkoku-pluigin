@@ -70,6 +70,7 @@ class PluginAcceptanceTest {
                     ]
                     """);
             var reload = new NpcReloadService(definitions, new OriginalItemRepository(store),
+                    new jp.tyokore.kenkoku.infrastructure.country.CountryRepository(store),
                     new DefinitionReferenceValidator(definitions));
             assertEquals(List.of(1), reload.reload(npcs, "hocon").applied());
 

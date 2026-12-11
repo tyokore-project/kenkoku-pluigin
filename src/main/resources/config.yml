@@ -31,3 +31,8 @@ storage:
   # user: kenkoku
   # パスワードは平文で書かず、環境変数を参照する（例: KENKOKU_DB_PASSWORD=... を起動環境に設定）
   # password: ${KENKOKU_DB_PASSWORD}
+
+countries:
+  # 国の名前（マスター）を書いたファイルを置くディレクトリ
+  # 国王・国籍は変動データなので DB で管理します
+  directory: countries
