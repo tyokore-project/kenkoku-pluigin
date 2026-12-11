@@ -37,6 +37,11 @@ import jp.tyokore.kenkoku.presentation.item.EmbeddedCommandCommand;
 import jp.tyokore.kenkoku.presentation.npc.NpcTradeListener;
 import jp.tyokore.kenkoku.presentation.trade.MerchantTradeListener;
 import jp.tyokore.kenkoku.presentation.trade.TradeTicketListener;
+import jp.tyokore.kenkoku.presentation.currency.WalletUseListener;
+import jp.tyokore.kenkoku.presentation.currency.BanknoteUseListener;
+import jp.tyokore.kenkoku.application.currency.WalletService;
+import jp.tyokore.kenkoku.application.currency.BanknoteService;
+import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
 import jp.tyokore.kenkoku.presentation.npc.NpcInteractionListener;
 import jp.tyokore.kenkoku.presentation.trade.StoredTradeProcessor;
 import jp.tyokore.kenkoku.presentation.trade.TradeEventDispatcher;
@@ -136,6 +141,11 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(merchantTrades, this);
             getServer().getPluginManager().registerEvents(new NpcInteractionListener(TradeTicket::create), this);
             getServer().getPluginManager().registerEvents(new TradeTicketListener(), this);
+            var banknoteFactory = new BanknoteFactory(currencySettings);
+            getServer().getPluginManager().registerEvents(
+                    new WalletUseListener(new WalletService(balances, banknoteFactory)), this);
+            getServer().getPluginManager().registerEvents(
+                    new BanknoteUseListener(new BanknoteService(balances)), this);
             getServer().getPluginManager().registerEvents(new NpcTradeListener(npcDefinitions, itemRepository,
                     itemFactory, merchantTrades, TradeTicket::create, currencySettings), this);
             kembed.setExecutor(new EmbeddedCommandCommand(new EmbeddedCommandEditor()));

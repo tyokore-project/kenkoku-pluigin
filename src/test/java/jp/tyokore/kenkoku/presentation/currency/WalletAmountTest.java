@@ -13,7 +13,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class WalletAmountTest {
-    private final WalletUseListener listener = new WalletUseListener();
+    private final WalletUseListener listener = new WalletUseListener(
+            mock(jp.tyokore.kenkoku.application.currency.WalletService.class));
     private final UUID player = UUID.randomUUID();
 
     @Test void cyclesAllStagesAndWraps() {

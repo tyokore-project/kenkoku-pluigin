@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalLong;
 import java.util.UUID;
+import jp.tyokore.kenkoku.application.currency.WalletService;
 import jp.tyokore.kenkoku.infrastructure.currency.WalletFactory;
 import net.kyori.adventure.text.Component;
 import org.bukkit.event.EventHandler;
@@ -20,14 +21,34 @@ public final class WalletUseListener implements Listener {
     public static final List<Long> AMOUNTS = List.of(1L, 10L, 100L, 1_000L, 10_000L, 100_000L, 1_000_000L);
 
     private final Map<UUID, Integer> stages = new HashMap<>();
+    private final WalletService wallets;
+
+    public WalletUseListener(WalletService wallets) {
+        this.wallets = wallets;
+    }
 
     @EventHandler
     public void onInteract(PlayerInteractEvent event) {
         if (!event.getAction().isRightClick()) return;
-        var amount = use(event.getPlayer().getUniqueId(), event.getItem(), event.getPlayer().isSneaking());
-        if (amount.isEmpty()) return;
+        var player = event.getPlayer();
+        if (player.isSneaking()) {
+            var amount = use(player.getUniqueId(), event.getItem(), true);
+            if (amount.isEmpty()) return;
+            event.setCancelled(true);
+            player.sendActionBar(Component.text("引き出し額: " + amount.getAsLong()));
+            return;
+        }
+        if (!WalletFactory.isWallet(event.getItem())) return;
         event.setCancelled(true);
-        event.getPlayer().sendActionBar(Component.text("引き出し額: " + amount.getAsLong()));
+        try {
+            switch (wallets.withdraw(player, amount(player.getUniqueId()))) {
+                case WITHDRAWN -> player.sendActionBar(Component.text("紙幣を引き出しました"));
+                case INSUFFICIENT_BALANCE -> player.sendActionBar(Component.text("残高が不足しています"));
+                case SAVE_FAILED -> player.sendActionBar(Component.text("保存に失敗しました"));
+            }
+        } catch (IllegalArgumentException e) {
+            player.sendActionBar(Component.text("引き出しに失敗しました"));
+        }
     }
 
     /** Advances the stage for a sneaking wallet use; empty for any other item or action. */
