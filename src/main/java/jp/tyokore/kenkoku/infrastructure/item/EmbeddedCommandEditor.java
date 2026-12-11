@@ -12,7 +12,7 @@ import org.bukkit.persistence.PersistentDataType;
 /** Writes the trigger and command array embedded in an item's data. Operators only. */
 public final class EmbeddedCommandEditor {
     public static final String PERMISSION = "kenkoku.item.admin";
-    public static final NamespacedKey TRIGGER_KEY = new NamespacedKey("kenkoku", "command_trigger");
+    public static final NamespacedKey TRIGGER_KEY = new NamespacedKey("kenkoku", "embedded_command_trigger");
     public static final NamespacedKey COMMANDS_KEY = new NamespacedKey("kenkoku", "embedded_commands");
 
     public enum Trigger { ACQUIRE }

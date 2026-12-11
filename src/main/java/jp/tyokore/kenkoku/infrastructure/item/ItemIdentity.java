@@ -6,7 +6,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 public final class ItemIdentity {
-    public static final NamespacedKey KEY = new NamespacedKey("kenkoku", "item_id");
+    public static final NamespacedKey KEY = new NamespacedKey("kenkoku", "original_item_id");
 
     private ItemIdentity() {}
 
