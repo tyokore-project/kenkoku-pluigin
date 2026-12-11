@@ -92,6 +92,24 @@ class OriginalItemGiveCommandTest {
         verify(inventory).addItem(item);
     }
 
+    @Test void readsBracketedAndFlatCustomData() {
+        assertEquals(Map.of(NamespacedKey.fromString("kenkoku:a"), "integer:1",
+                        NamespacedKey.fromString("kenkoku:b"), "text"),
+                OriginalItemGiveCommand.data(new String[] {"x", "1", "{kenkoku:a=integer:1,kenkoku:b=text}"}));
+        assertEquals(Map.of(NamespacedKey.fromString("kenkoku:a"), "integer:1"),
+                OriginalItemGiveCommand.data(new String[] {"x", "1", "[kenkoku:a=integer:1]"}));
+        assertEquals(Map.of(NamespacedKey.fromString("kenkoku:a"), "1"),
+                OriginalItemGiveCommand.data(new String[] {"x", "1", "kenkoku:a", "1"}));
+        assertEquals(Map.of(), OriginalItemGiveCommand.data(new String[] {"x", "1"}));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> OriginalItemGiveCommand.data(new String[] {"x", "1", "{kenkoku:a=1"}));
+        assertThrows(IllegalArgumentException.class,
+                () -> OriginalItemGiveCommand.data(new String[] {"x", "1", "{kenkoku:a}"}));
+        assertThrows(IllegalArgumentException.class,
+                () -> OriginalItemGiveCommand.data(new String[] {"x", "1", "kenkoku:a"}));
+    }
+
     @Test void dropsTheOverflowWhenTheInventoryIsFull() throws Exception {
         when(player.hasPermission(anyString())).thenReturn(true);
         when(items.find("miner_potato")).thenReturn(Optional.of(potato));
