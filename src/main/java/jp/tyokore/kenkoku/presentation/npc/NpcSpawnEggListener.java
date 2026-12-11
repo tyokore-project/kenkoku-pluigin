@@ -38,6 +38,8 @@ public final class NpcSpawnEggListener implements Listener {
         ItemMeta meta = egg.getItemMeta();
         if (meta == null) throw new IllegalStateException("Spawn egg does not support metadata");
         meta.displayName(Component.text("NPC スポーンエッグ #" + npcId));
+        meta.lore(java.util.List.of(
+                jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory.loreLine("[key.use] で配置")));
         meta.getPersistentDataContainer().set(NPC_ID_KEY, PersistentDataType.INTEGER, npcId);
         egg.setItemMeta(meta);
         return egg;

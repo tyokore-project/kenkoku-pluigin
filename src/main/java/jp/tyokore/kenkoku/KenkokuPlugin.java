@@ -39,6 +39,8 @@ import jp.tyokore.kenkoku.presentation.trade.MerchantTradeListener;
 import jp.tyokore.kenkoku.presentation.trade.TradeTicketListener;
 import jp.tyokore.kenkoku.presentation.currency.WalletUseListener;
 import jp.tyokore.kenkoku.presentation.currency.BanknoteUseListener;
+import jp.tyokore.kenkoku.presentation.currency.WalletBalanceDisplay;
+import org.bukkit.entity.Player;
 import jp.tyokore.kenkoku.application.currency.WalletService;
 import jp.tyokore.kenkoku.application.currency.BanknoteService;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
@@ -146,6 +148,16 @@ public class KenkokuPlugin extends JavaPlugin {
                     new WalletUseListener(new WalletService(balances, banknoteFactory)), this);
             getServer().getPluginManager().registerEvents(
                     new BanknoteUseListener(new BanknoteService(balances)), this);
+            var walletDisplay = new WalletBalanceDisplay();
+            getServer().getScheduler().runTaskTimer(this, () -> {
+                for (Player online : getServer().getOnlinePlayers()) {
+                    try {
+                        walletDisplay.tick(online, currencySettings.display(balances.get(online.getUniqueId())));
+                    } catch (SQLException e) {
+                        getLogger().log(Level.WARNING, "Failed to read a balance", e);
+                    }
+                }
+            }, 20L, 20L);
             getServer().getPluginManager().registerEvents(new NpcTradeListener(npcDefinitions, itemRepository,
                     itemFactory, merchantTrades, TradeTicket::create, currencySettings), this);
             kembed.setExecutor(new EmbeddedCommandCommand(new EmbeddedCommandEditor()));

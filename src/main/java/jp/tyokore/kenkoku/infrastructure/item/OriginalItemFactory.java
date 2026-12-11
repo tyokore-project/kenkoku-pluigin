@@ -25,7 +25,7 @@ public final class OriginalItemFactory {
         ItemMeta meta = item.getItemMeta();
         if (meta == null) throw new IllegalArgumentException("Item does not support metadata");
         meta.displayName(Component.text(definition.displayName()));
-        meta.lore(definition.lore().stream().map(Component::text).toList());
+        meta.lore(definition.lore().stream().map(OriginalItemFactory::loreLine).toList());
         var data = meta.getPersistentDataContainer();
         for (var entry : definition.customData().entrySet()) {
             NamespacedKey key = NamespacedKey.fromString(entry.getKey());
@@ -37,6 +37,24 @@ public final class OriginalItemFactory {
         }
         if (!item.setItemMeta(meta)) throw new IllegalArgumentException("Item rejected metadata");
         ItemIdentity.set(item, definition.identifier());
+    }
+
+    /**
+     * Lore text where {@code [key.use]} tokens become the client's own key name,
+     * so keyboard, phone and controller players all read what to press.
+     */
+    public static Component loreLine(String line) {
+        var pattern = java.util.regex.Pattern.compile("\\[key\\.([a-z0-9_.]+)]");
+        var matcher = pattern.matcher(line);
+        var component = Component.text("");
+        int last = 0;
+        while (matcher.find()) {
+            if (matcher.start() > last) component = component.append(Component.text(line.substring(last, matcher.start())));
+            component = component.append(Component.keybind("key." + matcher.group(1)));
+            last = matcher.end();
+        }
+        if (last < line.length()) component = component.append(Component.text(line.substring(last)));
+        return component;
     }
 
     /**

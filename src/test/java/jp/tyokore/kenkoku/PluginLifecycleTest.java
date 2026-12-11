@@ -24,6 +24,7 @@ class PluginLifecycleTest {
         doReturn(config).when(plugin).getConfig();
         Server server = mock(Server.class);
         when(server.getPluginManager()).thenReturn(mock(PluginManager.class));
+        when(server.getScheduler()).thenReturn(mock(org.bukkit.scheduler.BukkitScheduler.class));
         doReturn(server).when(plugin).getServer();
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("ptp");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("pts");

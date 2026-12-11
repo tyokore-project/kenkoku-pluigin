@@ -35,19 +35,19 @@ public final class WalletUseListener implements Listener {
             var amount = use(player.getUniqueId(), event.getItem(), true);
             if (amount.isEmpty()) return;
             event.setCancelled(true);
-            player.sendActionBar(Component.text("引き出し額: " + amount.getAsLong()));
+            player.sendMessage(Component.text("引き出し額: " + amount.getAsLong()));
             return;
         }
         if (!WalletFactory.isWallet(event.getItem())) return;
         event.setCancelled(true);
         try {
             switch (wallets.withdraw(player, amount(player.getUniqueId()))) {
-                case WITHDRAWN -> player.sendActionBar(Component.text("紙幣を引き出しました"));
-                case INSUFFICIENT_BALANCE -> player.sendActionBar(Component.text("残高が不足しています"));
-                case SAVE_FAILED -> player.sendActionBar(Component.text("保存に失敗しました"));
+                case WITHDRAWN -> player.sendMessage(Component.text("紙幣を引き出しました"));
+                case INSUFFICIENT_BALANCE -> player.sendMessage(Component.text("残高が不足しています"));
+                case SAVE_FAILED -> player.sendMessage(Component.text("保存に失敗しました"));
             }
         } catch (IllegalArgumentException e) {
-            player.sendActionBar(Component.text("引き出しに失敗しました"));
+            player.sendMessage(Component.text("引き出しに失敗しました"));
         }
     }
 

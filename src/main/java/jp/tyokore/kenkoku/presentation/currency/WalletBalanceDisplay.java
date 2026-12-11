@@ -12,12 +12,9 @@ import org.bukkit.inventory.ItemStack;
 public final class WalletBalanceDisplay {
     private final Set<UUID> showing = new HashSet<>();
 
-    /**
-     * Decides whether this player's balance should be shown now.
-     * Both hands are checked together, so a wallet in each hand still shows it once.
-     */
-    public boolean update(UUID player, boolean online, ItemStack mainHand, ItemStack offHand) {
-        boolean show = online && (WalletFactory.isWallet(mainHand) || WalletFactory.isWallet(offHand));
+    /** Decides whether this player's balance should be shown now: a wallet in the main hand. */
+    public boolean update(UUID player, boolean online, ItemStack mainHand) {
+        boolean show = online && WalletFactory.isWallet(mainHand);
         if (show) {
             showing.add(player);
             return true;
@@ -30,12 +27,11 @@ public final class WalletBalanceDisplay {
         return showing.contains(player);
     }
 
-    /** Sends the balance when a wallet is held; call from a repeating task. */
-    public void tick(Player player, long balance) {
-        if (!update(player.getUniqueId(), player.isOnline(),
-                player.getInventory().getItemInMainHand(), player.getInventory().getItemInOffHand())) {
+    /** Sends the balance text when a wallet is held; call from a repeating task. */
+    public void tick(Player player, String balanceText) {
+        if (!update(player.getUniqueId(), player.isOnline(), player.getInventory().getItemInMainHand())) {
             return;
         }
-        player.sendActionBar(Component.text("残高: " + balance));
+        player.sendActionBar(Component.text(balanceText));
     }
 }
