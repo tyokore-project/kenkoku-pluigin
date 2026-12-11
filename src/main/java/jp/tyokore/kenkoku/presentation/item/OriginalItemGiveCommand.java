@@ -62,32 +62,73 @@ public final class OriginalItemGiveCommand implements CommandExecutor {
     }
 
     /**
-     * Custom data after the amount: either one bracketed group such as
-     * {kenkoku:id=integer:5,kenkoku:name=text} (a list [..] works too), or flat
-     * key value pairs.
+     * Custom data after the amount. A dict group {"key"="value", ...} sets
+     * key/value pairs; a list group ["key", "value", ...] sets the same pairs
+     * in order. Quotes are optional, and quoted text may contain spaces.
      */
     static LinkedHashMap<NamespacedKey, String> data(String[] args) {
         var data = new LinkedHashMap<NamespacedKey, String>();
         if (args.length <= 2) return data;
         String rest = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length)).trim();
-        if (rest.isEmpty()) return data;
-        if (rest.startsWith("{") || rest.startsWith("[")) {
-            char close = rest.charAt(0) == '{' ? '}' : ']';
-            if (rest.charAt(rest.length() - 1) != close) {
-                throw new IllegalArgumentException("括弧が閉じていません");
-            }
-            String body = rest.substring(1, rest.length() - 1).trim();
-            if (body.isEmpty()) return data;
-            for (String entry : body.split(",")) {
-                int split = entry.indexOf('=');
+        if (rest.startsWith("{")) {
+            for (String entry : split(group(rest, '}'))) {
+                int split = separator(entry);
                 if (split <= 0) throw new IllegalArgumentException("キー=値 の形式で書いてください: " + entry);
-                data.put(key(entry.substring(0, split)), entry.substring(split + 1).trim());
+                data.put(key(unquote(entry.substring(0, split))), unquote(entry.substring(split + 1)));
             }
+            return data;
+        }
+        if (rest.startsWith("[")) {
+            var values = split(group(rest, ']')).stream().map(OriginalItemGiveCommand::unquote).toList();
+            if (values.size() % 2 != 0) throw new IllegalArgumentException("リストはキーと値の組で書いてください");
+            for (int i = 0; i < values.size(); i += 2) data.put(key(values.get(i)), values.get(i + 1));
             return data;
         }
         if ((args.length - 2) % 2 != 0) throw new IllegalArgumentException();
         for (int i = 2; i < args.length; i += 2) data.put(key(args[i]), args[i + 1]);
         return data;
+    }
+
+    private static String group(String rest, char close) {
+        if (rest.charAt(rest.length() - 1) != close) throw new IllegalArgumentException("括弧が閉じていません");
+        return rest.substring(1, rest.length() - 1).trim();
+    }
+
+    private static java.util.List<String> split(String body) {
+        var parts = new java.util.ArrayList<String>();
+        var current = new StringBuilder();
+        boolean quoted = false;
+        for (char c : body.toCharArray()) {
+            if (c == '"') quoted = !quoted;
+            if (c == ',' && !quoted) {
+                parts.add(current.toString().trim());
+                current.setLength(0);
+            } else {
+                current.append(c);
+            }
+        }
+        if (quoted) throw new IllegalArgumentException("引用符が閉じていません");
+        if (!current.toString().isBlank()) parts.add(current.toString().trim());
+        return parts;
+    }
+
+    private static int separator(String entry) {
+        boolean quoted = false;
+        for (int i = 0; i < entry.length(); i++) {
+            char c = entry.charAt(i);
+            if (c == '"') quoted = !quoted;
+            else if (c == '=' && !quoted) return i;
+        }
+        return -1;
+    }
+
+    private static String unquote(String token) {
+        String value = token.trim();
+        if (!value.startsWith("\"")) return value;
+        if (value.length() < 2 || !value.endsWith("\"")) {
+            throw new IllegalArgumentException("引用符が閉じていません: " + token);
+        }
+        return value.substring(1, value.length() - 1);
     }
 
     private static NamespacedKey key(String name) {

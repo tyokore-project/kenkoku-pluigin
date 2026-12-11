@@ -92,20 +92,25 @@ class OriginalItemGiveCommandTest {
         verify(inventory).addItem(item);
     }
 
-    @Test void readsBracketedAndFlatCustomData() {
+    @Test void readsDictListAndFlatCustomData() {
         assertEquals(Map.of(NamespacedKey.fromString("kenkoku:a"), "integer:1",
                         NamespacedKey.fromString("kenkoku:b"), "text"),
-                OriginalItemGiveCommand.data(new String[] {"x", "1", "{kenkoku:a=integer:1,kenkoku:b=text}"}));
+                OriginalItemGiveCommand.data(new String[] {"x", "1",
+                        "{\"kenkoku:a\"=\"integer:1\",\"kenkoku:b\"=\"text\"}"}));
         assertEquals(Map.of(NamespacedKey.fromString("kenkoku:a"), "integer:1"),
-                OriginalItemGiveCommand.data(new String[] {"x", "1", "[kenkoku:a=integer:1]"}));
+                OriginalItemGiveCommand.data(new String[] {"x", "1", "[\"kenkoku:a\", \"integer:1\"]"}));
         assertEquals(Map.of(NamespacedKey.fromString("kenkoku:a"), "1"),
                 OriginalItemGiveCommand.data(new String[] {"x", "1", "kenkoku:a", "1"}));
-        assertEquals(Map.of(), OriginalItemGiveCommand.data(new String[] {"x", "1"}));
+        assertEquals(Map.of(), OriginalItemGiveCommand.data(new String[] {"x", "1", "{}"}));
+        assertEquals(Map.of(NamespacedKey.fromString("kenkoku:a"), "hello world"),
+                OriginalItemGiveCommand.data(new String[] {"x", "1", "{\"kenkoku:a\"=\"hello world\"}"}));
 
         assertThrows(IllegalArgumentException.class,
-                () -> OriginalItemGiveCommand.data(new String[] {"x", "1", "{kenkoku:a=1"}));
+                () -> OriginalItemGiveCommand.data(new String[] {"x", "1", "{\"kenkoku:a\"=\"1\""}));
         assertThrows(IllegalArgumentException.class,
-                () -> OriginalItemGiveCommand.data(new String[] {"x", "1", "{kenkoku:a}"}));
+                () -> OriginalItemGiveCommand.data(new String[] {"x", "1", "{\"kenkoku:a\"}"}));
+        assertThrows(IllegalArgumentException.class,
+                () -> OriginalItemGiveCommand.data(new String[] {"x", "1", "[\"kenkoku:a\"]"}));
         assertThrows(IllegalArgumentException.class,
                 () -> OriginalItemGiveCommand.data(new String[] {"x", "1", "kenkoku:a"}));
     }
