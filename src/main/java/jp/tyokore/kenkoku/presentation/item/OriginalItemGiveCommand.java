@@ -79,7 +79,17 @@ public final class OriginalItemGiveCommand implements CommandExecutor {
             return data;
         }
         if (rest.startsWith("[")) {
-            var values = split(group(rest, ']')).stream().map(OriginalItemGiveCommand::unquote).toList();
+            var entries = split(group(rest, ']'));
+            if (entries.stream().allMatch(entry -> separator(entry) > 0)) {
+                // ["key"="value", ...]
+                for (String entry : entries) {
+                    int split = separator(entry);
+                    data.put(key(unquote(entry.substring(0, split))), unquote(entry.substring(split + 1)));
+                }
+                return data;
+            }
+            // ["key", "value", ...]
+            var values = entries.stream().map(OriginalItemGiveCommand::unquote).toList();
             if (values.size() % 2 != 0) throw new IllegalArgumentException("リストはキーと値の組で書いてください");
             for (int i = 0; i < values.size(); i += 2) data.put(key(values.get(i)), values.get(i + 1));
             return data;
