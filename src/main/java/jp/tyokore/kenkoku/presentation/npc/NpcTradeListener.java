@@ -2,9 +2,11 @@ package jp.tyokore.kenkoku.presentation.npc;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.List;
 import java.util.function.Supplier;
+import jp.tyokore.kenkoku.application.trade.TradeRequest;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
 import jp.tyokore.kenkoku.domain.trade.TradeFileDefinition;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms.ItemAmount;
@@ -12,6 +14,7 @@ import jp.tyokore.kenkoku.infrastructure.currency.CurrencySettings;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcGuiSettings;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import jp.tyokore.kenkoku.presentation.trade.MerchantTradeListener;
 import jp.tyokore.kenkoku.presentation.trade.MerchantView;
@@ -25,24 +28,37 @@ import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
-/** Opens the stored trade list on a trade NPC, replacing the vanilla villager trades. */
+/**
+ * Opens the stored trade list on a trade NPC. The configured GUI type decides
+ * whether it is the vanilla merchant screen, a Skript chest menu, or the
+ * plugin's own dialog.
+ */
 public final class NpcTradeListener implements Listener {
+    private static final String UNAVAILABLE = "取引一覧は現在利用できません。";
+
     private final NpcDefinitionRepository definitions;
     private final OriginalItemRepository items;
     private final OriginalItemFactory factory;
     private final MerchantTradeListener trades;
     private final Supplier<ItemStack> tickets;
     private final CurrencySettings currency;
+    private final NpcGuiSettings settings;
+    private final Consumer<TradeRequest> dispatcher;
+    private final NpcDialog.Presenter dialogs;
 
     public NpcTradeListener(NpcDefinitionRepository definitions, OriginalItemRepository items,
             OriginalItemFactory factory, MerchantTradeListener trades, Supplier<ItemStack> tickets,
-            CurrencySettings currency) {
+            CurrencySettings currency, NpcGuiSettings settings, Consumer<TradeRequest> dispatcher,
+            NpcDialog.Presenter dialogs) {
         this.definitions = definitions;
         this.items = items;
         this.factory = factory;
         this.trades = trades;
         this.tickets = tickets;
         this.currency = currency;
+        this.settings = settings;
+        this.dispatcher = dispatcher;
+        this.dialogs = dialogs;
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -59,6 +75,21 @@ public final class NpcTradeListener implements Listener {
         if (stored == null || stored.type() != NpcFileDefinition.Type.TRADE) return;
         event.setCancelled(true);
         Player player = event.getPlayer();
+        switch (settings.type()) {
+            case SKRIPT -> {
+                if (settings.tradeCommand().isBlank()) {
+                    player.sendMessage("§c" + UNAVAILABLE);
+                } else {
+                    player.performCommand(settings.tradeCommand());
+                }
+                return;
+            }
+            case ORIGINAL -> {
+                openDialog(player, npc, id, stored);
+                return;
+            }
+            case NORMAL -> { }
+        }
         List<MerchantView.Offer> offers;
         try {
             offers = offers(stored);
@@ -72,6 +103,33 @@ public final class NpcTradeListener implements Listener {
         }
         trades.register(new MerchantView(npc, offers, tickets.get()));
         player.openMerchant(npc, true);
+    }
+
+    /** Original GUI: one dialog button per trade; a button runs the same settlement as the merchant screen. */
+    private void openDialog(Player player, Villager npc, int npcId, NpcFileDefinition stored) {
+        List<MerchantView.Offer> offers;
+        try {
+            offers = offers(stored);
+        } catch (SQLException e) {
+            player.sendMessage("§c取引定義の取得に失敗しました。");
+            return;
+        }
+        if (offers.isEmpty()) {
+            player.sendMessage("§c表示できる取引がありません。");
+            return;
+        }
+        dialogs.show(player, Component.text(stored.name()), offers.stream().map(offer -> {
+            var meta = offer.display().getItemMeta();
+            Component label = meta != null && meta.displayName() != null
+                    ? meta.displayName() : Component.text("取引 " + offer.tradeId());
+            Component tooltip = meta != null && meta.lore() != null
+                    ? Component.join(net.kyori.adventure.text.JoinConfiguration.newlines(), meta.lore())
+                    : Component.empty();
+            return new NpcDialog.Entry(label, tooltip, () -> {
+                player.closeDialog();
+                dispatcher.accept(new TradeRequest(player, npc.getUniqueId(), npcId, offer.tradeId()));
+            });
+        }).toList());
     }
 
     /** The display list of one NPC, skipping entries whose display item or trade cannot be built. */

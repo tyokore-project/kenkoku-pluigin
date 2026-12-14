@@ -3,6 +3,7 @@ package jp.tyokore.kenkoku.presentation.npc;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
+import java.util.stream.Collectors;
 import jp.tyokore.kenkoku.application.npc.NpcRefreshService;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -30,8 +31,10 @@ public final class NpcUpdateCommand implements CommandExecutor {
         }
         try {
             var result = service.refresh(npcDirectory, tradeDirectory, format);
+            String ids = result.applied().isEmpty() ? ""
+                    : "、ID: " + result.applied().stream().map(String::valueOf).collect(Collectors.joining(", "));
             sender.sendMessage("§aNPC 更新: 成功 " + result.updated() + "件、失敗 " + result.failed()
-                    + "件、消失 " + result.missing() + "件、ファイル不正 " + result.rejectedFiles() + "件");
+                    + "件、消失 " + result.missing() + "件、ファイル不正 " + result.rejectedFiles() + "件" + ids);
         } catch (IOException | SQLException e) {
             sender.sendMessage("§cNPC の更新に失敗しました。");
         }

@@ -32,6 +32,9 @@ import jp.tyokore.kenkoku.presentation.npc.NpcPlacementListener;
 import jp.tyokore.kenkoku.presentation.npc.NpcUpdateCommand;
 import jp.tyokore.kenkoku.presentation.npc.KUpdateCommand;
 import jp.tyokore.kenkoku.presentation.npc.TeleportNpcListener;
+import jp.tyokore.kenkoku.presentation.npc.NpcDialog;
+import jp.tyokore.kenkoku.presentation.point.PointMerchantListener;
+import jp.tyokore.kenkoku.presentation.point.PointSelection;
 import jp.tyokore.kenkoku.presentation.item.OriginalItemGiveCommand;
 import jp.tyokore.kenkoku.presentation.item.EmbeddedCommandCommand;
 import jp.tyokore.kenkoku.presentation.npc.NpcTradeListener;
@@ -54,6 +57,10 @@ import jp.tyokore.kenkoku.presentation.country.NationalityAdminCommand;
 import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
+import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandExecutor;
+import jp.tyokore.kenkoku.application.item.AcquisitionTracker;
+import jp.tyokore.kenkoku.presentation.item.ItemAcquireListener;
+import jp.tyokore.kenkoku.presentation.item.CursorAcquireListener;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
 import jp.tyokore.kenkoku.application.npc.DefinitionReferenceValidator;
@@ -61,6 +68,7 @@ import jp.tyokore.kenkoku.application.npc.NpcRefreshService;
 import jp.tyokore.kenkoku.application.npc.NpcReloadService;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcRefreshLoader;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcGuiSettings;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcPlacementRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointManager;
@@ -94,6 +102,7 @@ public class KenkokuPlugin extends JavaPlugin {
             // Definition files are edited on disk, so their folders and examples exist before the first command.
             DefinitionFolders.create(getDataFolder().toPath());
             currencySettings = CurrencySettings.from(getConfig());
+            var guiSettings = NpcGuiSettings.from(getConfig());
             pointManager = new TeleportPointManager(this);
             store = JdbcStore.open(DatabaseSettings.from(getConfig(), getDataFolder().toPath()));
             shutdown = new StorageShutdown(store, getLogger());
@@ -111,6 +120,9 @@ public class KenkokuPlugin extends JavaPlugin {
             var pointListService = new PointListService(new NearbyPointQuery(pointRepository), pointRepository,
                     teleportService, getServer()::getWorld);
             ptlist.setExecutor(new PointListCommand(pointListService));
+            var pointSelection = new PointSelection(pointListService);
+            var pointMerchants = new PointMerchantListener(pointSelection::select);
+            getServer().getPluginManager().registerEvents(pointMerchants, this);
             if (KenkokuSkriptAddon.isAvailable(getServer().getPluginManager())) {
                 // Skript is optional: a failed registration must not disable the plugin.
                 try {
@@ -127,7 +139,8 @@ public class KenkokuPlugin extends JavaPlugin {
             npcspawn.setExecutor(new NpcSpawnCommand(npcPlacement));
             var placementRepository = new NpcPlacementRepository(store);
             getServer().getPluginManager().registerEvents(new TeleportNpcListener(npcDefinitions,
-                    getConfig().getString("npc.teleport-display-command", "")), this);
+                    guiSettings, pointListService, pointMerchants, pointSelection, NpcDialog::show,
+                    TradeTicket::create), this);
             getServer().getPluginManager().registerEvents(new NpcPlacementListener(placementRepository, getLogger()), this);
             var itemRepository = new OriginalItemRepository(store);
             var npcReload = new NpcReloadService(npcDefinitions, itemRepository,
@@ -137,9 +150,10 @@ public class KenkokuPlugin extends JavaPlugin {
                     () -> List.copyOf(getServer().getOnlinePlayers()));
             var itemFactory = new OriginalItemFactory();
             kgive.setExecutor(new OriginalItemGiveCommand(itemRepository, itemFactory));
-            var merchantTrades = new MerchantTradeListener(new TradeEventDispatcher(
+            var tradeDispatcher = new TradeEventDispatcher(
                     new StoredTradeProcessor(npcDefinitions, itemRepository, itemFactory, new TradeService(balances)),
-                    getServer().getPluginManager(), getLogger()));
+                    getServer().getPluginManager(), getLogger());
+            var merchantTrades = new MerchantTradeListener(tradeDispatcher);
             getServer().getPluginManager().registerEvents(merchantTrades, this);
             getServer().getPluginManager().registerEvents(new NpcInteractionListener(TradeTicket::create), this);
             getServer().getPluginManager().registerEvents(new TradeTicketListener(), this);
@@ -160,8 +174,15 @@ public class KenkokuPlugin extends JavaPlugin {
                 }
             }, 20L, 20L);
             getServer().getPluginManager().registerEvents(new NpcTradeListener(npcDefinitions, itemRepository,
-                    itemFactory, merchantTrades, TradeTicket::create, currencySettings), this);
+                    itemFactory, merchantTrades, TradeTicket::create, currencySettings,
+                    guiSettings, tradeDispatcher, NpcDialog::show), this);
             kembed.setExecutor(new EmbeddedCommandCommand(new EmbeddedCommandEditor()));
+            var embeddedExecutor = new EmbeddedCommandExecutor(getServer(), getLogger());
+            var itemAcquire = new ItemAcquireListener(acquisition -> EmbeddedCommandEditor.read(acquisition.item())
+                    .ifPresent(embedded -> embeddedExecutor.execute(acquisition.player(), embedded)));
+            getServer().getPluginManager().registerEvents(itemAcquire, this);
+            getServer().getPluginManager().registerEvents(new CursorAcquireListener(itemAcquire,
+                    new AcquisitionTracker(getServer()::getCurrentTick)), this);
             kcountry.setExecutor(new CountryAdminCommand(new CountryRepository(store)));
             knationality.setExecutor(new NationalityAdminCommand(new NationalityRepository(store)));
             kupdate.setExecutor(new KUpdateCommand(npcRefresh, npcReload,

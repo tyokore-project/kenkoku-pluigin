@@ -4,10 +4,16 @@ import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import jp.tyokore.kenkoku.application.point.PointListService;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
+import jp.tyokore.kenkoku.domain.npc.NpcGuiType;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcGuiSettings;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
+import jp.tyokore.kenkoku.presentation.point.PointMerchantListener;
+import jp.tyokore.kenkoku.presentation.point.PointSelection;
+import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
@@ -15,6 +21,7 @@ import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -23,13 +30,15 @@ class TeleportNpcListenerTest {
     @TempDir Path directory;
 
     private final Player player = mock(Player.class);
+    private final PointListService points = mock(PointListService.class);
+    private final PointMerchantListener merchants = mock(PointMerchantListener.class);
+    private final PointSelection selection = mock(PointSelection.class);
+    private final NpcDialog.Presenter dialogs = mock(NpcDialog.Presenter.class);
 
-    @Test void sendsTeleportNpcsToThePointListButNotTradeNpcs() throws Exception {
+    @Test void skriptRunsTheConfiguredCommandOnlyForTeleportNpcs() throws Exception {
         try (var store = JdbcStore.open(directory)) {
-            var repository = new NpcDefinitionRepository(store);
-            repository.save(new NpcFileDefinition(1, "Shop", NpcFileDefinition.Type.TRADE, null, 1, null, List.of()));
-            repository.save(new NpcFileDefinition(2, "Guide", NpcFileDefinition.Type.TELEPORT, null, 1, null, List.of()));
-            var listener = new TeleportNpcListener(repository, "kenkoku-points");
+            var repository = repository(store);
+            var listener = listener(repository, new NpcGuiSettings(NpcGuiType.SKRIPT, "kenkoku-points", ""));
 
             var trade = event(managed(1));
             listener.onInteract(trade);
@@ -43,11 +52,9 @@ class TeleportNpcListenerTest {
         }
     }
 
-    @Test void reportsWhenTheSkriptListIsNotConnected() throws Exception {
+    @Test void skriptWithoutACommandExplainsThatTheListIsUnavailable() throws Exception {
         try (var store = JdbcStore.open(directory)) {
-            var repository = new NpcDefinitionRepository(store);
-            repository.save(new NpcFileDefinition(2, "Guide", NpcFileDefinition.Type.TELEPORT, null, 1, null, List.of()));
-            var listener = new TeleportNpcListener(repository, "");
+            var listener = listener(repository(store), new NpcGuiSettings(NpcGuiType.SKRIPT, "", ""));
 
             listener.onInteract(event(managed(2)));
 
@@ -56,8 +63,38 @@ class TeleportNpcListenerTest {
         }
     }
 
+    @Test void normalUsesTheMerchantScreenAndReportsAnEmptyList() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            when(points.list(eq(player), anyDouble())).thenReturn(List.of());
+            var listener = listener(repository(store), new NpcGuiSettings(NpcGuiType.NORMAL, "", ""));
+
+            listener.onInteract(event(managed(2)));
+
+            verify(player).sendMessage(contains("近くにポイントはありません"));
+            verify(merchants, never()).register(any());
+            verify(player, never()).openMerchant(any(), anyBoolean());
+        }
+    }
+
+    @Test void originalShowsADialogWhoseEntryRunsTheSharedTeleport() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            var entry = new PointListService.Entry(2, "tests", -64, 63, 7, 1000);
+            when(points.list(eq(player), anyDouble())).thenReturn(List.of(entry));
+            var listener = listener(repository(store), new NpcGuiSettings(NpcGuiType.ORIGINAL, "", ""));
+
+            listener.onInteract(event(managed(2)));
+
+            @SuppressWarnings("unchecked")
+            ArgumentCaptor<List<NpcDialog.Entry>> captured = ArgumentCaptor.forClass(List.class);
+            verify(dialogs).show(eq(player), any(Component.class), captured.capture());
+            assertEquals(1, captured.getValue().size());
+            captured.getValue().get(0).action().run();
+            verify(selection).select(player, 2);
+        }
+    }
+
     @Test void ignoresUnmanagedVillagers() {
-        var listener = new TeleportNpcListener(mock(NpcDefinitionRepository.class), "kenkoku-points");
+        var listener = listener(mock(NpcDefinitionRepository.class), new NpcGuiSettings(NpcGuiType.NORMAL, "", ""));
         Villager villager = mock(Villager.class);
         when(villager.getScoreboardTags()).thenReturn(new HashSet<>());
         var event = mock(PlayerInteractEntityEvent.class);
@@ -67,6 +104,18 @@ class TeleportNpcListenerTest {
 
         verify(event, never()).setCancelled(anyBoolean());
         verify(player, never()).performCommand(anyString());
+    }
+
+    private TeleportNpcListener listener(NpcDefinitionRepository repository, NpcGuiSettings settings) {
+        return new TeleportNpcListener(repository, settings, points, merchants, selection, dialogs,
+                () -> mock(org.bukkit.inventory.ItemStack.class));
+    }
+
+    private static NpcDefinitionRepository repository(JdbcStore store) throws Exception {
+        var repository = new NpcDefinitionRepository(store);
+        repository.save(new NpcFileDefinition(1, "Shop", NpcFileDefinition.Type.TRADE, null, 1, null, List.of()));
+        repository.save(new NpcFileDefinition(2, "Guide", NpcFileDefinition.Type.TELEPORT, null, 1, null, List.of()));
+        return repository;
     }
 
     private PlayerInteractEntityEvent event(Villager npc) {

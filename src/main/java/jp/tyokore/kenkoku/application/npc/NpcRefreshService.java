@@ -29,8 +29,15 @@ import org.bukkit.inventory.MerchantInventory;
 public final class NpcRefreshService {
     public static final String OLD_TAG = "kenkoku_npc_old";
 
-    /** Counts of one update run. Files rejected during the reload are reported separately. */
-    public record RefreshResult(int updated, int failed, int missing, int rejectedFiles) {}
+    /**
+     * Counts of one update run and the NPC definition IDs applied from the files.
+     * Files rejected during the reload are reported separately.
+     */
+    public record RefreshResult(int updated, int failed, int missing, int rejectedFiles, List<Integer> applied) {
+        public RefreshResult {
+            applied = List.copyOf(applied);
+        }
+    }
 
     private final NpcDefinitionRepository definitions;
     private final NpcSpawner spawner;
@@ -83,7 +90,8 @@ public final class NpcRefreshService {
                 failed++;
             }
         }
-        return new RefreshResult(updated, failed, missing, reload.failed().size() + reloadedTrades.failed().size());
+        return new RefreshResult(updated, failed, missing,
+                reload.failed().size() + reloadedTrades.failed().size(), reload.applied());
     }
 
     /** Tags and returns the currently managed NPCs among the given entities of every world. */

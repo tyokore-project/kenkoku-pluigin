@@ -1,26 +1,55 @@
 package jp.tyokore.kenkoku.presentation.npc;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+import jp.tyokore.kenkoku.application.point.PointListService;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
+import jp.tyokore.kenkoku.infrastructure.item.ItemDelivery;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcGuiSettings;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
+import jp.tyokore.kenkoku.presentation.point.PointListCommand;
+import jp.tyokore.kenkoku.presentation.point.PointMerchantListener;
+import jp.tyokore.kenkoku.presentation.point.PointMerchantView;
+import jp.tyokore.kenkoku.presentation.point.PointSelection;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.inventory.ItemStack;
 
 /**
- * Sends players who talk to a teleport-type NPC to the Skript point list.
- * This type needs no fixed trades; trade NPCs are left to their own view.
+ * Opens the nearby point list for a teleport-type NPC. The configured GUI type
+ * decides whether it is the vanilla merchant screen, a Skript chest menu, or
+ * the plugin's own dialog. Trade NPCs are left to their own view.
  */
 public final class TeleportNpcListener implements Listener {
-    private final NpcDefinitionRepository definitions;
-    private final String displayCommand;
+    private static final String UNAVAILABLE = "ポイント一覧は現在利用できません。";
 
-    public TeleportNpcListener(NpcDefinitionRepository definitions, String displayCommand) {
+    private final NpcDefinitionRepository definitions;
+    private final NpcGuiSettings settings;
+    private final PointListService points;
+    private final PointMerchantListener merchants;
+    private final PointSelection selection;
+    private final NpcDialog.Presenter dialogs;
+    private final Supplier<ItemStack> tickets;
+
+    public TeleportNpcListener(NpcDefinitionRepository definitions, NpcGuiSettings settings,
+            PointListService points, PointMerchantListener merchants, PointSelection selection,
+            NpcDialog.Presenter dialogs, Supplier<ItemStack> tickets) {
         this.definitions = definitions;
-        this.displayCommand = displayCommand;
+        this.settings = settings;
+        this.points = points;
+        this.merchants = merchants;
+        this.selection = selection;
+        this.dialogs = dialogs;
+        this.tickets = tickets;
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -37,10 +66,84 @@ public final class TeleportNpcListener implements Listener {
         if (stored == null || stored.type() != NpcFileDefinition.Type.TELEPORT) return;
         event.setCancelled(true);
         Player player = event.getPlayer();
-        if (displayCommand == null || displayCommand.isBlank()) {
-            player.sendMessage("§cポイント一覧は現在利用できません。");
+        switch (settings.type()) {
+            case SKRIPT -> command(player, settings.teleportCommand());
+            case NORMAL -> openMerchant(player, npc);
+            case ORIGINAL -> openDialog(player);
+        }
+    }
+
+    private static void command(Player player, String command) {
+        if (command == null || command.isBlank()) {
+            player.sendMessage("§c" + UNAVAILABLE);
             return;
         }
-        player.performCommand(displayCommand);
+        player.performCommand(command);
+    }
+
+    private void openMerchant(Player player, Villager npc) {
+        List<PointListService.Entry> entries = nearby(player);
+        if (entries == null) return;
+        if (entries.isEmpty()) {
+            player.sendMessage("§e近くにポイントはありません");
+            return;
+        }
+        var offers = new ArrayList<PointMerchantView.Offer>();
+        for (int order = 0; order < entries.size(); order++) {
+            var entry = entries.get(order);
+            offers.add(new PointMerchantView.Offer(entry.id(), order, display(entry)));
+        }
+        ensureTicket(player);
+        merchants.register(new PointMerchantView(npc, offers, tickets.get()));
+        player.openMerchant(npc, true);
+    }
+
+    /** The merchant screen needs a ticket in the input slot; hand out one if the player has none. */
+    private void ensureTicket(Player player) {
+        for (ItemStack item : player.getInventory().getContents()) {
+            if (TradeTicket.isTicket(item)) return;
+        }
+        ItemDelivery.give(player, tickets.get());
+    }
+
+    private void openDialog(Player player) {
+        List<PointListService.Entry> entries = nearby(player);
+        if (entries == null) return;
+        if (entries.isEmpty()) {
+            player.sendMessage("§e近くにポイントはありません");
+            return;
+        }
+        dialogs.show(player, Component.text("テレポート先"), entries.stream()
+                .map(entry -> new NpcDialog.Entry(
+                        Component.text("[" + entry.id() + "] " + entry.name()),
+                        Component.text(coordinates(entry) + " / " + entry.fee()),
+                        () -> selection.select(player, entry.id())))
+                .toList());
+    }
+
+    private List<PointListService.Entry> nearby(Player player) {
+        try {
+            return points.list(player, PointListCommand.DEFAULT_RADIUS);
+        } catch (SQLException e) {
+            player.sendMessage("§cポイントの取得に失敗しました。");
+            return null;
+        }
+    }
+
+    private static String coordinates(PointListService.Entry entry) {
+        return (int) entry.x() + ", " + (int) entry.y() + ", " + (int) entry.z();
+    }
+
+    private static ItemStack display(PointListService.Entry entry) {
+        var item = new ItemStack(Material.ENDER_PEARL);
+        var meta = item.getItemMeta();
+        if (meta != null) {
+            meta.displayName(Component.text("[" + entry.id() + "] " + entry.name()));
+            meta.lore(List.of(
+                    Component.text("座標: " + coordinates(entry)),
+                    Component.text("料金: " + entry.fee())));
+            item.setItemMeta(meta);
+        }
+        return item;
     }
 }

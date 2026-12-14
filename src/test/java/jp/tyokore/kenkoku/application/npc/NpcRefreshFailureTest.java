@@ -50,7 +50,7 @@ class NpcRefreshFailureTest {
         var service = new NpcRefreshService(definitions, spawner, placements, loader, reloader, players);
         var result = service.refresh(Path.of("npcs"), Path.of("trades"), "hocon");
 
-        assertEquals(new NpcRefreshService.RefreshResult(1, 1, 1, 0), result);
+        assertEquals(new NpcRefreshService.RefreshResult(1, 1, 1, 0, List.of()), result);
         verify(placements).remove(first.getUniqueId());
         verify(placements, never()).remove(second.getUniqueId());
         verify(first).remove();
@@ -59,7 +59,7 @@ class NpcRefreshFailureTest {
         doReturn(mock(Villager.class)).when(spawner).spawn(any(), any(), any());
         var retried = service.refresh(Path.of("npcs"), Path.of("trades"), "hocon");
 
-        assertEquals(new NpcRefreshService.RefreshResult(2, 0, 1, 0), retried);
+        assertEquals(new NpcRefreshService.RefreshResult(2, 0, 1, 0, List.of()), retried);
         verify(placements).remove(second.getUniqueId());
         verify(second).remove();
     }

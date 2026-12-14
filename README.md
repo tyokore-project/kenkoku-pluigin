@@ -152,6 +152,18 @@ GUI スクリプトを作る人向けの契約です。
   - `number` には式が返した `id` を渡します。残高の増減は Skript 側で実装せず、必ずこのエフェクトを通します。
   - 失敗時はプレイヤーへ結果名を表示します: `INSUFFICIENT_BALANCE`、`WORLD_NOT_LOADED`、`DIMENSION_MISMATCH`、`TELEPORT_REJECTED`、`UNCHARGED_MOVE`、`UNCERTAIN_CHARGE`。引数不正・DB エラーは `ERROR` です。
 
+### NPC の GUI 種別
+
+`config.yml` の `npc.gui` で、NPC 画面の描画方法をサーバー単位で選びます。
+
+| 値 | 内容 |
+|---|---|
+| `normal` | バニラの画面。取引は村人の取引画面、テレポートは近隣ポイントを商人画面に表示する。 |
+| `skript` | Skript のチェスト GUI。`npc.teleport-display-command` と `npc.trade-display-command` を実行する。 |
+| `original` | プラグイン内の Dialog GUI（Java版）。統合版はリソースパック側で対応する。 |
+
+コマンドが空の場合は「一覧は現在利用できません」と表示します。
+
 ## 実機確認 TODO
 
 自動テストは Paper のイベント・インベントリを模擬した境界までです。以下は実サーバー(Java版・Geyser 経由の統合版)で一緒に確認する項目です。
