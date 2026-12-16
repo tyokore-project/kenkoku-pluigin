@@ -60,7 +60,6 @@ import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandExecutor;
 import jp.tyokore.kenkoku.application.item.AcquisitionTracker;
 import jp.tyokore.kenkoku.presentation.item.ItemTriggerListener;
-import jp.tyokore.kenkoku.presentation.item.CursorAcquireListener;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
 import jp.tyokore.kenkoku.application.npc.DefinitionReferenceValidator;
@@ -183,10 +182,9 @@ public class KenkokuPlugin extends JavaPlugin {
                 if (embedded.isEmpty()) return;
                 embeddedExecutor.execute(acquisition.player(), embedded.get());
                 if (embedded.get().consume()) acquisition.consume().run();
-            }, task -> getServer().getScheduler().runTask(this, task));
+            }, task -> getServer().getScheduler().runTask(this, task),
+                    new AcquisitionTracker(getServer()::getCurrentTick));
             getServer().getPluginManager().registerEvents(itemTriggers, this);
-            getServer().getPluginManager().registerEvents(new CursorAcquireListener(itemTriggers,
-                    new AcquisitionTracker(getServer()::getCurrentTick)), this);
             kcountry.setExecutor(new CountryAdminCommand(new CountryRepository(store)));
             knationality.setExecutor(new NationalityAdminCommand(new NationalityRepository(store)));
             kupdate.setExecutor(new KUpdateCommand(npcRefresh, npcReload,

@@ -1,27 +1,34 @@
 package jp.tyokore.kenkoku.infrastructure.item;
 
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import org.bukkit.NamespacedKey;
 import org.bukkit.command.CommandSender;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
-/** Writes the trigger, commands and removal flag embedded in an item's data. Operators only. */
+/** Writes the triggers, commands and removal flag embedded in an item's data. Operators only. */
 public final class EmbeddedCommandEditor {
     public static final String PERMISSION = "kenkoku.item.admin";
     public static final NamespacedKey TRIGGER_KEY = new NamespacedKey("kenkoku", "embedded_command_trigger");
     public static final NamespacedKey COMMANDS_KEY = new NamespacedKey("kenkoku", "embedded_commands");
     public static final NamespacedKey CONSUME_KEY = new NamespacedKey("kenkoku", "embedded_consume");
 
-    /** What fires the commands. One trigger applies per item. */
+    /** What fires the commands. An item may listen to several triggers with one command list. */
     public enum Trigger {
-        /** Any way the item enters the inventory: pickup, slot change, cursor or a plugin grant. */
+        /** Every way an item reaches the inventory, and explicit grants such as trade effects. */
         ACQUIRE,
         /** Picked up from the ground. */
         PICKUP,
+        /** Grabbed onto the cursor. */
+        CURSOR,
+        /** Moved inside the inventory: shift-click, hotbar, swap, drag or placing from the cursor. */
+        MOVE,
         /** Right-clicked in the hand. */
         USE,
         /** Eaten or drunk. */
@@ -30,9 +37,11 @@ public final class EmbeddedCommandEditor {
         DROP
     }
 
-    public record EmbeddedCommand(Trigger trigger, boolean consume, List<String> commands) {
+    public record EmbeddedCommand(Set<Trigger> triggers, boolean consume, List<String> commands) {
         public EmbeddedCommand {
-            Objects.requireNonNull(trigger);
+            Objects.requireNonNull(triggers);
+            triggers = Set.copyOf(triggers);
+            if (triggers.isEmpty()) throw new IllegalArgumentException("At least one trigger is required");
             commands = List.copyOf(commands);
             if (commands.isEmpty()) throw new IllegalArgumentException("At least one command is required");
             for (String command : commands) {
@@ -44,6 +53,10 @@ public final class EmbeddedCommandEditor {
                 }
             }
         }
+
+        public EmbeddedCommand(Trigger trigger, boolean consume, List<String> commands) {
+            this(EnumSet.of(trigger), consume, commands);
+        }
     }
 
     public void write(CommandSender sender, ItemStack item, EmbeddedCommand embedded) {
@@ -53,7 +66,8 @@ public final class EmbeddedCommandEditor {
         ItemMeta meta = item.getItemMeta();
         if (meta == null) throw new IllegalArgumentException("Item does not support metadata");
         var data = meta.getPersistentDataContainer();
-        data.set(TRIGGER_KEY, PersistentDataType.STRING, embedded.trigger().name());
+        data.set(TRIGGER_KEY, PersistentDataType.STRING, embedded.triggers().stream()
+                .sorted().map(Trigger::name).collect(Collectors.joining(",")));
         data.set(COMMANDS_KEY, PersistentDataType.STRING, String.join("\n", embedded.commands()));
         data.set(CONSUME_KEY, PersistentDataType.BYTE, (byte) (embedded.consume() ? 1 : 0));
         if (!item.setItemMeta(meta)) throw new IllegalArgumentException("Item rejected metadata");
@@ -80,8 +94,17 @@ public final class EmbeddedCommandEditor {
         String commands = data.get(COMMANDS_KEY, PersistentDataType.STRING);
         if (trigger == null || commands == null) return Optional.empty();
         Byte consume = data.get(CONSUME_KEY, PersistentDataType.BYTE);
-        return Optional.of(new EmbeddedCommand(Trigger.valueOf(trigger),
+        return Optional.of(new EmbeddedCommand(triggers(trigger),
                 consume != null && consume != 0, List.of(commands.split("\n", -1))));
+    }
+
+    private static Set<Trigger> triggers(String value) {
+        var triggers = EnumSet.noneOf(Trigger.class);
+        for (String name : value.split(",")) {
+            if (!name.isBlank()) triggers.add(Trigger.valueOf(name.trim()));
+        }
+        if (triggers.isEmpty()) throw new IllegalArgumentException("No trigger in " + value);
+        return triggers;
     }
 
     private static void requireAdmin(CommandSender sender) {

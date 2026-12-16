@@ -3,21 +3,24 @@ package jp.tyokore.kenkoku.presentation.item;
 import io.papermc.paper.event.player.PlayerInventorySlotChangeEvent;
 import java.util.Objects;
 import java.util.function.Consumer;
+import jp.tyokore.kenkoku.application.item.AcquisitionTracker;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.Trigger;
+import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.inventory.ItemStack;
 
 /**
- * Detects items whose embedded command trigger matches the event: entering
- * the inventory, being used, consumed or dropped.
+ * Detects items whose embedded triggers match the event: entering the
+ * inventory, cursor moves, inventory moves, use, consumption or dropping.
  */
 public final class ItemTriggerListener implements Listener {
     /** One trigger firing: the item and the optional removal of it afterwards. */
@@ -31,11 +34,16 @@ public final class ItemTriggerListener implements Listener {
 
     private final Consumer<Acquisition> handler;
     private final Consumer<Runnable> later;
+    private final AcquisitionTracker tracker;
 
-    /** {@code later} runs a task after the current event, such as on the next tick. */
-    public ItemTriggerListener(Consumer<Acquisition> handler, Consumer<Runnable> later) {
+    /**
+     * {@code later} runs a task after the current event, such as on the next tick.
+     * {@code tracker} suppresses the legacy acquire duplicate from cursor clicks.
+     */
+    public ItemTriggerListener(Consumer<Acquisition> handler, Consumer<Runnable> later, AcquisitionTracker tracker) {
         this.handler = Objects.requireNonNull(handler);
         this.later = Objects.requireNonNull(later);
+        this.tracker = Objects.requireNonNull(tracker);
     }
 
     /** Entry point for items the plugin itself gives; event paths call it too. */
@@ -55,6 +63,34 @@ public final class ItemTriggerListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onSlotChange(PlayerInventorySlotChangeEvent event) {
         fire(event.getPlayer(), event.getNewItemStack(), Trigger.ACQUIRE);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onInventoryClick(InventoryClickEvent event) {
+        if (!(event.getWhoClicked() instanceof Player player)) return;
+        ItemStack current = event.getCurrentItem();
+        ItemStack cursor = event.getCursor();
+        switch (event.getAction()) {
+            case PICKUP_ALL, PICKUP_HALF, PICKUP_ONE, PICKUP_SOME -> {
+                legacyAcquire(player, current);
+                fire(player, current, Trigger.CURSOR);
+            }
+            case PLACE_ALL, PLACE_SOME, PLACE_ONE, SWAP_WITH_CURSOR, COLLECT_TO_CURSOR -> {
+                legacyAcquire(player, cursor);
+                fire(player, cursor, Trigger.MOVE);
+            }
+            case MOVE_TO_OTHER_INVENTORY, HOTBAR_SWAP, HOTBAR_MOVE_AND_READD -> {
+                legacyAcquire(player, current);
+                fire(player, current, Trigger.MOVE);
+            }
+            default -> { }
+        }
+    }
+
+    /** The old acquire behaviour on cursor clicks, kept for existing items and deduplicated. */
+    private void legacyAcquire(Player player, ItemStack item) {
+        if (item == null) return;
+        if (tracker.accept(player.getUniqueId(), item)) fire(player, item, Trigger.ACQUIRE);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -88,8 +124,8 @@ public final class ItemTriggerListener implements Listener {
         if (player == null || item == null) return false;
         var embedded = EmbeddedCommandEditor.read(item);
         if (embedded.isEmpty()) return false;
-        Trigger configured = embedded.get().trigger();
-        if (configured != first && configured != second) return false;
+        var triggers = embedded.get().triggers();
+        if (!triggers.contains(first) && !triggers.contains(second)) return false;
         handler.accept(new Acquisition(player, item, consume));
         return true;
     }
@@ -97,19 +133,32 @@ public final class ItemTriggerListener implements Listener {
     private boolean fire(Player player, ItemStack item, Trigger trigger, Runnable consume) {
         if (player == null || item == null) return false;
         var embedded = EmbeddedCommandEditor.read(item);
-        if (embedded.isEmpty() || embedded.get().trigger() != trigger) return false;
+        if (embedded.isEmpty() || !embedded.get().triggers().contains(trigger)) return false;
         handler.accept(new Acquisition(player, item, consume));
         return true;
     }
 
-    /** Takes one item, not the whole stack, so a stack runs the commands once per item. */
+    /** Takes one item, not the whole stack, from the cursor first or else the inventory. */
     private static void remove(Player player, ItemStack item) {
+        var view = player.getOpenInventory();
+        if (view != null) {
+            ItemStack cursor = view.getCursor();
+            if (cursor != null && cursor.isSimilar(item)) {
+                if (cursor.getAmount() <= 1) {
+                    view.setCursor(null);
+                } else {
+                    cursor.setAmount(cursor.getAmount() - 1);
+                    view.setCursor(cursor);
+                }
+                return;
+            }
+        }
         ItemStack one = item.clone();
         one.setAmount(1);
         player.getInventory().removeItem(one);
     }
 
-    private static void removeOne(org.bukkit.entity.Item dropped) {
+    private static void removeOne(Item dropped) {
         ItemStack stack = dropped.getItemStack();
         if (stack.getAmount() <= 1) {
             dropped.remove();

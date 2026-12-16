@@ -3,6 +3,8 @@ package jp.tyokore.kenkoku.presentation.item;
 import io.papermc.paper.event.player.PlayerInventorySlotChangeEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
+import jp.tyokore.kenkoku.application.item.AcquisitionTracker;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.Trigger;
 import jp.tyokore.kenkoku.presentation.item.ItemTriggerListener.Acquisition;
@@ -10,6 +12,8 @@ import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.inventory.InventoryAction;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;
@@ -22,18 +26,12 @@ import static org.mockito.Mockito.*;
 
 class ItemTriggerListenerTest {
     private final List<Acquisition> received = new ArrayList<>();
-    private final ItemTriggerListener listener = new ItemTriggerListener(received::add, Runnable::run);
+    private final ItemTriggerListener listener = new ItemTriggerListener(received::add, Runnable::run,
+            new AcquisitionTracker(() -> 0));
     private final Player player = mock(Player.class);
 
-    @Test void pickupConsumeWaitsUntilTheItemIsStored() {
-        var deferred = new ArrayList<Runnable>();
-        var deferredListener = new ItemTriggerListener(received::add, deferred::add);
-
-        deferredListener.onPickup(pickup(embedded(Trigger.PICKUP)));
-        assertEquals(1, received.size());
-        received.get(0).consume().run();
-
-        assertEquals(1, deferred.size());
+    {
+        when(player.getUniqueId()).thenReturn(UUID.randomUUID());
     }
 
     @Test void pickupSatisfiesPickupAndAcquire() {
@@ -44,11 +42,56 @@ class ItemTriggerListenerTest {
         assertEquals(2, received.size());
     }
 
+    @Test void pickupConsumeWaitsUntilTheItemIsStored() {
+        var deferred = new ArrayList<Runnable>();
+        var deferredListener = new ItemTriggerListener(received::add, deferred::add,
+                new AcquisitionTracker(() -> 0));
+
+        deferredListener.onPickup(pickup(embedded(Trigger.PICKUP)));
+        assertEquals(1, received.size());
+        received.get(0).consume().run();
+
+        assertEquals(1, deferred.size());
+    }
+
     @Test void slotChangeOnlySatisfiesAcquire() {
         listener.onSlotChange(slotChange(embedded(Trigger.ACQUIRE)));
         listener.onSlotChange(slotChange(embedded(Trigger.PICKUP)));
 
         assertEquals(1, received.size());
+    }
+
+    @Test void cursorFiresOnGrabAndMoveFiresOnPlace() {
+        ItemStack grabbed = embedded(Trigger.CURSOR);
+        listener.onInventoryClick(click(InventoryAction.PICKUP_ALL, grabbed, null));
+        assertEquals(1, received.size());
+
+        ItemStack placed = embedded(Trigger.MOVE);
+        listener.onInventoryClick(click(InventoryAction.PLACE_ALL, null, placed));
+        assertEquals(2, received.size());
+
+        listener.onInventoryClick(click(InventoryAction.PLACE_ALL, null, embedded(Trigger.CURSOR)));
+        assertEquals(2, received.size());
+    }
+
+    @Test void moveFiresForShiftClickAndHotbarSwap() {
+        listener.onInventoryClick(click(InventoryAction.MOVE_TO_OTHER_INVENTORY, embedded(Trigger.MOVE), null));
+        listener.onInventoryClick(click(InventoryAction.HOTBAR_SWAP, embedded(Trigger.MOVE), null));
+
+        assertEquals(2, received.size());
+    }
+
+    @Test void oneItemCanListenToSeveralTriggers() {
+        ItemStack item = embedded(Trigger.PICKUP, Trigger.USE);
+
+        listener.onPickup(pickup(item));
+        var event = mock(PlayerInteractEvent.class);
+        when(event.getAction()).thenReturn(Action.RIGHT_CLICK_AIR);
+        when(event.getPlayer()).thenReturn(player);
+        when(event.getItem()).thenReturn(item);
+        listener.onUse(event);
+
+        assertEquals(2, received.size());
     }
 
     @Test void useCancelsTheInteraction() {
@@ -119,6 +162,15 @@ class ItemTriggerListenerTest {
         assertTrue(received.isEmpty());
     }
 
+    private InventoryClickEvent click(InventoryAction action, ItemStack current, ItemStack cursor) {
+        var event = mock(InventoryClickEvent.class);
+        when(event.getWhoClicked()).thenReturn(player);
+        when(event.getAction()).thenReturn(action);
+        when(event.getCurrentItem()).thenReturn(current);
+        when(event.getCursor()).thenReturn(cursor);
+        return event;
+    }
+
     private EntityPickupItemEvent pickup(ItemStack stack) {
         Item entity = mock(Item.class);
         when(entity.getItemStack()).thenReturn(stack);
@@ -135,15 +187,17 @@ class ItemTriggerListenerTest {
         return event;
     }
 
-    private static ItemStack embedded(Trigger trigger) {
+    private static ItemStack embedded(Trigger... triggers) {
         ItemStack item = mock(ItemStack.class);
         ItemMeta meta = mock(ItemMeta.class);
         PersistentDataContainer data = mock(PersistentDataContainer.class);
         when(item.hasItemMeta()).thenReturn(true);
         when(item.getItemMeta()).thenReturn(meta);
         when(meta.getPersistentDataContainer()).thenReturn(data);
-        when(data.get(EmbeddedCommandEditor.TRIGGER_KEY, PersistentDataType.STRING)).thenReturn(trigger.name());
+        when(data.get(EmbeddedCommandEditor.TRIGGER_KEY, PersistentDataType.STRING)).thenReturn(
+                String.join(",", java.util.Arrays.stream(triggers).map(Enum::name).toList()));
         when(data.get(EmbeddedCommandEditor.COMMANDS_KEY, PersistentDataType.STRING)).thenReturn("say hi");
+        when(item.clone()).thenReturn(item);
         return item;
     }
 }

@@ -2,9 +2,12 @@ package jp.tyokore.kenkoku.presentation.item;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.Locale;
+import java.util.Set;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.EmbeddedCommand;
+import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.Trigger;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -14,7 +17,8 @@ import org.bukkit.inventory.ItemStack;
 /** Embeds operator commands into the item held in the main hand. */
 public final class EmbeddedCommandCommand implements CommandExecutor {
     private static final String USAGE =
-            "§c使い方: /kembed <acquire|pickup|use|consume|drop> [--consume|--keep] <command...> | /kembed clear";
+            "§c使い方: /kembed <acquire|pickup|cursor|move|use|consume|drop>[,...] [--consume|--keep] <command...>"
+            + " | /kembed clear";
 
     private final EmbeddedCommandEditor editor;
 
@@ -40,8 +44,8 @@ public final class EmbeddedCommandCommand implements CommandExecutor {
                 return true;
             }
             if (args.length < 2) throw new IllegalArgumentException();
-            var trigger = EmbeddedCommandEditor.Trigger.valueOf(args[0].toUpperCase(Locale.ROOT));
-            var existing = EmbeddedCommandEditor.read(item).filter(stored -> stored.trigger() == trigger);
+            Set<Trigger> triggers = triggers(args[0]);
+            var existing = EmbeddedCommandEditor.read(item).filter(stored -> stored.triggers().equals(triggers));
             Boolean consume = switch (args[1]) {
                 case "--consume" -> true;
                 case "--keep" -> false;
@@ -52,13 +56,22 @@ public final class EmbeddedCommandCommand implements CommandExecutor {
             var commands = new ArrayList<String>();
             existing.ifPresent(stored -> commands.addAll(stored.commands()));
             commands.add(String.join(" ", Arrays.copyOfRange(args, start, args.length)));
-            editor.write(sender, item, new EmbeddedCommand(trigger, consume, commands));
+            editor.write(sender, item, new EmbeddedCommand(triggers, consume, commands));
             player.sendMessage("§a埋め込みコマンドを設定しました(" + commands.size() + "件)"
-                    + (consume ? "・実行後にアイテムを削除" : ""));
+                    + (consume ? "・実行後にアイテムを1個削除" : ""));
         } catch (IllegalArgumentException e) {
             player.sendMessage(USAGE);
         }
         return true;
+    }
+
+    private static Set<Trigger> triggers(String value) {
+        var triggers = EnumSet.noneOf(Trigger.class);
+        for (String name : value.split(",")) {
+            if (!name.isBlank()) triggers.add(Trigger.valueOf(name.trim().toUpperCase(Locale.ROOT)));
+        }
+        if (triggers.isEmpty()) throw new IllegalArgumentException();
+        return triggers;
     }
 
     private static boolean consumeFlag(String arg) {

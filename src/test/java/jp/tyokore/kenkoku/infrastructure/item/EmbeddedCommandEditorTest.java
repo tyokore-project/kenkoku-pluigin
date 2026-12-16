@@ -68,6 +68,20 @@ class EmbeddedCommandEditorTest {
         assertEquals(Optional.empty(), EmbeddedCommandEditor.read(null));
     }
 
+    @Test void readsSeveralTriggers() {
+        ItemStack item = mock(ItemStack.class);
+        ItemMeta meta = mock(ItemMeta.class);
+        PersistentDataContainer data = mock(PersistentDataContainer.class);
+        when(item.hasItemMeta()).thenReturn(true);
+        when(item.getItemMeta()).thenReturn(meta);
+        when(meta.getPersistentDataContainer()).thenReturn(data);
+        when(data.get(EmbeddedCommandEditor.TRIGGER_KEY, PersistentDataType.STRING)).thenReturn("PICKUP,USE");
+        when(data.get(EmbeddedCommandEditor.COMMANDS_KEY, PersistentDataType.STRING)).thenReturn("say hi");
+
+        assertEquals(java.util.Set.of(Trigger.PICKUP, Trigger.USE),
+                EmbeddedCommandEditor.read(item).orElseThrow().triggers());
+    }
+
     @Test void aMissingRemovalFlagMeansKeep() {
         ItemStack item = mock(ItemStack.class);
         ItemMeta meta = mock(ItemMeta.class);
