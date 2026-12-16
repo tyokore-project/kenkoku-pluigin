@@ -59,7 +59,7 @@ import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandExecutor;
 import jp.tyokore.kenkoku.application.item.AcquisitionTracker;
-import jp.tyokore.kenkoku.presentation.item.ItemAcquireListener;
+import jp.tyokore.kenkoku.presentation.item.ItemTriggerListener;
 import jp.tyokore.kenkoku.presentation.item.CursorAcquireListener;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
@@ -178,10 +178,14 @@ public class KenkokuPlugin extends JavaPlugin {
                     guiSettings, tradeDispatcher, NpcDialog::show), this);
             kembed.setExecutor(new EmbeddedCommandCommand(new EmbeddedCommandEditor()));
             var embeddedExecutor = new EmbeddedCommandExecutor(getServer(), getLogger());
-            var itemAcquire = new ItemAcquireListener(acquisition -> EmbeddedCommandEditor.read(acquisition.item())
-                    .ifPresent(embedded -> embeddedExecutor.execute(acquisition.player(), embedded)));
-            getServer().getPluginManager().registerEvents(itemAcquire, this);
-            getServer().getPluginManager().registerEvents(new CursorAcquireListener(itemAcquire,
+            var itemTriggers = new ItemTriggerListener(acquisition -> {
+                var embedded = EmbeddedCommandEditor.read(acquisition.item());
+                if (embedded.isEmpty()) return;
+                embeddedExecutor.execute(acquisition.player(), embedded.get());
+                if (embedded.get().consume()) acquisition.consume().run();
+            });
+            getServer().getPluginManager().registerEvents(itemTriggers, this);
+            getServer().getPluginManager().registerEvents(new CursorAcquireListener(itemTriggers,
                     new AcquisitionTracker(getServer()::getCurrentTick)), this);
             kcountry.setExecutor(new CountryAdminCommand(new CountryRepository(store)));
             knationality.setExecutor(new NationalityAdminCommand(new NationalityRepository(store)));

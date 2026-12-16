@@ -24,7 +24,7 @@ class EmbeddedCommandExecutorTest {
         when(server.getConsoleSender()).thenReturn(console);
         when(server.dispatchCommand(eq(console), anyString())).thenReturn(true);
 
-        int failed = executor.execute(player, new EmbeddedCommand(Trigger.ACQUIRE,
+        int failed = executor.execute(player, new EmbeddedCommand(Trigger.ACQUIRE, false,
                 List.of("give @s minecraft:diamond", "say @s joined")));
 
         assertEquals(0, failed);
@@ -41,7 +41,7 @@ class EmbeddedCommandExecutorTest {
         when(server.dispatchCommand(console, "broken")).thenThrow(new IllegalStateException("boom"));
         when(server.dispatchCommand(console, "unknown")).thenReturn(false);
 
-        int failed = executor.execute(player, new EmbeddedCommand(Trigger.ACQUIRE,
+        int failed = executor.execute(player, new EmbeddedCommand(Trigger.ACQUIRE, false,
                 List.of("broken", "unknown", "say ok")));
 
         assertEquals(2, failed);

@@ -13,6 +13,9 @@ import org.bukkit.inventory.ItemStack;
 
 /** Embeds operator commands into the item held in the main hand. */
 public final class EmbeddedCommandCommand implements CommandExecutor {
+    private static final String USAGE =
+            "§c使い方: /kembed <acquire|pickup|use|consume|drop> [--consume|--keep] <command...> | /kembed clear";
+
     private final EmbeddedCommandEditor editor;
 
     public EmbeddedCommandCommand(EmbeddedCommandEditor editor) {
@@ -38,15 +41,27 @@ public final class EmbeddedCommandCommand implements CommandExecutor {
             }
             if (args.length < 2) throw new IllegalArgumentException();
             var trigger = EmbeddedCommandEditor.Trigger.valueOf(args[0].toUpperCase(Locale.ROOT));
+            var existing = EmbeddedCommandEditor.read(item).filter(stored -> stored.trigger() == trigger);
+            Boolean consume = switch (args[1]) {
+                case "--consume" -> true;
+                case "--keep" -> false;
+                default -> existing.map(EmbeddedCommand::consume).orElse(false);
+            };
+            int start = consumeFlag(args[1]) ? 2 : 1;
+            if (start >= args.length) throw new IllegalArgumentException();
             var commands = new ArrayList<String>();
-            EmbeddedCommandEditor.read(item).filter(existing -> existing.trigger() == trigger)
-                    .ifPresent(existing -> commands.addAll(existing.commands()));
-            commands.add(String.join(" ", Arrays.copyOfRange(args, 1, args.length)));
-            editor.write(sender, item, new EmbeddedCommand(trigger, commands));
-            player.sendMessage("§a埋め込みコマンドを設定しました(" + commands.size() + "件)。");
+            existing.ifPresent(stored -> commands.addAll(stored.commands()));
+            commands.add(String.join(" ", Arrays.copyOfRange(args, start, args.length)));
+            editor.write(sender, item, new EmbeddedCommand(trigger, consume, commands));
+            player.sendMessage("§a埋め込みコマンドを設定しました(" + commands.size() + "件)"
+                    + (consume ? "・実行後にアイテムを削除" : ""));
         } catch (IllegalArgumentException e) {
-            player.sendMessage("§c使い方: /kembed <acquire> <command...> | /kembed clear");
+            player.sendMessage(USAGE);
         }
         return true;
+    }
+
+    private static boolean consumeFlag(String arg) {
+        return arg.equals("--consume") || arg.equals("--keep");
     }
 }

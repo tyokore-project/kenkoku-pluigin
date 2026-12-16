@@ -13,10 +13,10 @@ import org.bukkit.inventory.ItemStack;
  * stored. The exact click actions must be re-checked on the real server.
  */
 public final class CursorAcquireListener implements Listener {
-    private final ItemAcquireListener acquire;
+    private final ItemTriggerListener acquire;
     private final AcquisitionTracker tracker;
 
-    public CursorAcquireListener(ItemAcquireListener acquire, AcquisitionTracker tracker) {
+    public CursorAcquireListener(ItemTriggerListener acquire, AcquisitionTracker tracker) {
         this.acquire = acquire;
         this.tracker = tracker;
     }

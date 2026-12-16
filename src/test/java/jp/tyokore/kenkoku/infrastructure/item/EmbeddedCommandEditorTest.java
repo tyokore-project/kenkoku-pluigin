@@ -27,11 +27,12 @@ class EmbeddedCommandEditorTest {
         when(item.setItemMeta(meta)).thenReturn(true);
         when(meta.getPersistentDataContainer()).thenReturn(data);
 
-        editor.write(admin, item, new EmbeddedCommand(Trigger.ACQUIRE, List.of("say hi", "give @s minecraft:apple")));
+        editor.write(admin, item, new EmbeddedCommand(Trigger.ACQUIRE, true, List.of("say hi", "give @s minecraft:apple")));
 
         verify(data).set(eq(EmbeddedCommandEditor.TRIGGER_KEY), eq(PersistentDataType.STRING), eq("ACQUIRE"));
         verify(data).set(eq(EmbeddedCommandEditor.COMMANDS_KEY), eq(PersistentDataType.STRING),
                 eq("say hi\ngive @s minecraft:apple"));
+        verify(data).set(eq(EmbeddedCommandEditor.CONSUME_KEY), eq(PersistentDataType.BYTE), eq((byte) 1));
     }
 
     @Test void playersWithoutPermissionCannotChangeCommands() {
@@ -40,15 +41,15 @@ class EmbeddedCommandEditorTest {
         ItemStack item = mock(ItemStack.class);
 
         assertThrows(IllegalArgumentException.class,
-                () -> editor.write(player, item, new EmbeddedCommand(Trigger.ACQUIRE, List.of("say hi"))));
+                () -> editor.write(player, item, new EmbeddedCommand(Trigger.ACQUIRE, false, List.of("say hi"))));
         assertThrows(IllegalArgumentException.class, () -> editor.clear(player, item));
         verifyNoInteractions(item);
     }
 
     @Test void rejectsEmptySettings() {
-        assertThrows(IllegalArgumentException.class, () -> new EmbeddedCommand(Trigger.ACQUIRE, List.of()));
-        assertThrows(IllegalArgumentException.class, () -> new EmbeddedCommand(Trigger.ACQUIRE, List.of(" ")));
-        assertThrows(IllegalArgumentException.class, () -> new EmbeddedCommand(Trigger.ACQUIRE, List.of("a\nb")));
+        assertThrows(IllegalArgumentException.class, () -> new EmbeddedCommand(Trigger.ACQUIRE, false, List.of()));
+        assertThrows(IllegalArgumentException.class, () -> new EmbeddedCommand(Trigger.ACQUIRE, false, List.of(" ")));
+        assertThrows(IllegalArgumentException.class, () -> new EmbeddedCommand(Trigger.ACQUIRE, false, List.of("a\nb")));
     }
 
     @Test void readsStoredCommands() {
@@ -58,11 +59,26 @@ class EmbeddedCommandEditorTest {
         when(item.hasItemMeta()).thenReturn(true);
         when(item.getItemMeta()).thenReturn(meta);
         when(meta.getPersistentDataContainer()).thenReturn(data);
-        when(data.get(EmbeddedCommandEditor.TRIGGER_KEY, PersistentDataType.STRING)).thenReturn("ACQUIRE");
+        when(data.get(EmbeddedCommandEditor.TRIGGER_KEY, PersistentDataType.STRING)).thenReturn("USE");
         when(data.get(EmbeddedCommandEditor.COMMANDS_KEY, PersistentDataType.STRING)).thenReturn("say hi\nsay bye");
+        when(data.get(EmbeddedCommandEditor.CONSUME_KEY, PersistentDataType.BYTE)).thenReturn((byte) 1);
 
-        assertEquals(Optional.of(new EmbeddedCommand(Trigger.ACQUIRE, List.of("say hi", "say bye"))),
+        assertEquals(Optional.of(new EmbeddedCommand(Trigger.USE, true, List.of("say hi", "say bye"))),
                 EmbeddedCommandEditor.read(item));
         assertEquals(Optional.empty(), EmbeddedCommandEditor.read(null));
+    }
+
+    @Test void aMissingRemovalFlagMeansKeep() {
+        ItemStack item = mock(ItemStack.class);
+        ItemMeta meta = mock(ItemMeta.class);
+        PersistentDataContainer data = mock(PersistentDataContainer.class);
+        when(item.hasItemMeta()).thenReturn(true);
+        when(item.getItemMeta()).thenReturn(meta);
+        when(meta.getPersistentDataContainer()).thenReturn(data);
+        when(data.get(EmbeddedCommandEditor.TRIGGER_KEY, PersistentDataType.STRING)).thenReturn("PICKUP");
+        when(data.get(EmbeddedCommandEditor.COMMANDS_KEY, PersistentDataType.STRING)).thenReturn("say hi");
+
+        assertEquals(Optional.of(new EmbeddedCommand(Trigger.PICKUP, false, List.of("say hi"))),
+                EmbeddedCommandEditor.read(item));
     }
 }

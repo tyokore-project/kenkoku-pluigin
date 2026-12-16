@@ -1,0 +1,103 @@
+package jp.tyokore.kenkoku.presentation.item;
+
+import io.papermc.paper.event.player.PlayerInventorySlotChangeEvent;
+import java.util.ArrayList;
+import java.util.List;
+import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
+import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.Trigger;
+import jp.tyokore.kenkoku.presentation.item.ItemTriggerListener.Acquisition;
+import org.bukkit.entity.Item;
+import org.bukkit.entity.Player;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataContainer;
+import org.bukkit.persistence.PersistentDataType;
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class ItemTriggerListenerTest {
+    private final List<Acquisition> received = new ArrayList<>();
+    private final ItemTriggerListener listener = new ItemTriggerListener(received::add);
+    private final Player player = mock(Player.class);
+
+    @Test void pickupSatisfiesPickupAndAcquire() {
+        listener.onPickup(pickup(embedded(Trigger.PICKUP)));
+        listener.onPickup(pickup(embedded(Trigger.ACQUIRE)));
+        listener.onPickup(pickup(embedded(Trigger.USE)));
+
+        assertEquals(2, received.size());
+    }
+
+    @Test void slotChangeOnlySatisfiesAcquire() {
+        listener.onSlotChange(slotChange(embedded(Trigger.ACQUIRE)));
+        listener.onSlotChange(slotChange(embedded(Trigger.PICKUP)));
+
+        assertEquals(1, received.size());
+    }
+
+    @Test void useCancelsTheInteraction() {
+        ItemStack item = embedded(Trigger.USE);
+        var event = mock(PlayerInteractEvent.class);
+        when(event.getAction()).thenReturn(Action.RIGHT_CLICK_AIR);
+        when(event.getPlayer()).thenReturn(player);
+        when(event.getItem()).thenReturn(item);
+
+        listener.onUse(event);
+
+        assertEquals(1, received.size());
+        verify(event).setCancelled(true);
+    }
+
+    @Test void dropPassesTheRemovalOfTheDroppedItem() {
+        ItemStack item = embedded(Trigger.DROP);
+        Item dropped = mock(Item.class);
+        when(dropped.getItemStack()).thenReturn(item);
+        var event = mock(PlayerDropItemEvent.class);
+        when(event.getPlayer()).thenReturn(player);
+        when(event.getItemDrop()).thenReturn(dropped);
+
+        listener.onDrop(event);
+
+        assertEquals(1, received.size());
+        received.get(0).consume().run();
+        verify(dropped).remove();
+    }
+
+    @Test void ignoresItemsWithoutEmbeddedCommands() {
+        listener.acquired(player, mock(ItemStack.class));
+        assertTrue(received.isEmpty());
+    }
+
+    private EntityPickupItemEvent pickup(ItemStack stack) {
+        Item entity = mock(Item.class);
+        when(entity.getItemStack()).thenReturn(stack);
+        var event = mock(EntityPickupItemEvent.class);
+        when(event.getEntity()).thenReturn(player);
+        when(event.getItem()).thenReturn(entity);
+        return event;
+    }
+
+    private PlayerInventorySlotChangeEvent slotChange(ItemStack stack) {
+        var event = mock(PlayerInventorySlotChangeEvent.class);
+        when(event.getPlayer()).thenReturn(player);
+        when(event.getNewItemStack()).thenReturn(stack);
+        return event;
+    }
+
+    private static ItemStack embedded(Trigger trigger) {
+        ItemStack item = mock(ItemStack.class);
+        ItemMeta meta = mock(ItemMeta.class);
+        PersistentDataContainer data = mock(PersistentDataContainer.class);
+        when(item.hasItemMeta()).thenReturn(true);
+        when(item.getItemMeta()).thenReturn(meta);
+        when(meta.getPersistentDataContainer()).thenReturn(data);
+        when(data.get(EmbeddedCommandEditor.TRIGGER_KEY, PersistentDataType.STRING)).thenReturn(trigger.name());
+        when(data.get(EmbeddedCommandEditor.COMMANDS_KEY, PersistentDataType.STRING)).thenReturn("say hi");
+        return item;
+    }
+}
