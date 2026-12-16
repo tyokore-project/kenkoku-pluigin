@@ -68,6 +68,41 @@ class ItemTriggerListenerTest {
         verify(dropped).remove();
     }
 
+    @Test void consumeTakesOneItemFromTheInventory() {
+        ItemStack item = embedded(Trigger.USE);
+        ItemStack one = mock(ItemStack.class);
+        when(item.clone()).thenReturn(one);
+        org.bukkit.inventory.PlayerInventory inventory = mock(org.bukkit.inventory.PlayerInventory.class);
+        when(player.getInventory()).thenReturn(inventory);
+        var event = mock(PlayerInteractEvent.class);
+        when(event.getAction()).thenReturn(Action.RIGHT_CLICK_AIR);
+        when(event.getPlayer()).thenReturn(player);
+        when(event.getItem()).thenReturn(item);
+
+        listener.onUse(event);
+        received.get(0).consume().run();
+
+        verify(one).setAmount(1);
+        verify(inventory).removeItem(one);
+    }
+
+    @Test void dropConsumeTakesOneFromTheDroppedStack() {
+        ItemStack item = embedded(Trigger.DROP);
+        when(item.getAmount()).thenReturn(2);
+        Item dropped = mock(Item.class);
+        when(dropped.getItemStack()).thenReturn(item);
+        var event = mock(PlayerDropItemEvent.class);
+        when(event.getPlayer()).thenReturn(player);
+        when(event.getItemDrop()).thenReturn(dropped);
+
+        listener.onDrop(event);
+        received.get(0).consume().run();
+
+        verify(item).setAmount(1);
+        verify(dropped).setItemStack(item);
+        verify(dropped, never()).remove();
+    }
+
     @Test void ignoresItemsWithoutEmbeddedCommands() {
         listener.acquired(player, mock(ItemStack.class));
         assertTrue(received.isEmpty());

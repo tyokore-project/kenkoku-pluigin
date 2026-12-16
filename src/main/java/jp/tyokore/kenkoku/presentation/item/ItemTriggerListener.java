@@ -66,7 +66,7 @@ public final class ItemTriggerListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent event) {
         fire(event.getPlayer(), event.getItemDrop().getItemStack(), Trigger.DROP,
-                () -> event.getItemDrop().remove());
+                () -> removeOne(event.getItemDrop()));
     }
 
     private boolean fire(Player player, ItemStack item, Trigger trigger) {
@@ -92,7 +92,20 @@ public final class ItemTriggerListener implements Listener {
         return true;
     }
 
+    /** Takes one item, not the whole stack, so a stack runs the commands once per item. */
     private static void remove(Player player, ItemStack item) {
-        player.getInventory().removeItem(item);
+        ItemStack one = item.clone();
+        one.setAmount(1);
+        player.getInventory().removeItem(one);
+    }
+
+    private static void removeOne(org.bukkit.entity.Item dropped) {
+        ItemStack stack = dropped.getItemStack();
+        if (stack.getAmount() <= 1) {
+            dropped.remove();
+            return;
+        }
+        stack.setAmount(stack.getAmount() - 1);
+        dropped.setItemStack(stack);
     }
 }
