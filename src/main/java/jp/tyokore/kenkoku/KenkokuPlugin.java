@@ -16,6 +16,7 @@ import jp.tyokore.kenkoku.infrastructure.currency.CurrencySettings;
 import jp.tyokore.kenkoku.presentation.currency.PlayerBalanceListener;
 import java.util.logging.Level;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.configuration.Configuration;
 import org.bukkit.plugin.java.JavaPlugin;
 import jp.tyokore.kenkoku.presentation.point.PtpCommand;
 import jp.tyokore.kenkoku.presentation.currency.BalanceAdminCommand;
@@ -187,16 +188,17 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(itemTriggers, this);
             kcountry.setExecutor(new CountryAdminCommand(new CountryRepository(store)));
             knationality.setExecutor(new NationalityAdminCommand(new NationalityRepository(store)));
+            String definitionFormat = definitionFormat(getConfig());
             kupdate.setExecutor(new KUpdateCommand(npcRefresh, npcReload,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
                     getDataFolder().toPath().resolve(getConfig().getString("items.directory", "items")),
                     getDataFolder().toPath().resolve(getConfig().getString("countries.directory", "countries")),
-                    getConfig().getString("npc.format", "hocon")));
+                    definitionFormat));
             npcupdate.setExecutor(new NpcUpdateCommand(npcRefresh,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
-                    getConfig().getString("npc.format", "hocon")));
+                    definitionFormat));
             getLogger().info("KenkokuPlugin enabled");
         } catch (IOException | SQLException | RuntimeException e) {
             closeStorage();
@@ -209,6 +211,14 @@ public class KenkokuPlugin extends JavaPlugin {
     public void onDisable() {
         closeStorage();
         getLogger().info("KenkokuPlugin disabled");
+    }
+
+    /**
+     * The definition file format. master-data.format is the current key; npc.format
+     * is kept so existing server configs do not silently switch format.
+     */
+    static String definitionFormat(Configuration config) {
+        return config.getString("master-data.format", config.getString("npc.format", "hocon"));
     }
 
     private void closeStorage() {

@@ -2,9 +2,12 @@ currency:
   name: 共通通貨
   unit: G
 
-npc:
+master-data:
   # 定義ファイルの形式: hocon / json / csv / yaml（形式に応じた拡張子のファイルだけを読みます）
+  # npcs / trades / items / countries の全フォルダに適用します。
   format: hocon
+
+npc:
   # 定義ファイルを置くディレクトリ（プラグインのデータフォルダ基準）
   directory: npcs
   # NPC の GUI 種別（サーバー単位）: normal / skript / original

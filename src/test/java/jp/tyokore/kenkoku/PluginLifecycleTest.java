@@ -92,4 +92,13 @@ class PluginLifecycleTest {
         verify(plugin.getLogger()).log(eq(java.util.logging.Level.SEVERE), anyString(), any(Throwable.class));
         verify(plugin.getCommand("ptp"), never()).setExecutor(any());
     }
+
+    @Test void readsDefinitionFormatFromMasterDataFallingBackToNpcFormat() {
+        var config = new org.bukkit.configuration.file.YamlConfiguration();
+        assertEquals("hocon", KenkokuPlugin.definitionFormat(config));
+        config.set("npc.format", "json");
+        assertEquals("json", KenkokuPlugin.definitionFormat(config));
+        config.set("master-data.format", "yaml");
+        assertEquals("yaml", KenkokuPlugin.definitionFormat(config));
+    }
 }
