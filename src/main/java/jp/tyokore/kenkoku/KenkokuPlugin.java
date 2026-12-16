@@ -183,7 +183,7 @@ public class KenkokuPlugin extends JavaPlugin {
                 if (embedded.isEmpty()) return;
                 embeddedExecutor.execute(acquisition.player(), embedded.get());
                 if (embedded.get().consume()) acquisition.consume().run();
-            });
+            }, task -> getServer().getScheduler().runTask(this, task));
             getServer().getPluginManager().registerEvents(itemTriggers, this);
             getServer().getPluginManager().registerEvents(new CursorAcquireListener(itemTriggers,
                     new AcquisitionTracker(getServer()::getCurrentTick)), this);

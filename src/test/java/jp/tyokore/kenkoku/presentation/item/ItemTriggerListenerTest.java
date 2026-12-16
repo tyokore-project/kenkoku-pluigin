@@ -22,8 +22,19 @@ import static org.mockito.Mockito.*;
 
 class ItemTriggerListenerTest {
     private final List<Acquisition> received = new ArrayList<>();
-    private final ItemTriggerListener listener = new ItemTriggerListener(received::add);
+    private final ItemTriggerListener listener = new ItemTriggerListener(received::add, Runnable::run);
     private final Player player = mock(Player.class);
+
+    @Test void pickupConsumeWaitsUntilTheItemIsStored() {
+        var deferred = new ArrayList<Runnable>();
+        var deferredListener = new ItemTriggerListener(received::add, deferred::add);
+
+        deferredListener.onPickup(pickup(embedded(Trigger.PICKUP)));
+        assertEquals(1, received.size());
+        received.get(0).consume().run();
+
+        assertEquals(1, deferred.size());
+    }
 
     @Test void pickupSatisfiesPickupAndAcquire() {
         listener.onPickup(pickup(embedded(Trigger.PICKUP)));

@@ -30,9 +30,12 @@ public final class ItemTriggerListener implements Listener {
     }
 
     private final Consumer<Acquisition> handler;
+    private final Consumer<Runnable> later;
 
-    public ItemTriggerListener(Consumer<Acquisition> handler) {
+    /** {@code later} runs a task after the current event, such as on the next tick. */
+    public ItemTriggerListener(Consumer<Acquisition> handler, Consumer<Runnable> later) {
         this.handler = Objects.requireNonNull(handler);
+        this.later = Objects.requireNonNull(later);
     }
 
     /** Entry point for items the plugin itself gives; event paths call it too. */
@@ -43,7 +46,10 @@ public final class ItemTriggerListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onPickup(EntityPickupItemEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
-        fire(player, event.getItem().getItemStack(), Trigger.PICKUP, Trigger.ACQUIRE);
+        ItemStack stack = event.getItem().getItemStack();
+        // The item is still on the ground during this event, so removal waits until it is stored.
+        fire(player, stack, Trigger.PICKUP, Trigger.ACQUIRE,
+                () -> later.accept(() -> remove(player, stack)));
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -75,12 +81,16 @@ public final class ItemTriggerListener implements Listener {
 
     /** For events that may satisfy two triggers, such as a pickup satisfying PICKUP or ACQUIRE. */
     private boolean fire(Player player, ItemStack item, Trigger first, Trigger second) {
+        return fire(player, item, first, second, () -> remove(player, item));
+    }
+
+    private boolean fire(Player player, ItemStack item, Trigger first, Trigger second, Runnable consume) {
         if (player == null || item == null) return false;
         var embedded = EmbeddedCommandEditor.read(item);
         if (embedded.isEmpty()) return false;
         Trigger configured = embedded.get().trigger();
         if (configured != first && configured != second) return false;
-        handler.accept(new Acquisition(player, item, () -> remove(player, item)));
+        handler.accept(new Acquisition(player, item, consume));
         return true;
     }
 
