@@ -40,7 +40,7 @@ commands:
 
   kgive:
     description: Give an original item by identifier
-    usage: /kgive <identifier> [amount]
+    usage: /kgive <player> <identifier> [amount] [data...]
     permission: kenkoku.item.admin
 
   kembed:

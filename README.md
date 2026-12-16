@@ -12,7 +12,7 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 | `/kbalance <get\|set\|add\|take> <UUID> [金額]` | 共通通貨の残高を確認・補正します | `kenkoku.balance.admin` |
 | `/npcspawn <egg\|place> <NPC ID>` | NPC のスポーンエッグを取得、または配置します | `kenkoku.npc.spawn` |
 | `/npcupdate` | 定義ファイルを再読込し、配置済み NPC を置き換えます | `kenkoku.npc.spawn` |
-| `/kgive <識別子> [個数]` | オリジナルアイテムを付与します | `kenkoku.item.admin` |
+| `/kgive <プレイヤー> <識別子> [個数] [データ...]` | オリジナルアイテムを付与します。`@s` は実行者自身 | `kenkoku.item.admin` |
 | `/kembed <acquire/pickup/use/consume/drop> [--consume/--keep] <command...>` / `/kembed clear` | 手に持ったアイテムへトリガー別のコマンドを設定・削除します。`--consume` は全コマンド実行後にアイテムを削除します | `kenkoku.item.admin` |
 | `/kcountry <create\|rename> <ID> <名前>` / `/kcountry king <add\|remove> <ID> <UUID>` | 国と国王を管理します | `kenkoku.country.admin` |
 | `/knationality <set\|leave> <UUID> [国ID]` | プレイヤーの所属国を設定・解除します | `kenkoku.country.admin` |

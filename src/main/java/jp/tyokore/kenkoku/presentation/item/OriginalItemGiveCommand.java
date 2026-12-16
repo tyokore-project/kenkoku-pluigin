@@ -2,6 +2,7 @@ package jp.tyokore.kenkoku.presentation.item;
 
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
+import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 import jp.tyokore.kenkoku.infrastructure.item.ItemDelivery;
@@ -30,17 +31,14 @@ public final class OriginalItemGiveCommand implements CommandExecutor {
             sender.sendMessage("§c権限がありません。");
             return true;
         }
-        if (!(sender instanceof Player player)) {
-            sender.sendMessage("§cプレイヤー専用コマンドです。");
-            return true;
-        }
         try {
-            if (args.length < 1) throw new IllegalArgumentException();
-            int amount = args.length >= 2 ? Integer.parseInt(args[1]) : 1;
-            if (amount < 1 || amount > 64) throw new IllegalArgumentException();
-            var data = data(args);
-            var definition = items.find(args[0]).orElseThrow(
-                    () -> new IllegalArgumentException("未登録のアイテム識別子です: " + args[0]));
+            if (args.length < 2) throw new IllegalArgumentException();
+            Player target = target(sender, args[0]);
+            if (target == null) throw new IllegalArgumentException("プレイヤーがいません: " + args[0]);
+            int amount = amount(args);
+            var data = data(java.util.Arrays.copyOfRange(args, Math.min(3, args.length), args.length));
+            var definition = items.find(args[1]).orElseThrow(
+                    () -> new IllegalArgumentException("未登録のアイテム識別子です: " + args[1]));
             for (int i = 0; i < amount; i++) {
                 ItemStack item = factory.create(definition);
                 for (var entry : data.entrySet()) {
@@ -49,16 +47,36 @@ public final class OriginalItemGiveCommand implements CommandExecutor {
                     OriginalItemFactory.setData(meta.getPersistentDataContainer(), entry.getKey(), entry.getValue());
                     if (!item.setItemMeta(meta)) throw new IllegalArgumentException("アイテムがデータを拒否しました");
                 }
-                ItemDelivery.give(player, item);
+                ItemDelivery.give(target, item);
             }
-            player.sendMessage("§a" + definition.displayName() + " を " + amount + " 個付与しました。");
+            sender.sendMessage("§a" + definition.displayName() + " を " + target.getName()
+                    + " に " + amount + " 個付与しました。");
         } catch (IllegalArgumentException e) {
-            player.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /kgive <識別子> [個数] [{キー=値,...} | データキー 値 ...]" : e.getMessage()));
+            sender.sendMessage("§c" + (e.getMessage() == null
+                    ? "使い方: /kgive <プレイヤー> <識別子> [個数] [{キー=値,...} | データキー 値 ...]"
+                    : e.getMessage()));
         } catch (SQLException e) {
-            player.sendMessage("§cアイテム定義の取得に失敗しました。");
+            sender.sendMessage("§cアイテム定義の取得に失敗しました。");
         }
         return true;
+    }
+
+    /** A player name, or {@code @s} for the sender when the sender is a player. */
+    private static Player target(CommandSender sender, String name) {
+        if (name.equals("@s") && sender instanceof Player player) return player;
+        return Bukkit.getPlayerExact(name);
+    }
+
+    private static int amount(String[] args) {
+        if (args.length < 3) return 1;
+        int amount;
+        try {
+            amount = Integer.parseInt(args[2]);
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException("個数は整数で指定してください: " + args[2], e);
+        }
+        if (amount < 1 || amount > 64) throw new IllegalArgumentException("個数は1〜64で指定してください");
+        return amount;
     }
 
     /**
@@ -68,8 +86,8 @@ public final class OriginalItemGiveCommand implements CommandExecutor {
      */
     static LinkedHashMap<NamespacedKey, String> data(String[] args) {
         var data = new LinkedHashMap<NamespacedKey, String>();
-        if (args.length <= 2) return data;
-        String rest = String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length)).trim();
+        if (args.length == 0) return data;
+        String rest = String.join(" ", args).trim();
         if (rest.startsWith("{")) {
             for (String entry : split(group(rest, '}'))) {
                 int split = separator(entry);
@@ -94,8 +112,8 @@ public final class OriginalItemGiveCommand implements CommandExecutor {
             for (int i = 0; i < values.size(); i += 2) data.put(key(values.get(i)), values.get(i + 1));
             return data;
         }
-        if ((args.length - 2) % 2 != 0) throw new IllegalArgumentException();
-        for (int i = 2; i < args.length; i += 2) data.put(key(args[i]), args[i + 1]);
+        if (args.length % 2 != 0) throw new IllegalArgumentException();
+        for (int i = 0; i < args.length; i += 2) data.put(key(args[i]), args[i + 1]);
         return data;
     }
 

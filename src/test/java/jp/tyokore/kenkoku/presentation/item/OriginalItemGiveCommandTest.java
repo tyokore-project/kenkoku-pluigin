@@ -6,8 +6,10 @@ import java.util.Optional;
 import jp.tyokore.kenkoku.domain.item.OriginalItemDefinitions.Definition;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.NamespacedKey;
@@ -16,6 +18,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -31,7 +34,7 @@ class OriginalItemGiveCommandTest {
     @Test void requiresPermission() throws Exception {
         when(player.hasPermission(anyString())).thenReturn(false);
 
-        assertTrue(command.onCommand(player, null, "kgive", new String[] {"miner_potato"}));
+        assertTrue(command.onCommand(player, null, "kgive", new String[] {"@s", "miner_potato"}));
 
         verifyNoInteractions(items, factory);
         verify(player, never()).getInventory();
@@ -41,7 +44,7 @@ class OriginalItemGiveCommandTest {
         when(player.hasPermission(anyString())).thenReturn(true);
         when(items.find("ghost")).thenReturn(Optional.empty());
 
-        command.onCommand(player, null, "kgive", new String[] {"ghost"});
+        command.onCommand(player, null, "kgive", new String[] {"@s", "ghost"});
 
         verify(factory, never()).create(any());
         verify(player).sendMessage(contains("未登録"));
@@ -50,8 +53,8 @@ class OriginalItemGiveCommandTest {
     @Test void rejectsInvalidAmounts() throws Exception {
         when(player.hasPermission(anyString())).thenReturn(true);
 
-        command.onCommand(player, null, "kgive", new String[] {"miner_potato", "0"});
-        command.onCommand(player, null, "kgive", new String[] {"miner_potato", "abc"});
+        command.onCommand(player, null, "kgive", new String[] {"@s", "miner_potato", "0"});
+        command.onCommand(player, null, "kgive", new String[] {"@s", "miner_potato", "abc"});
 
         verify(items, never()).find(anyString());
     }
@@ -65,10 +68,31 @@ class OriginalItemGiveCommandTest {
         PlayerInventory inventory = mock(PlayerInventory.class);
         when(player.getInventory()).thenReturn(inventory);
 
-        command.onCommand(player, null, "kgive", new String[] {"miner_potato", "2"});
+        command.onCommand(player, null, "kgive", new String[] {"@s", "miner_potato", "2"});
 
         verify(inventory, times(2)).addItem(item);
         verify(player).sendMessage(contains("2 個付与"));
+    }
+
+    @Test void consoleGivesToTheNamedPlayer() throws Exception {
+        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+            CommandSender console = mock(CommandSender.class);
+            when(console.hasPermission(anyString())).thenReturn(true);
+            Player target = mock(Player.class);
+            when(target.getName()).thenReturn("Alice");
+            bukkit.when(() -> Bukkit.getPlayerExact("Alice")).thenReturn(target);
+            when(items.find("miner_potato")).thenReturn(Optional.of(potato));
+            ItemStack item = mock(ItemStack.class);
+            when(item.clone()).thenReturn(item);
+            when(factory.create(potato)).thenReturn(item);
+            PlayerInventory inventory = mock(PlayerInventory.class);
+            when(target.getInventory()).thenReturn(inventory);
+
+            command.onCommand(console, null, "kgive", new String[] {"Alice", "miner_potato"});
+
+            verify(inventory).addItem(item);
+            verify(console).sendMessage(contains("Alice"));
+        }
     }
 
     @Test void appliesCustomDataPairs() throws Exception {
@@ -86,7 +110,7 @@ class OriginalItemGiveCommandTest {
         when(player.getInventory()).thenReturn(inventory);
 
         command.onCommand(player, null, "kgive",
-                new String[] {"miner_potato", "1", "kenkoku:sample", "integer:7"});
+                new String[] {"@s", "miner_potato", "1", "kenkoku:sample", "integer:7"});
 
         verify(data).set(NamespacedKey.fromString("kenkoku:sample"), PersistentDataType.INTEGER, 7);
         verify(inventory).addItem(item);
@@ -95,28 +119,29 @@ class OriginalItemGiveCommandTest {
     @Test void readsDictListAndFlatCustomData() {
         assertEquals(Map.of(NamespacedKey.fromString("kenkoku:a"), "integer:1",
                         NamespacedKey.fromString("kenkoku:b"), "text"),
-                OriginalItemGiveCommand.data(new String[] {"x", "1",
+                OriginalItemGiveCommand.data(new String[] {
                         "{\"kenkoku:a\"=\"integer:1\",\"kenkoku:b\"=\"text\"}"}));
         assertEquals(Map.of(NamespacedKey.fromString("kenkoku:a"), "integer:1"),
-                OriginalItemGiveCommand.data(new String[] {"x", "1", "[\"kenkoku:a\", \"integer:1\"]"}));
+                OriginalItemGiveCommand.data(new String[] {"[\"kenkoku:a\", \"integer:1\"]"}));
         assertEquals(Map.of(NamespacedKey.fromString("kenkoku:a"), "integer:1",
                         NamespacedKey.fromString("kenkoku:b"), "text"),
-                OriginalItemGiveCommand.data(new String[] {"x", "1",
+                OriginalItemGiveCommand.data(new String[] {
                         "[\"kenkoku:a\"=\"integer:1\",\"kenkoku:b\"=\"text\"]"}));
         assertEquals(Map.of(NamespacedKey.fromString("kenkoku:a"), "1"),
-                OriginalItemGiveCommand.data(new String[] {"x", "1", "kenkoku:a", "1"}));
-        assertEquals(Map.of(), OriginalItemGiveCommand.data(new String[] {"x", "1", "{}"}));
+                OriginalItemGiveCommand.data(new String[] {"kenkoku:a", "1"}));
+        assertEquals(Map.of(), OriginalItemGiveCommand.data(new String[] {"{}"}));
+        assertEquals(Map.of(), OriginalItemGiveCommand.data(new String[] {}));
         assertEquals(Map.of(NamespacedKey.fromString("kenkoku:a"), "hello world"),
-                OriginalItemGiveCommand.data(new String[] {"x", "1", "{\"kenkoku:a\"=\"hello world\"}"}));
+                OriginalItemGiveCommand.data(new String[] {"{\"kenkoku:a\"=\"hello world\"}"}));
 
         assertThrows(IllegalArgumentException.class,
-                () -> OriginalItemGiveCommand.data(new String[] {"x", "1", "{\"kenkoku:a\"=\"1\""}));
+                () -> OriginalItemGiveCommand.data(new String[] {"{\"kenkoku:a\"=\"1\""}));
         assertThrows(IllegalArgumentException.class,
-                () -> OriginalItemGiveCommand.data(new String[] {"x", "1", "{\"kenkoku:a\"}"}));
+                () -> OriginalItemGiveCommand.data(new String[] {"{\"kenkoku:a\"}"}));
         assertThrows(IllegalArgumentException.class,
-                () -> OriginalItemGiveCommand.data(new String[] {"x", "1", "[\"kenkoku:a\"]"}));
+                () -> OriginalItemGiveCommand.data(new String[] {"[\"kenkoku:a\"]"}));
         assertThrows(IllegalArgumentException.class,
-                () -> OriginalItemGiveCommand.data(new String[] {"x", "1", "kenkoku:a"}));
+                () -> OriginalItemGiveCommand.data(new String[] {"kenkoku:a"}));
     }
 
     @Test void dropsTheOverflowWhenTheInventoryIsFull() throws Exception {
@@ -134,7 +159,7 @@ class OriginalItemGiveCommandTest {
         when(player.getWorld()).thenReturn(world);
         when(player.getLocation()).thenReturn(new Location(world, 0, 64, 0));
 
-        command.onCommand(player, null, "kgive", new String[] {"miner_potato"});
+        command.onCommand(player, null, "kgive", new String[] {"@s", "miner_potato"});
 
         verify(world).dropItemNaturally(any(Location.class), eq(item));
     }
