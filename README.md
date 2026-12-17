@@ -15,6 +15,7 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 | `/kgive <プレイヤー> <識別子> [個数] [データ...]` | オリジナルアイテムを付与します。`@s` は実行者自身 | `kenkoku.item.admin` |
 | `/kembed <acquire/pickup/cursor/move/use/consume/drop>[,...] [--consume/--keep] <command...>` / `/kembed clear` | 手に持ったアイテムへトリガー別のコマンドを設定・削除します。トリガーはカンマ区切りで複数指定でき、コマンド列は共通です。`--consume` は全コマンド実行後にアイテムを1個削除します | `kenkoku.item.admin` |
 | `/kcountry <create\|rename> <ID> <名前>` / `/kcountry king <add\|remove> <ID> <UUID>` | 国と国王を管理します | `kenkoku.country.admin` |
+| `/countryupdate [import\|export]` | 国定義ファイルを取り込み（既定）、または有効な国をファイルへ書き出します（バックアップ） | `kenkoku.country.admin` |
 | `/knationality <set\|leave> <UUID> [国ID]` | プレイヤーの所属国を設定・解除します | `kenkoku.country.admin` |
 | Skript 式・エフェクト | 「Skript 連携」を参照 | Skript 導入時のみ登録 |
 

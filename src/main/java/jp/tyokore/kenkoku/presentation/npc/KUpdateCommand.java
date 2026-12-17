@@ -10,24 +10,22 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 
-/** Updates every definition folder and replaces the placed NPCs in one run. */
+/** Updates the item and NPC definition folders and replaces the placed NPCs in one run. */
 public final class KUpdateCommand implements CommandExecutor {
     private final NpcRefreshService refresh;
     private final NpcReloadService reload;
     private final Path npcDirectory;
     private final Path tradeDirectory;
     private final Path itemDirectory;
-    private final Path countryDirectory;
     private final String format;
 
     public KUpdateCommand(NpcRefreshService refresh, NpcReloadService reload, Path npcDirectory,
-            Path tradeDirectory, Path itemDirectory, Path countryDirectory, String format) {
+            Path tradeDirectory, Path itemDirectory, String format) {
         this.refresh = refresh;
         this.reload = reload;
         this.npcDirectory = npcDirectory;
         this.tradeDirectory = tradeDirectory;
         this.itemDirectory = itemDirectory;
-        this.countryDirectory = countryDirectory;
         this.format = format;
     }
 
@@ -39,12 +37,10 @@ public final class KUpdateCommand implements CommandExecutor {
         }
         try {
             var items = reload.reloadItems(itemDirectory, format);
-            var countries = reload.reloadCountries(countryDirectory, format);
             var result = refresh.refresh(npcDirectory, tradeDirectory, format);
             String ids = result.applied().isEmpty() ? ""
                     : "・ID: " + result.applied().stream().map(String::valueOf).collect(Collectors.joining(", "));
             sender.sendMessage("§a更新: アイテム 成功 " + items.applied().size() + "件・不正 " + items.failed().size()
-                    + "件、国 成功 " + countries.applied().size() + "件・不正 " + countries.failed().size()
                     + "件、NPC 成功 " + result.updated() + "件・失敗 " + result.failed()
                     + "件・消失 " + result.missing() + "件・ファイル不正 " + result.rejectedFiles() + "件" + ids);
         } catch (IOException | SQLException e) {

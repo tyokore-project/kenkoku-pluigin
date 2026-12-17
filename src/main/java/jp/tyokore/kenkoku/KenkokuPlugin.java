@@ -54,7 +54,9 @@ import jp.tyokore.kenkoku.presentation.trade.TradeEventDispatcher;
 import jp.tyokore.kenkoku.application.trade.TradeService;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
 import jp.tyokore.kenkoku.presentation.country.CountryAdminCommand;
+import jp.tyokore.kenkoku.presentation.country.CountryUpdateCommand;
 import jp.tyokore.kenkoku.presentation.country.NationalityAdminCommand;
+import jp.tyokore.kenkoku.infrastructure.country.CountryDefinitionWriter;
 import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
@@ -97,6 +99,7 @@ public class KenkokuPlugin extends JavaPlugin {
             PluginCommand kembed = Objects.requireNonNull(getCommand("kembed"), "Missing command in plugin.yml: kembed");
             PluginCommand kcountry = Objects.requireNonNull(getCommand("kcountry"), "Missing command in plugin.yml: kcountry");
             PluginCommand knationality = Objects.requireNonNull(getCommand("knationality"), "Missing command in plugin.yml: knationality");
+            PluginCommand countryupdate = Objects.requireNonNull(getCommand("countryupdate"), "Missing command in plugin.yml: countryupdate");
             PluginCommand ptlist = Objects.requireNonNull(getCommand("ptlist"), "Missing command in plugin.yml: ptlist");
             saveDefaultConfig();
             // Definition files are edited on disk, so their folders and examples exist before the first command.
@@ -186,18 +189,22 @@ public class KenkokuPlugin extends JavaPlugin {
             }, task -> getServer().getScheduler().runTask(this, task),
                     new AcquisitionTracker(getServer()::getCurrentTick));
             getServer().getPluginManager().registerEvents(itemTriggers, this);
-            kcountry.setExecutor(new CountryAdminCommand(new CountryRepository(store)));
+            var countryRepository = new CountryRepository(store);
+            kcountry.setExecutor(new CountryAdminCommand(countryRepository));
             knationality.setExecutor(new NationalityAdminCommand(new NationalityRepository(store)));
             String definitionFormat = definitionFormat(getConfig());
             kupdate.setExecutor(new KUpdateCommand(npcRefresh, npcReload,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
                     getDataFolder().toPath().resolve(getConfig().getString("items.directory", "items")),
-                    getDataFolder().toPath().resolve(getConfig().getString("countries.directory", "countries")),
                     definitionFormat));
             npcupdate.setExecutor(new NpcUpdateCommand(npcRefresh,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
+                    definitionFormat));
+            countryupdate.setExecutor(new CountryUpdateCommand(npcReload, countryRepository,
+                    new CountryDefinitionWriter(),
+                    getDataFolder().toPath().resolve(getConfig().getString("countries.directory", "countries")),
                     definitionFormat));
             getLogger().info("KenkokuPlugin enabled");
         } catch (IOException | SQLException | RuntimeException e) {

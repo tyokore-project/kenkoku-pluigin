@@ -53,6 +53,11 @@ commands:
     usage: /kcountry <create|rename> <ID> <name> | /kcountry king <add|remove> <ID> <UUID>
     permission: kenkoku.country.admin
 
+  countryupdate:
+    description: Import country definition files or export countries to them
+    usage: /countryupdate [import|export]
+    permission: kenkoku.country.admin
+
   knationality:
     description: Set or clear a player's country membership
     usage: /knationality <set|leave> <UUID> [country ID]

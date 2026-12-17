@@ -44,6 +44,6 @@ storage:
   # password: ${KENKOKU_DB_PASSWORD}
 
 countries:
-  # 国の名前（マスター）を書いたファイルを置くディレクトリ
-  # 国王・国籍は変動データなので DB で管理します
+  # 国データの import / export に使うディレクトリ（/countryupdate）
+  # 国籍は変動データなので DB で管理します。国王は kings を書いたファイルだけ置き換えます
   directory: countries

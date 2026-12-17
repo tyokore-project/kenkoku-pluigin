@@ -187,6 +187,35 @@ class NpcReloadServiceTest {
         }
     }
 
+    @Test void replacesKingsOnlyWhenTheCountryFileListsThem() throws Exception {
+        Path countriesDir = Files.createDirectories(directory.resolve("countries"));
+        var king = java.util.UUID.randomUUID();
+        Files.writeString(countriesDir.resolve("a-with-kings.conf"),
+                "id = 1\nname = \"建国\"\nkings = [\"" + king + "\"]\n");
+        Files.writeString(countriesDir.resolve("b-name-only.conf"), "id = 2\nname = \"隣国\"\n");
+        Files.writeString(countriesDir.resolve("c-bad-kings.conf"),
+                "id = 3\nname = \"海国\"\nkings = [\"not-a-uuid\"]\n");
+        try (var store = JdbcStore.open(directory)) {
+            var countryRepository = new jp.tyokore.kenkoku.infrastructure.country.CountryRepository(store);
+            var oldKing = java.util.UUID.randomUUID();
+            countryRepository.save(new jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country(
+                    1, "旧名", List.of(oldKing)));
+            countryRepository.save(new jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country(
+                    2, "旧名2", List.of(oldKing)));
+            var definitions = new NpcDefinitionRepository(store);
+            var service = new NpcReloadService(definitions, new OriginalItemRepository(store), countryRepository,
+                    new DefinitionReferenceValidator(definitions));
+
+            var result = service.reloadCountries(countriesDir, "hocon");
+
+            assertEquals(List.of(1, 2), result.applied());
+            assertEquals(List.of("c-bad-kings.conf"),
+                    result.failed().stream().map(NpcReloadService.Failure::file).toList());
+            assertEquals(List.of(king), countryRepository.find(1).orElseThrow().kings());
+            assertEquals(List.of(oldKing), countryRepository.find(2).orElseThrow().kings());
+        }
+    }
+
     @Test void readsOnlyFilesMatchingTheConfiguredFormat() throws Exception {
         Path files = Files.createDirectories(directory.resolve("npcs"));
         Files.writeString(files.resolve("npc.yml"), """

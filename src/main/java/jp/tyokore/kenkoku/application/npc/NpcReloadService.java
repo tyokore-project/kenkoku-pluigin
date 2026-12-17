@@ -10,10 +10,15 @@ import java.util.List;
 import java.util.Map;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition.Offer;
+import com.typesafe.config.ConfigList;
+import com.typesafe.config.ConfigValue;
 import com.typesafe.config.ConfigValueFactory;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.CsvNpcReader;
 import jp.tyokore.kenkoku.infrastructure.npc.DefinitionIdAllocator;
@@ -114,8 +119,8 @@ public final class NpcReloadService {
     }
 
     /**
-     * Reads every country file and stores its master name by ID. Kings and
-     * nationalities are variable data and are not touched.
+     * Reads every country file and stores its master name by ID. The kings are
+     * replaced only when the file lists them; nationalities stay untouched.
      */
     public ReloadResult reloadCountries(Path directory, String format) throws IOException, SQLException {
         var applied = new ArrayList<Integer>();
@@ -125,19 +130,40 @@ public final class NpcReloadService {
                 if (format.equals("csv")) throw new IllegalArgumentException("CSV is not supported for country files");
                 var root = NpcDefinitionReader.parse(file,
                         NpcDefinitionReader.Format.valueOf(format.toUpperCase(Locale.ROOT)));
+                for (String field : root.keySet()) {
+                    if (!Set.of("id", "name", "kings").contains(field)) {
+                        throw new IllegalArgumentException(field + ": unknown field");
+                    }
+                }
                 if (root.get("id") == null || !(root.get("id").unwrapped() instanceof Number id)) {
                     throw new IllegalArgumentException("id is required");
                 }
                 if (root.get("name") == null || !(root.get("name").unwrapped() instanceof String name)) {
                     throw new IllegalArgumentException("name is required");
                 }
-                countries.saveName(id.intValue(), name);
+                if (root.containsKey("kings")) {
+                    countries.save(new Country(id.intValue(), name, kings(root.get("kings"))));
+                } else {
+                    countries.saveName(id.intValue(), name);
+                }
                 applied.add(id.intValue());
             } catch (IOException | RuntimeException | SQLException e) {
                 failed.add(new Failure(file.getFileName().toString(), e.getMessage()));
             }
         }
         return new ReloadResult(applied, failed);
+    }
+
+    private static List<UUID> kings(ConfigValue value) {
+        if (!(value instanceof ConfigList list)) throw new IllegalArgumentException("kings: expected a list");
+        var kings = new ArrayList<UUID>();
+        for (ConfigValue king : list) {
+            if (!(king.unwrapped() instanceof String text)) {
+                throw new IllegalArgumentException("kings: expected player UUIDs");
+            }
+            kings.add(UUID.fromString(text));
+        }
+        return kings;
     }
 
     /** Reads every trade definition file and stores each valid one by its ID. */
