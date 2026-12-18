@@ -4,6 +4,8 @@ import java.util.Objects;
 import jp.tyokore.kenkoku.domain.item.OriginalItemDefinitions.Definition;
 import jp.tyokore.kenkoku.domain.item.OriginalItemDefinitions.Enchantment;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
@@ -46,7 +48,7 @@ public final class OriginalItemFactory {
     public static Component loreLine(String line) {
         var pattern = java.util.regex.Pattern.compile("\\[key\\.([a-z0-9_.]+)]");
         var matcher = pattern.matcher(line);
-        var component = Component.text("");
+        var component = Component.text("").color(NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false);
         int last = 0;
         while (matcher.find()) {
             if (matcher.start() > last) component = component.append(Component.text(line.substring(last, matcher.start())));

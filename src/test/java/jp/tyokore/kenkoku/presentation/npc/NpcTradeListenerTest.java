@@ -103,13 +103,23 @@ class NpcTradeListenerTest {
 
         verify(meta).displayName(Component.text("石の納品"));
         verify(meta).lore(argThat(lore -> lore.size() == 4
-                && flatten(lore.get(0)).contains("クエスト")
+                && flatten(lore.get(0)).equals("■ 種別: クエスト")
+                && lore.get(0).color() == net.kyori.adventure.text.format.NamedTextColor.GRAY
+                && lore.get(0).children().get(0).color() == net.kyori.adventure.text.format.NamedTextColor.AQUA
+                && flatten(lore.get(1)).startsWith("■ 支払い: ")
                 && flatten(lore.get(1)).contains("10 G")
                 && flatten(lore.get(1)).contains("鉱夫のポテト")
                 && flatten(lore.get(1)).contains("x2")
+                && lore.get(1).color() == net.kyori.adventure.text.format.NamedTextColor.GRAY
+                && lore.get(1).children().get(0).color() == net.kyori.adventure.text.format.NamedTextColor.WHITE
+                && flatten(lore.get(2)).startsWith("■ 受取: ")
                 && flatten(lore.get(2)).contains("15 G")
                 && flatten(lore.get(2)).contains("鉱夫のポテト")
-                && flatten(lore.get(3)).contains("回数上限: 1")));
+                && lore.get(2).color() == net.kyori.adventure.text.format.NamedTextColor.GRAY
+                && lore.get(2).children().get(0).color() == net.kyori.adventure.text.format.NamedTextColor.WHITE
+                && flatten(lore.get(3)).equals("■ 回数上限: 1")
+                && lore.get(3).color() == net.kyori.adventure.text.format.NamedTextColor.GRAY
+                && lore.get(3).children().get(0).color() == net.kyori.adventure.text.format.NamedTextColor.YELLOW));
     }
 
     private static String flatten(Component component) {

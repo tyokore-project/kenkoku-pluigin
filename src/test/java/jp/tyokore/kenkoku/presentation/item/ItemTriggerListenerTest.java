@@ -107,6 +107,37 @@ class ItemTriggerListenerTest {
         verify(event).setCancelled(true);
     }
 
+    @Test void useSwingsTheMainHand() {
+        listener.onUse(useEvent(embedded(Trigger.USE), org.bukkit.inventory.EquipmentSlot.HAND));
+
+        verify(player).swingMainHand();
+        verify(player, never()).swingOffHand();
+    }
+
+    @Test void useSwingsTheOffHand() {
+        listener.onUse(useEvent(embedded(Trigger.USE), org.bukkit.inventory.EquipmentSlot.OFF_HAND));
+
+        verify(player).swingOffHand();
+        verify(player, never()).swingMainHand();
+    }
+
+    @Test void failedUseSwingsNeitherHandButStillCancels() {
+        var failing = new ItemTriggerListener(acquisition -> {
+            received.add(acquisition);
+            return false;
+        }, Runnable::run, new AcquisitionTracker(() -> 0));
+
+        for (var hand : java.util.List.of(org.bukkit.inventory.EquipmentSlot.HAND,
+                org.bukkit.inventory.EquipmentSlot.OFF_HAND)) {
+            var event = useEvent(embedded(Trigger.USE), hand);
+            failing.onUse(event);
+            verify(event).setCancelled(true);
+        }
+
+        verify(player, never()).swingMainHand();
+        verify(player, never()).swingOffHand();
+    }
+
     @Test void dropPassesTheRemovalOfTheDroppedItem() {
         ItemStack item = embedded(Trigger.DROP);
         Item dropped = mock(Item.class);
@@ -189,6 +220,15 @@ class ItemTriggerListenerTest {
         assertDoesNotThrow(() -> listener.onUse(event));
         assertTrue(received.isEmpty());
         verify(event, never()).setCancelled(true);
+    }
+
+    private PlayerInteractEvent useEvent(ItemStack item, org.bukkit.inventory.EquipmentSlot hand) {
+        var event = mock(PlayerInteractEvent.class);
+        when(event.getAction()).thenReturn(Action.RIGHT_CLICK_AIR);
+        when(event.getPlayer()).thenReturn(player);
+        when(event.getItem()).thenReturn(item);
+        when(event.getHand()).thenReturn(hand);
+        return event;
     }
 
     private InventoryClickEvent click(InventoryAction action, ItemStack current, ItemStack cursor) {

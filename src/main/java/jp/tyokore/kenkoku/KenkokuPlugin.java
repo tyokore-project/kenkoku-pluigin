@@ -122,10 +122,14 @@ public class KenkokuPlugin extends JavaPlugin {
             var pointRepository = new TeleportPointRepository(store);
             var teleportService = new TeleportService(balances,
                     new TeleportValidator(balances, getServer()::getWorld), getLogger());
-            ptp.setExecutor(new PtpCommand(pointRepository, teleportService));
+            var ptpCommand = new PtpCommand(pointRepository, teleportService);
+            ptp.setExecutor(ptpCommand);
+            ptp.setTabCompleter(ptpCommand);
             var pointListService = new PointListService(new NearbyPointQuery(pointRepository), pointRepository,
                     teleportService, getServer()::getWorld);
-            ptlist.setExecutor(new PointListCommand(pointListService));
+            var ptlistCommand = new PointListCommand(pointListService);
+            ptlist.setExecutor(ptlistCommand);
+            ptlist.setTabCompleter(ptlistCommand);
             var pointSelection = new PointSelection(pointListService);
             var pointMerchants = new PointMerchantListener(pointSelection::select);
             getServer().getPluginManager().registerEvents(pointMerchants, this);
@@ -137,13 +141,21 @@ public class KenkokuPlugin extends JavaPlugin {
                     getLogger().log(Level.WARNING, "Skript integration is disabled", e);
                 }
             }
-            pts.setExecutor(new PtsCommand(pointRepository));
-            kbalance.setExecutor(new BalanceAdminCommand(balances, balanceService, currencySettings, getLogger()));
-            krecovery.setExecutor(new RecoveryAdminCommand(tradeRecovery, banknoteRecovery, getLogger()));
+            var ptsCommand = new PtsCommand(pointRepository);
+            pts.setExecutor(ptsCommand);
+            pts.setTabCompleter(ptsCommand);
+            var balanceCommand = new BalanceAdminCommand(balances, balanceService, currencySettings, getLogger());
+            kbalance.setExecutor(balanceCommand);
+            kbalance.setTabCompleter(balanceCommand);
+            var krecoveryCommand = new RecoveryAdminCommand(tradeRecovery, banknoteRecovery, getLogger());
+            krecovery.setExecutor(krecoveryCommand);
+            krecovery.setTabCompleter(krecoveryCommand);
             var npcDefinitions = new NpcDefinitionRepository(store);
             var npcPlacement = new NpcSpawnEggListener(npcDefinitions, new NpcSpawner());
             getServer().getPluginManager().registerEvents(npcPlacement, this);
-            npcspawn.setExecutor(new NpcSpawnCommand(npcPlacement));
+            var npcspawnCommand = new NpcSpawnCommand(npcPlacement, npcDefinitions);
+            npcspawn.setExecutor(npcspawnCommand);
+            npcspawn.setTabCompleter(npcspawnCommand);
             var placementRepository = new NpcPlacementRepository(store);
             getServer().getPluginManager().registerEvents(new TeleportNpcListener(npcDefinitions,
                     guiSettings, pointListService, pointMerchants, pointSelection, NpcDialog::show,
@@ -156,7 +168,9 @@ public class KenkokuPlugin extends JavaPlugin {
                     new NpcRefreshLoader(getServer()::getWorld), npcReload,
                     () -> List.copyOf(getServer().getOnlinePlayers()));
             var itemFactory = new OriginalItemFactory();
-            kgive.setExecutor(new OriginalItemGiveCommand(itemRepository, itemFactory));
+            var kgiveCommand = new OriginalItemGiveCommand(itemRepository, itemFactory);
+            kgive.setExecutor(kgiveCommand);
+            kgive.setTabCompleter(kgiveCommand);
             var tradeDispatcher = new TradeEventDispatcher(
                     new StoredTradeProcessor(npcDefinitions, itemRepository, itemFactory, new TradeService(balances)),
                     getServer().getPluginManager(), getLogger(), tradeRecovery);
@@ -183,7 +197,9 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(new NpcTradeListener(npcDefinitions, itemRepository,
                     itemFactory, merchantTrades, TradeTicket::create, currencySettings,
                     guiSettings, tradeDispatcher, NpcDialog::show), this);
-            kembed.setExecutor(new EmbeddedCommandCommand(new EmbeddedCommandEditor()));
+            var kembedCommand = new EmbeddedCommandCommand(new EmbeddedCommandEditor());
+            kembed.setExecutor(kembedCommand);
+            kembed.setTabCompleter(kembedCommand);
             var allowlist = getConfig().getStringList("items.embedded-command-allowlist");
             getLogger().info("Embedded command allowlist: "
                     + (getConfig().isSet("items.embedded-command-allowlist")
@@ -192,31 +208,42 @@ public class KenkokuPlugin extends JavaPlugin {
             var embeddedExecutor = new EmbeddedCommandExecutor(getServer(), getLogger(), Set.copyOf(allowlist));
             var itemTriggers = new ItemTriggerListener(acquisition -> {
                 var embedded = EmbeddedCommandEditor.read(acquisition.item());
-                if (embedded.isEmpty()) return;
+                if (embedded.isEmpty()) return false;
                 int failures = embeddedExecutor.execute(acquisition.player(), embedded.get());
                 if (shouldConsume(embedded.get(), failures)) acquisition.consume().run();
+                return failures < embedded.get().commands().size();
             }, task -> getServer().getScheduler().runTask(this, task),
                     new AcquisitionTracker(getServer()::getCurrentTick));
             getServer().getPluginManager().registerEvents(itemTriggers, this);
             var countryRepository = new CountryRepository(store);
             var nationalityRepository = new NationalityRepository(store);
             var countryService = new CountryService(countryRepository);
-            kcountry.setExecutor(new CountryAdminCommand(countryRepository, countryService));
-            knationality.setExecutor(new NationalityAdminCommand(nationalityRepository));
+            var kcountryCommand = new CountryAdminCommand(countryRepository, countryService);
+            kcountry.setExecutor(kcountryCommand);
+            kcountry.setTabCompleter(kcountryCommand);
+            var knationalityCommand = new NationalityAdminCommand(nationalityRepository, countryRepository);
+            knationality.setExecutor(knationalityCommand);
+            knationality.setTabCompleter(knationalityCommand);
             String definitionFormat = definitionFormat(getConfig());
-            kupdate.setExecutor(new KUpdateCommand(npcRefresh, npcReload,
+            var kupdateCommand = new KUpdateCommand(npcRefresh, npcReload,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
                     getDataFolder().toPath().resolve(getConfig().getString("items.directory", "items")),
-                    definitionFormat));
-            npcupdate.setExecutor(new NpcUpdateCommand(npcRefresh,
+                    definitionFormat);
+            kupdate.setExecutor(kupdateCommand);
+            kupdate.setTabCompleter(kupdateCommand);
+            var npcupdateCommand = new NpcUpdateCommand(npcRefresh,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
-                    definitionFormat));
-            countryupdate.setExecutor(new CountryUpdateCommand(npcReload, countryRepository,
+                    definitionFormat);
+            npcupdate.setExecutor(npcupdateCommand);
+            npcupdate.setTabCompleter(npcupdateCommand);
+            var countryupdateCommand = new CountryUpdateCommand(npcReload, countryRepository,
                     new CountryDefinitionWriter(),
                     getDataFolder().toPath().resolve(getConfig().getString("countries.directory", "countries")),
-                    definitionFormat));
+                    definitionFormat);
+            countryupdate.setExecutor(countryupdateCommand);
+            countryupdate.setTabCompleter(countryupdateCommand);
             getLogger().info("KenkokuPlugin enabled");
         } catch (IOException | SQLException | RuntimeException e) {
             closeStorage();

@@ -8,14 +8,17 @@ import java.util.Set;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.EmbeddedCommand;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.Trigger;
+import java.util.List;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
 
 /** Embeds operator commands into the item held in the main hand. */
-public final class EmbeddedCommandCommand implements CommandExecutor {
+public final class EmbeddedCommandCommand implements CommandExecutor, TabCompleter {
     private static final String USAGE =
             "§c使い方: /kembed <acquire|pickup|cursor|move|use|consume|drop>[,...] [--consume|--keep] <command...>"
             + " | /kembed clear";
@@ -24,6 +27,22 @@ public final class EmbeddedCommandCommand implements CommandExecutor {
 
     public EmbeddedCommandCommand(EmbeddedCommandEditor editor) {
         this.editor = editor;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(EmbeddedCommandEditor.PERMISSION)) return List.of();
+        return switch (args.length) {
+            case 1 -> {
+                var triggers = new ArrayList<String>();
+                for (var trigger : Trigger.values()) triggers.add(trigger.name().toLowerCase(Locale.ROOT));
+                triggers.add("clear");
+                yield CommandCompletions.filter(triggers, args[0]);
+            }
+            case 2 -> args[0].equals("clear") ? List.of()
+                    : CommandCompletions.filter(List.of("--consume", "--keep"), args[1]);
+            default -> List.of();
+        };
     }
 
     @Override

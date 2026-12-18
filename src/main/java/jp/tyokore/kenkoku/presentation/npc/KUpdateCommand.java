@@ -6,12 +6,14 @@ import java.sql.SQLException;
 import java.util.stream.Collectors;
 import jp.tyokore.kenkoku.application.npc.NpcRefreshService;
 import jp.tyokore.kenkoku.application.npc.NpcReloadService;
+import java.util.List;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 
 /** Updates the item and NPC definition folders and replaces the placed NPCs in one run. */
-public final class KUpdateCommand implements CommandExecutor {
+public final class KUpdateCommand implements CommandExecutor, TabCompleter {
     private final NpcRefreshService refresh;
     private final NpcReloadService reload;
     private final Path npcDirectory;
@@ -30,6 +32,12 @@ public final class KUpdateCommand implements CommandExecutor {
     }
 
     @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        // No arguments: the executor ignores any given args, so nothing to complete.
+        return List.of();
+    }
+
+    @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(NpcSpawnEggListener.PERMISSION)) {
             sender.sendMessage("§c権限がありません。");
@@ -38,11 +46,14 @@ public final class KUpdateCommand implements CommandExecutor {
         try {
             var items = reload.reloadItems(itemDirectory, format);
             var result = refresh.refresh(npcDirectory, tradeDirectory, format);
-            String ids = result.applied().isEmpty() ? ""
-                    : "・ID: " + result.applied().stream().map(String::valueOf).collect(Collectors.joining(", "));
-            sender.sendMessage("§a更新: アイテム 成功 " + items.applied().size() + "件・不正 " + items.failed().size()
-                    + "件、NPC 成功 " + result.updated() + "件・失敗 " + result.failed()
-                    + "件・消失 " + result.missing() + "件・ファイル不正 " + result.rejectedFiles() + "件" + ids);
+            sender.sendMessage("§a=== 更新結果 ===");
+            sender.sendMessage("§7アイテム: §a成功 " + items.applied().size() + "件 §c不正 " + items.failed().size() + "件");
+            sender.sendMessage("§7NPC: §a成功 " + result.updated() + "件 §c失敗 " + result.failed()
+                    + "件 §e消失 " + result.missing() + "件 §cファイル不正 " + result.rejectedFiles() + "件");
+            if (!result.applied().isEmpty()) {
+                sender.sendMessage("§7適用ID: "
+                        + result.applied().stream().map(String::valueOf).collect(Collectors.joining(", ")));
+            }
         } catch (IOException | SQLException e) {
             sender.sendMessage("§c更新に失敗しました。");
         }

@@ -19,6 +19,7 @@ import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import jp.tyokore.kenkoku.presentation.trade.MerchantTradeListener;
 import jp.tyokore.kenkoku.presentation.trade.MerchantView;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
@@ -155,17 +156,18 @@ public final class NpcTradeListener implements Listener {
         if (meta == null) return item;
         meta.displayName(Component.text(trade.title()));
         var lore = new ArrayList<Component>();
-        lore.add(Component.text("種別: " + switch (trade.type()) {
+        lore.add(Component.text("■ 種別: ", NamedTextColor.GRAY).append(Component.text(switch (trade.type()) {
             case QUEST -> "クエスト";
             case SELL -> "販売";
             case BUY -> "買取";
-        }));
-        lore.add(Component.text("支払い: ")
-                .append(terms(trade.costs().currencyCost(), trade.costs().items(), currency, itemNames)));
-        lore.add(Component.text("受取: ")
-                .append(terms(trade.currencyReward(), trade.itemRewards(), currency, itemNames)));
+        }, NamedTextColor.AQUA)));
+        lore.add(Component.text("■ 支払い: ", NamedTextColor.GRAY)
+                .append(terms(trade.costs().currencyCost(), trade.costs().items(), currency, itemNames).color(NamedTextColor.WHITE)));
+        lore.add(Component.text("■ 受取: ", NamedTextColor.GRAY)
+                .append(terms(trade.currencyReward(), trade.itemRewards(), currency, itemNames).color(NamedTextColor.WHITE)));
         if (trade.type() == TradeFileDefinition.Type.QUEST) {
-            lore.add(Component.text("回数上限: " + trade.limit()));
+            lore.add(Component.text("■ 回数上限: ", NamedTextColor.GRAY)
+                    .append(Component.text(String.valueOf(trade.limit()), NamedTextColor.YELLOW)));
         }
         meta.lore(lore);
         item.setItemMeta(meta);

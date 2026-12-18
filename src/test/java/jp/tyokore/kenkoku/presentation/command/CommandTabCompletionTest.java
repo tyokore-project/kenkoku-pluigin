@@ -1,0 +1,249 @@
+package jp.tyokore.kenkoku.presentation.command;
+
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.logging.Logger;
+import jp.tyokore.kenkoku.application.country.CountryService;
+import jp.tyokore.kenkoku.application.currency.BalanceService;
+import jp.tyokore.kenkoku.application.npc.NpcRefreshService;
+import jp.tyokore.kenkoku.application.npc.NpcReloadService;
+import jp.tyokore.kenkoku.application.point.PointListService;
+import jp.tyokore.kenkoku.application.point.TeleportService;
+import jp.tyokore.kenkoku.domain.item.OriginalItemDefinitions;
+import jp.tyokore.kenkoku.domain.point.TeleportPoint;
+import jp.tyokore.kenkoku.infrastructure.country.CountryDefinitionWriter;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
+import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
+import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
+import jp.tyokore.kenkoku.infrastructure.currency.BanknoteRecovery;
+import jp.tyokore.kenkoku.infrastructure.currency.CurrencySettings;
+import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
+import jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory;
+import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
+import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository.StoredPoint;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery;
+import jp.tyokore.kenkoku.presentation.country.CountryAdminCommand;
+import jp.tyokore.kenkoku.presentation.country.CountryUpdateCommand;
+import jp.tyokore.kenkoku.presentation.country.NationalityAdminCommand;
+import jp.tyokore.kenkoku.presentation.currency.BalanceAdminCommand;
+import jp.tyokore.kenkoku.presentation.item.EmbeddedCommandCommand;
+import jp.tyokore.kenkoku.presentation.item.OriginalItemGiveCommand;
+import jp.tyokore.kenkoku.presentation.npc.KUpdateCommand;
+import jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand;
+import jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener;
+import jp.tyokore.kenkoku.presentation.npc.NpcUpdateCommand;
+import jp.tyokore.kenkoku.presentation.point.PointListCommand;
+import jp.tyokore.kenkoku.presentation.point.PtpCommand;
+import jp.tyokore.kenkoku.presentation.point.PtsCommand;
+import jp.tyokore.kenkoku.presentation.recovery.RecoveryAdminCommand;
+import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class CommandTabCompletionTest {
+    private static final UUID ALICE_ID = UUID.fromString("3f9c1e2a-0000-4000-8000-000000000001");
+
+    private static CommandSender permitted() {
+        var sender = mock(CommandSender.class);
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        return sender;
+    }
+
+    private static CommandSender denied() {
+        var sender = mock(CommandSender.class);
+        when(sender.hasPermission(anyString())).thenReturn(false);
+        return sender;
+    }
+
+    private static Player online(String name, UUID id) {
+        var player = mock(Player.class);
+        when(player.getName()).thenReturn(name);
+        when(player.getUniqueId()).thenReturn(id);
+        return player;
+    }
+
+    private static MockedStatic<Bukkit> onlinePlayers(Player... players) {
+        var bukkit = mockStatic(Bukkit.class);
+        bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(players));
+        return bukkit;
+    }
+
+    @Test void balanceCompletesSubcommandAndPlayerUuidOnlyWithPermission() {
+        var command = new BalanceAdminCommand(mock(BalanceRepository.class), mock(BalanceService.class),
+                new CurrencySettings("共通", "円"), mock(Logger.class));
+        try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
+            assertEquals(List.of("get", "set", "add", "take"),
+                    command.onTabComplete(permitted(), null, "kbalance", new String[] {""}));
+            assertEquals(List.of(ALICE_ID.toString()),
+                    command.onTabComplete(permitted(), null, "kbalance", new String[] {"set", "3f"}));
+            assertEquals(List.of(),
+                    command.onTabComplete(permitted(), null, "kbalance", new String[] {"set", ALICE_ID.toString(), ""}));
+            assertTrue(command.onTabComplete(denied(), null, "kbalance", new String[] {""}).isEmpty());
+        }
+    }
+
+    @Test void countryCompletesSubcommandsCountryIdsKingAndPlayerUuid() throws Exception {
+        var countries = mock(CountryRepository.class);
+        when(countries.all()).thenReturn(List.of(new Country(1, "Alpha", List.of()), new Country(2, "Beta", List.of())));
+        var command = new CountryAdminCommand(countries, mock(CountryService.class));
+        try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
+            assertEquals(List.of("create", "rename", "delete", "king"),
+                    command.onTabComplete(permitted(), null, "kcountry", new String[] {""}));
+            assertEquals(List.of("add", "remove"),
+                    command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", ""}));
+            assertEquals(List.of("1", "2"),
+                    command.onTabComplete(permitted(), null, "kcountry", new String[] {"rename", ""}));
+            assertEquals(List.of("1", "2"),
+                    command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", "add", ""}));
+            assertEquals(List.of(ALICE_ID.toString()),
+                    command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", "add", "1", "3f"}));
+            assertTrue(command.onTabComplete(denied(), null, "kcountry", new String[] {""}).isEmpty());
+        }
+    }
+
+    @Test void nationalityCompletesSubcommandPlayerUuidAndCountryId() throws Exception {
+        var countries = mock(CountryRepository.class);
+        when(countries.all()).thenReturn(List.of(new Country(7, "Alpha", List.of())));
+        var command = new NationalityAdminCommand(mock(NationalityRepository.class), countries);
+        try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
+            assertEquals(List.of("set", "leave"),
+                    command.onTabComplete(permitted(), null, "knationality", new String[] {""}));
+            assertEquals(List.of(ALICE_ID.toString()),
+                    command.onTabComplete(permitted(), null, "knationality", new String[] {"set", "3f"}));
+            assertEquals(List.of("7"),
+                    command.onTabComplete(permitted(), null, "knationality", new String[] {"set", ALICE_ID.toString(), ""}));
+            assertTrue(command.onTabComplete(denied(), null, "knationality", new String[] {""}).isEmpty());
+        }
+    }
+
+    @Test void countryUpdateCompletesImportExport() {
+        var command = new CountryUpdateCommand(mock(NpcReloadService.class), mock(CountryRepository.class),
+                mock(CountryDefinitionWriter.class), Path.of("."), "hocon");
+        assertEquals(List.of("import", "export"),
+                command.onTabComplete(permitted(), null, "countryupdate", new String[] {""}));
+        assertEquals(List.of("import"),
+                command.onTabComplete(permitted(), null, "countryupdate", new String[] {"im"}));
+        assertTrue(command.onTabComplete(denied(), null, "countryupdate", new String[] {""}).isEmpty());
+        assertTrue(command.onTabComplete(permitted(), null, "countryupdate", new String[] {"import", ""}).isEmpty());
+    }
+
+    @Test void npcSpawnCompletesModesAndNpcIds() throws Exception {
+        var definitions = mock(NpcDefinitionRepository.class);
+        when(definitions.npcIds()).thenReturn(List.of(3, 5));
+        var command = new NpcSpawnCommand(mock(NpcSpawnEggListener.class), definitions);
+        var sender = mock(Player.class);
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        assertEquals(List.of("egg", "place"),
+                command.onTabComplete(sender, null, "npcspawn", new String[] {""}));
+        assertEquals(List.of("3", "5"),
+                command.onTabComplete(sender, null, "npcspawn", new String[] {"egg", ""}));
+        var noPerm = mock(Player.class);
+        when(noPerm.hasPermission(anyString())).thenReturn(false);
+        assertTrue(command.onTabComplete(noPerm, null, "npcspawn", new String[] {""}).isEmpty());
+        assertEquals(NpcSpawnEggListener.PERMISSION, "kenkoku.npc.spawn");
+    }
+
+    @Test void updateCommandsHaveNoArgumentCompletionButRespectPermissionShape() {
+        var npcUpdate = new NpcUpdateCommand(mock(NpcRefreshService.class), Path.of("."), Path.of("."), "hocon");
+        var kUpdate = new KUpdateCommand(mock(NpcRefreshService.class), mock(NpcReloadService.class),
+                Path.of("."), Path.of("."), Path.of("."), "hocon");
+        assertTrue(npcUpdate.onTabComplete(permitted(), null, "npcupdate", new String[] {""}).isEmpty());
+        assertTrue(npcUpdate.onTabComplete(denied(), null, "npcupdate", new String[] {""}).isEmpty());
+        assertTrue(kUpdate.onTabComplete(permitted(), null, "kupdate", new String[] {""}).isEmpty());
+        assertTrue(kUpdate.onTabComplete(denied(), null, "kupdate", new String[] {""}).isEmpty());
+    }
+
+    @Test void recoveryCompletesPendingTargets() throws Exception {
+        var trades = mock(TradeRecovery.class);
+        when(trades.pending()).thenReturn(List.of(new TradeRecovery.Pending(ALICE_ID, 7, "PROCESSING")));
+        var notes = mock(BanknoteRecovery.class);
+        when(notes.all()).thenReturn(List.of(
+                new BanknoteRecovery.Pending(ALICE_ID, BanknoteRecovery.Kind.DEPOSIT, 100)));
+        var command = new RecoveryAdminCommand(trades, notes, mock(Logger.class));
+        assertEquals(List.of("list", "trade", "banknote"),
+                command.onTabComplete(permitted(), null, "krecovery", new String[] {""}));
+        assertEquals(List.of(ALICE_ID.toString()),
+                command.onTabComplete(permitted(), null, "krecovery", new String[] {"trade", "3f"}));
+        assertEquals(List.of("7"),
+                command.onTabComplete(permitted(), null, "krecovery", new String[] {"trade", ALICE_ID.toString(), ""}));
+        assertEquals(List.of("DEPOSIT"),
+                command.onTabComplete(permitted(), null, "krecovery",
+                        new String[] {"banknote", ALICE_ID.toString(), ""}));
+        assertEquals(List.of("100"),
+                command.onTabComplete(permitted(), null, "krecovery",
+                        new String[] {"banknote", ALICE_ID.toString(), "DEPOSIT", ""}));
+        assertTrue(command.onTabComplete(denied(), null, "krecovery", new String[] {""}).isEmpty());
+    }
+
+    @Test void ptsCompletesRemoveAndPointNames() throws Exception {
+        var points = mock(TeleportPointRepository.class);
+        when(points.all()).thenReturn(List.of(new StoredPoint(1,
+                new TeleportPoint("spawn", "world", "minecraft:overworld", 0, 0, 0, 0, 0, null))));
+        var command = new PtsCommand(points);
+        var sender = mock(Player.class);
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        assertEquals(List.of("remove", "spawn"),
+                command.onTabComplete(sender, null, "pts", new String[] {""}));
+        assertEquals(List.of("spawn"),
+                command.onTabComplete(sender, null, "pts", new String[] {"remove", ""}));
+        var noPerm = mock(Player.class);
+        when(noPerm.hasPermission(anyString())).thenReturn(false);
+        assertTrue(command.onTabComplete(noPerm, null, "pts", new String[] {""}).isEmpty());
+    }
+
+    @Test void ptpCompletesPointNamesAndAdminTarget() throws Exception {
+        var points = mock(TeleportPointRepository.class);
+        when(points.all()).thenReturn(List.of(new StoredPoint(1,
+                new TeleportPoint("spawn", "world", "minecraft:overworld", 0, 0, 0, 0, 0, null))));
+        var command = new PtpCommand(points, mock(TeleportService.class));
+        try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
+            assertEquals(List.of("spawn"), command.onTabComplete(mock(CommandSender.class), null, "ptp", new String[] {""}));
+            assertEquals(List.of("Alice", "@p", "@a", "@r", "@s"),
+                    command.onTabComplete(permitted(), null, "ptp", new String[] {"spawn", "0", ""}));
+            assertTrue(command.onTabComplete(denied(), null, "ptp", new String[] {"spawn", "0", ""}).isEmpty());
+        }
+    }
+
+    @Test void pointListHasNoArgumentCompletion() {
+        var command = new PointListCommand(mock(PointListService.class));
+        assertTrue(command.onTabComplete(mock(CommandSender.class), null, "ptlist", new String[] {""}).isEmpty());
+    }
+
+    @Test void kgiveCompletesPlayerSelfAndItemIdentifiers() throws Exception {
+        var items = mock(OriginalItemRepository.class);
+        when(items.all()).thenReturn(new OriginalItemDefinitions(List.of(
+                new OriginalItemDefinitions.Definition(1, "apple_item", "minecraft:apple", "Apple",
+                        List.of(), Map.of(), List.of()))));
+        var command = new OriginalItemGiveCommand(items, mock(OriginalItemFactory.class));
+        try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
+            assertEquals(List.of("Alice", "@s"),
+                    command.onTabComplete(permitted(), null, "kgive", new String[] {""}));
+            assertEquals(List.of("apple_item"),
+                    command.onTabComplete(permitted(), null, "kgive", new String[] {"Alice", ""}));
+            assertTrue(command.onTabComplete(denied(), null, "kgive", new String[] {""}).isEmpty());
+        }
+    }
+
+    @Test void kembedCompletesTriggersAndConsumeFlags() {
+        var command = new EmbeddedCommandCommand(mock(EmbeddedCommandEditor.class));
+        var sender = mock(Player.class);
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        var triggers = command.onTabComplete(sender, null, "kembed", new String[] {""});
+        assertTrue(triggers.containsAll(List.of("acquire", "use", "drop", "clear")), triggers.toString());
+        assertEquals(List.of("--consume", "--keep"),
+                command.onTabComplete(sender, null, "kembed", new String[] {"use", "--"}));
+        assertTrue(command.onTabComplete(sender, null, "kembed", new String[] {"use", "--consume", ""}).isEmpty());
+        var noPerm = mock(Player.class);
+        when(noPerm.hasPermission(anyString())).thenReturn(false);
+        assertTrue(command.onTabComplete(noPerm, null, "kembed", new String[] {""}).isEmpty());
+    }
+}

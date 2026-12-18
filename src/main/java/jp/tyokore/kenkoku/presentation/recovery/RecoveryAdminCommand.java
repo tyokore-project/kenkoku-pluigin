@@ -2,21 +2,26 @@ package jp.tyokore.kenkoku.presentation.recovery;
 
 import java.sql.SQLException;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteRecovery;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery;
+import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 
 /**
  * Lists and manually clears pending trade/banknote outcomes left by a crash.
  * Clearing only removes the guard; it never re-runs settlement or refunds,
  * so operators must reconcile the outcome before clearing an entry.
  */
-public final class RecoveryAdminCommand implements CommandExecutor {
+public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter {
     public static final String PERMISSION = "kenkoku.recovery.admin";
 
     private static final String USAGE = "使い方: /krecovery list"
@@ -31,6 +36,60 @@ public final class RecoveryAdminCommand implements CommandExecutor {
         this.trades = trades;
         this.notes = notes;
         this.logger = logger;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(PERMISSION)) return List.of();
+        try {
+            return switch (args.length) {
+                case 1 -> CommandCompletions.filter(List.of("list", "trade", "banknote"), args[0]);
+                case 2 -> pendingPlayerIds(args[1]);
+                case 3 -> args[0].equals("trade") ? tradeIds(args[1], args[2])
+                        : args[0].equals("banknote") ? banknoteKinds(args[1], args[2]) : List.of();
+                case 4 -> args[0].equals("banknote") ? banknoteValues(args[1], args[2], args[3]) : List.of();
+                default -> List.of();
+            };
+        } catch (IllegalArgumentException | SQLException e) {
+            return List.of();
+        }
+    }
+
+    private List<String> pendingPlayerIds(String prefix) throws SQLException {
+        var ids = new LinkedHashSet<UUID>();
+        for (var pending : trades.pending()) ids.add(pending.player());
+        for (var pending : notes.all()) ids.add(pending.player());
+        return CommandCompletions.playerIds(ids, prefix);
+    }
+
+    private List<String> tradeIds(String playerArg, String prefix) throws SQLException {
+        UUID player = UUID.fromString(playerArg);
+        var ids = new ArrayList<String>();
+        for (var pending : trades.pending()) {
+            if (pending.player().equals(player)) ids.add(String.valueOf(pending.tradeId()));
+        }
+        return CommandCompletions.filter(ids, prefix);
+    }
+
+    private List<String> banknoteKinds(String playerArg, String prefix) throws SQLException {
+        UUID player = UUID.fromString(playerArg);
+        var kinds = new LinkedHashSet<String>();
+        for (var pending : notes.all()) {
+            if (pending.player().equals(player)) kinds.add(pending.kind().name());
+        }
+        return CommandCompletions.filter(kinds, prefix);
+    }
+
+    private List<String> banknoteValues(String playerArg, String kindArg, String prefix) throws SQLException {
+        UUID player = UUID.fromString(playerArg);
+        var kind = BanknoteRecovery.Kind.valueOf(kindArg);
+        var values = new ArrayList<String>();
+        for (var pending : notes.all()) {
+            if (pending.player().equals(player) && pending.kind() == kind) {
+                values.add(String.valueOf(pending.value()));
+            }
+        }
+        return CommandCompletions.filter(values, prefix);
     }
 
     @Override

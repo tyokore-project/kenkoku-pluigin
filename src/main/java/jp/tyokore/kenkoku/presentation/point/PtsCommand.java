@@ -1,23 +1,52 @@
 package jp.tyokore.kenkoku.presentation.point;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import jp.tyokore.kenkoku.domain.point.TeleportPoint;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository.StoredPoint;
+import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
 import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
 /** Operator management of teleport points: save or update by name, or remove. */
-public final class PtsCommand implements CommandExecutor {
+public final class PtsCommand implements CommandExecutor, TabCompleter {
     public static final String PERMISSION = "kenkoku.point.admin";
 
     private final TeleportPointRepository points;
 
     public PtsCommand(TeleportPointRepository points) {
         this.points = points;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(PERMISSION)) return List.of();
+        try {
+            return switch (args.length) {
+                case 1 -> {
+                    var candidates = new ArrayList<String>(pointNames());
+                    candidates.add(0, "remove");
+                    yield CommandCompletions.filter(candidates, args[0]);
+                }
+                // Arg 2 is a free-text new point name, or a numeric country ID: no completion.
+                case 2 -> args[0].equals("remove") ? CommandCompletions.filter(pointNames(), args[1]) : List.of();
+                default -> List.of();
+            };
+        } catch (SQLException e) {
+            return List.of();
+        }
+    }
+
+    private List<String> pointNames() throws SQLException {
+        var names = new ArrayList<String>();
+        for (var stored : points.all()) names.add(stored.point().name());
+        return names;
     }
 
     @Override

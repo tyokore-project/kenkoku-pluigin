@@ -6,6 +6,7 @@ import jp.tyokore.kenkoku.infrastructure.npc.NpcAppearance;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import net.kyori.adventure.text.Component;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -84,7 +85,7 @@ public final class NpcSpawnEggListener implements Listener {
         Player player = event.getPlayer();
         Location location = block.getRelative(event.getBlockFace()).getLocation().add(0.5, 0, 0.5);
         location.setYaw(player.getLocation().getYaw());
-        if (place(player, npcId, location)) {
+        if (place(player, npcId, location) && player.getGameMode() != GameMode.CREATIVE) {
             ItemStack item = event.getItem();
             item.setAmount(item.getAmount() - 1);
         }

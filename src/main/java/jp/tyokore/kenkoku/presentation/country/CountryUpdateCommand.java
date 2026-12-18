@@ -8,15 +8,18 @@ import java.util.stream.Collectors;
 import jp.tyokore.kenkoku.application.npc.NpcReloadService;
 import jp.tyokore.kenkoku.infrastructure.country.CountryDefinitionWriter;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
+import java.util.List;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
 
 /**
  * One country data update: import the country files into the database, or
  * export every active country back to the files as a readable backup.
  */
-public final class CountryUpdateCommand implements CommandExecutor {
+public final class CountryUpdateCommand implements CommandExecutor, TabCompleter {
     private final NpcReloadService reload;
     private final CountryRepository countries;
     private final CountryDefinitionWriter writer;
@@ -30,6 +33,13 @@ public final class CountryUpdateCommand implements CommandExecutor {
         this.writer = writer;
         this.directory = directory;
         this.format = format;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(CountryAdminCommand.PERMISSION)) return List.of();
+        return args.length == 1
+                ? CommandCompletions.filter(List.of("import", "export"), args[0]) : List.of();
     }
 
     @Override

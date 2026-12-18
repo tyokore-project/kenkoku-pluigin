@@ -54,6 +54,10 @@ class PluginLifecycleTest {
         verify(plugin.getCommand("kbalance")).setExecutor(any(jp.tyokore.kenkoku.presentation.currency.BalanceAdminCommand.class));
         verify(plugin.getCommand("krecovery")).setExecutor(any(jp.tyokore.kenkoku.presentation.recovery.RecoveryAdminCommand.class));
         verify(plugin.getCommand("npcspawn")).setExecutor(any(jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand.class));
+        for (String name : java.util.List.of("ptp", "pts", "kbalance", "npcspawn", "npcupdate", "kupdate",
+                "kgive", "kembed", "kcountry", "knationality", "countryupdate", "ptlist", "krecovery")) {
+            verify(plugin.getCommand(name)).setTabCompleter(any(org.bukkit.command.TabCompleter.class));
+        }
         verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener.class), eq(plugin));
         verify(plugin.getServer().getPluginManager(), never()).disablePlugin(plugin);
         plugin.onDisable();
@@ -104,6 +108,100 @@ class PluginLifecycleTest {
         assertFalse(KenkokuPlugin.shouldConsume(embedded, 2));
         assertFalse(KenkokuPlugin.shouldConsume(
                 new EmbeddedCommand(Trigger.ACQUIRE, false, java.util.List.of("say a")), 0));
+    }
+
+    @Test void successfulEmbeddedCommandUseSwingsAndCancels() {
+        KenkokuPlugin plugin = plugin();
+        plugin.getConfig().set("items.embedded-command-allowlist", java.util.List.of("say"));
+        var console = mock(org.bukkit.command.ConsoleCommandSender.class);
+        var server = plugin.getServer();
+        when(server.getConsoleSender()).thenReturn(console);
+        when(server.dispatchCommand(eq(console), eq("say hi"))).thenReturn(true);
+        plugin.onEnable();
+        var player = embeddedPlayer();
+        var event = useEvent(player, embeddedUse(), org.bukkit.inventory.EquipmentSlot.HAND);
+
+        itemTriggerListener(plugin).onUse(event);
+
+        verify(player).swingMainHand();
+        verify(player, never()).swingOffHand();
+        verify(event).setCancelled(true);
+    }
+
+    @Test void allowlistDeniedEmbeddedCommandUseDoesNotSwingButCancels() {
+        KenkokuPlugin plugin = plugin();
+        plugin.getConfig().set("items.embedded-command-allowlist", java.util.List.of());
+        var server = plugin.getServer();
+        when(server.getConsoleSender()).thenReturn(mock(org.bukkit.command.ConsoleCommandSender.class));
+        when(server.dispatchCommand(any(), anyString())).thenReturn(true);
+        plugin.onEnable();
+        var player = embeddedPlayer();
+        var event = useEvent(player, embeddedUse(), org.bukkit.inventory.EquipmentSlot.OFF_HAND);
+
+        itemTriggerListener(plugin).onUse(event);
+
+        verify(player, never()).swingMainHand();
+        verify(player, never()).swingOffHand();
+        verify(event).setCancelled(true);
+        verify(server, never()).dispatchCommand(any(), anyString());
+    }
+
+    @Test void failedEmbeddedCommandUseDoesNotSwingButCancels() {
+        KenkokuPlugin plugin = plugin();
+        plugin.getConfig().set("items.embedded-command-allowlist", java.util.List.of("say"));
+        var console = mock(org.bukkit.command.ConsoleCommandSender.class);
+        var server = plugin.getServer();
+        when(server.getConsoleSender()).thenReturn(console);
+        when(server.dispatchCommand(eq(console), eq("say hi"))).thenReturn(false);
+        plugin.onEnable();
+        var player = embeddedPlayer();
+        var event = useEvent(player, embeddedUse(), org.bukkit.inventory.EquipmentSlot.HAND);
+
+        itemTriggerListener(plugin).onUse(event);
+
+        verify(player, never()).swingMainHand();
+        verify(player, never()).swingOffHand();
+        verify(event).setCancelled(true);
+    }
+
+    private jp.tyokore.kenkoku.presentation.item.ItemTriggerListener itemTriggerListener(KenkokuPlugin plugin) {
+        var captor = org.mockito.ArgumentCaptor.forClass(org.bukkit.event.Listener.class);
+        verify(plugin.getServer().getPluginManager(), atLeastOnce()).registerEvents(captor.capture(), eq(plugin));
+        return captor.getAllValues().stream()
+                .filter(jp.tyokore.kenkoku.presentation.item.ItemTriggerListener.class::isInstance)
+                .map(jp.tyokore.kenkoku.presentation.item.ItemTriggerListener.class::cast)
+                .findFirst().orElseThrow();
+    }
+
+    private org.bukkit.entity.Player embeddedPlayer() {
+        var player = mock(org.bukkit.entity.Player.class);
+        when(player.getUniqueId()).thenReturn(java.util.UUID.randomUUID());
+        when(player.getName()).thenReturn("Alice");
+        return player;
+    }
+
+    private org.bukkit.inventory.ItemStack embeddedUse() {
+        var item = mock(org.bukkit.inventory.ItemStack.class);
+        var meta = mock(org.bukkit.inventory.meta.ItemMeta.class);
+        var data = mock(org.bukkit.persistence.PersistentDataContainer.class);
+        when(item.hasItemMeta()).thenReturn(true);
+        when(item.getItemMeta()).thenReturn(meta);
+        when(meta.getPersistentDataContainer()).thenReturn(data);
+        when(data.get(jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.TRIGGER_KEY,
+                org.bukkit.persistence.PersistentDataType.STRING)).thenReturn("USE");
+        when(data.get(jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.COMMANDS_KEY,
+                org.bukkit.persistence.PersistentDataType.STRING)).thenReturn("say hi");
+        return item;
+    }
+
+    private org.bukkit.event.player.PlayerInteractEvent useEvent(org.bukkit.entity.Player player,
+            org.bukkit.inventory.ItemStack item, org.bukkit.inventory.EquipmentSlot hand) {
+        var event = mock(org.bukkit.event.player.PlayerInteractEvent.class);
+        when(event.getAction()).thenReturn(org.bukkit.event.block.Action.RIGHT_CLICK_AIR);
+        when(event.getPlayer()).thenReturn(player);
+        when(event.getItem()).thenReturn(item);
+        when(event.getHand()).thenReturn(hand);
+        return event;
     }
 
     @Test void logsEffectiveAllowlistFromBundledDefaultsWhenKeyIsMissing() {
