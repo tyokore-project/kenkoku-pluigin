@@ -32,6 +32,17 @@ class AcquisitionTrackerTest {
         assertTrue(tracker.accept(UUID.randomUUID(), first));
     }
 
+    @Test void forgettingAPlayerReleasesTheRememberedItem() {
+        var player = UUID.randomUUID();
+        ItemStack item = item();
+
+        assertTrue(tracker.accept(player, item));
+        assertFalse(tracker.accept(player, item));
+
+        tracker.forget(player);
+        assertTrue(tracker.accept(player, item));
+    }
+
     private static ItemStack item() {
         ItemStack item = mock(ItemStack.class);
         when(item.clone()).thenReturn(item);

@@ -2,6 +2,8 @@ package jp.tyokore.kenkoku;
 
 import java.nio.file.Path;
 import java.util.logging.Logger;
+import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.EmbeddedCommand;
+import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.Trigger;
 import org.bukkit.Server;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.PluginManager;
@@ -38,6 +40,7 @@ class PluginLifecycleTest {
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("knationality");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("countryupdate");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("ptlist");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("krecovery");
         return plugin;
     }
 
@@ -49,6 +52,7 @@ class PluginLifecycleTest {
         verify(plugin.getCommand("ptp")).setExecutor(any());
         verify(plugin.getCommand("pts")).setExecutor(any());
         verify(plugin.getCommand("kbalance")).setExecutor(any(jp.tyokore.kenkoku.presentation.currency.BalanceAdminCommand.class));
+        verify(plugin.getCommand("krecovery")).setExecutor(any(jp.tyokore.kenkoku.presentation.recovery.RecoveryAdminCommand.class));
         verify(plugin.getCommand("npcspawn")).setExecutor(any(jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand.class));
         verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener.class), eq(plugin));
         verify(plugin.getServer().getPluginManager(), never()).disablePlugin(plugin);
@@ -90,6 +94,57 @@ class PluginLifecycleTest {
         verify(plugin.getServer().getPluginManager()).disablePlugin(plugin);
         verify(plugin.getLogger()).log(eq(java.util.logging.Level.SEVERE), anyString(), any(Throwable.class));
         verify(plugin.getCommand("ptp"), never()).setExecutor(any());
+    }
+
+    @Test void consumesOnlyWhenAtLeastOneEmbeddedCommandRan() {
+        var embedded = new EmbeddedCommand(Trigger.ACQUIRE, true, java.util.List.of("say a", "say b"));
+
+        assertTrue(KenkokuPlugin.shouldConsume(embedded, 0));
+        assertTrue(KenkokuPlugin.shouldConsume(embedded, 1));
+        assertFalse(KenkokuPlugin.shouldConsume(embedded, 2));
+        assertFalse(KenkokuPlugin.shouldConsume(
+                new EmbeddedCommand(Trigger.ACQUIRE, false, java.util.List.of("say a")), 0));
+    }
+
+    @Test void logsEffectiveAllowlistFromBundledDefaultsWhenKeyIsMissing() {
+        KenkokuPlugin plugin = plugin();
+        var defaults = new org.bukkit.configuration.file.YamlConfiguration();
+        defaults.set("items.embedded-command-allowlist", java.util.List.of("give", "say"));
+        plugin.getConfig().setDefaults(defaults);
+
+        plugin.onEnable();
+
+        verify(plugin.getLogger()).info(argThat((String message) -> message.contains("Embedded command allowlist")
+                && message.contains("bundled default") && message.contains("give") && message.contains("say")));
+    }
+
+    @Test void logsExplicitEmptyAllowlistAsAllDenied() {
+        KenkokuPlugin plugin = plugin();
+        plugin.getConfig().set("items.embedded-command-allowlist", java.util.List.of());
+
+        plugin.onEnable();
+
+        verify(plugin.getLogger()).info(argThat((String message) -> message.contains("Embedded command allowlist")
+                && message.contains("configured") && message.contains("all commands denied")));
+    }
+
+    @Test void logsPendingRecoveriesFoundAtStartup() throws Exception {
+        var player = java.util.UUID.randomUUID();
+        try (var store = jp.tyokore.kenkoku.infrastructure.storage.JdbcStore.open(directory.resolve("data"))) {
+            new jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery(store).markPending(player, 7, "PROCESSING");
+            new jp.tyokore.kenkoku.infrastructure.currency.BanknoteRecovery(store)
+                    .begin(player, jp.tyokore.kenkoku.infrastructure.currency.BanknoteRecovery.Kind.DEPOSIT, 100);
+        }
+        KenkokuPlugin plugin = plugin();
+        plugin.onEnable();
+
+        verify(plugin.getLogger()).info(argThat((String message) -> message.contains("保留中の復旧待ち")
+                && message.contains("取引 1件") && message.contains("紙幣 1件")));
+        verify(plugin.getLogger()).info(argThat((String message) -> message.contains("保留（取引）")
+                && message.contains(player.toString()) && message.contains("PROCESSING")));
+        verify(plugin.getLogger()).info(argThat((String message) -> message.contains("保留（紙幣）")
+                && message.contains("DEPOSIT") && message.contains("100")));
+        plugin.onDisable();
     }
 
     @Test void readsDefinitionFormatFromMasterDataFallingBackToNpcFormat() {

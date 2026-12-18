@@ -61,10 +61,14 @@ public final class CountryAdminCommand implements CommandExecutor {
                 case "delete" -> {
                     if (args.length != 2) throw new IllegalArgumentException();
                     service.delete(Integer.parseInt(args[1]));
+                    sender.sendMessage("§a国を削除しました。");
+                    return true;
                 }
                 default -> throw new IllegalArgumentException();
             }
             sender.sendMessage("§a国を更新しました。");
+        } catch (NumberFormatException e) {
+            sender.sendMessage("§cID は整数で指定してください。");
         } catch (IllegalArgumentException e) {
             sender.sendMessage("§c" + (e.getMessage() == null
                     ? "使い方: /kcountry <create|rename|delete> <ID> [名前] | /kcountry king <add|remove> <ID> <UUID>"

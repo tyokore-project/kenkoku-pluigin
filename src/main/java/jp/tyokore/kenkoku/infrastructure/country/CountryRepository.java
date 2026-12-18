@@ -32,6 +32,7 @@ public final class CountryRepository {
         this.store = Objects.requireNonNull(store);
         store.execute(connection -> {
             CountrySchema.create(connection);
+            CountrySchema.createHistory(connection);
             return null;
         });
     }
@@ -73,6 +74,51 @@ public final class CountryRepository {
                 statement.executeUpdate();
             }
             return null;
+        });
+    }
+
+    /**
+     * Logically deletes the country in one transaction: every member gets a
+     * history entry and loses the membership before the country is marked
+     * deleted. A failure rolls back all of it. Returns the released members.
+     */
+    public List<UUID> deleteReleasingMembers(int id, long leftAt) throws SQLException {
+        if (id <= 0) throw new IllegalArgumentException("Country ID must be positive");
+        return store.transaction(connection -> {
+            try (var statement = connection.prepareStatement(
+                    "SELECT 1 FROM countries WHERE id = ? AND deleted = 0")) {
+                statement.setInt(1, id);
+                try (var result = statement.executeQuery()) {
+                    if (!result.next()) throw new IllegalArgumentException("存在しない国 ID です: " + id);
+                }
+            }
+            var members = new ArrayList<UUID>();
+            try (var statement = connection.prepareStatement(
+                    "SELECT player_uuid FROM nationalities WHERE country_id = ? ORDER BY player_uuid")) {
+                statement.setInt(1, id);
+                try (var result = statement.executeQuery()) {
+                    while (result.next()) members.add(UUID.fromString(result.getString(1)));
+                }
+            }
+            try (var history = connection.prepareStatement(
+                    "INSERT INTO nationality_history (player_uuid, country_id, left_at) VALUES (?, ?, ?)")) {
+                for (UUID member : members) {
+                    history.setString(1, member.toString());
+                    history.setInt(2, id);
+                    history.setLong(3, leftAt);
+                    history.addBatch();
+                }
+                history.executeBatch();
+            }
+            try (var statement = connection.prepareStatement("DELETE FROM nationalities WHERE country_id = ?")) {
+                statement.setInt(1, id);
+                statement.executeUpdate();
+            }
+            try (var statement = connection.prepareStatement("UPDATE countries SET deleted = 1 WHERE id = ?")) {
+                statement.setInt(1, id);
+                statement.executeUpdate();
+            }
+            return members;
         });
     }
 

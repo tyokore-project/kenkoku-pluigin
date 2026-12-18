@@ -44,6 +44,8 @@ public final class WalletService {
             }
         } catch (SQLException e) {
             // The withdrawal may or may not have committed; the pending entry blocks a retry.
+            logger.log(Level.SEVERE, "Banknote withdrawal outcome is uncertain for " + playerId
+                    + " amount " + amount + "; pending reconciliation", e);
             return WithdrawResult.SAVE_FAILED;
         }
         try {

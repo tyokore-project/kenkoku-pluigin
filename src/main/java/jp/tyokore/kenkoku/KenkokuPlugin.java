@@ -55,14 +55,15 @@ import jp.tyokore.kenkoku.presentation.trade.TradeEventDispatcher;
 import jp.tyokore.kenkoku.application.trade.TradeService;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
 import jp.tyokore.kenkoku.presentation.country.CountryAdminCommand;
+import jp.tyokore.kenkoku.presentation.recovery.RecoveryAdminCommand;
 import jp.tyokore.kenkoku.presentation.country.CountryUpdateCommand;
 import jp.tyokore.kenkoku.presentation.country.NationalityAdminCommand;
 import jp.tyokore.kenkoku.application.country.CountryService;
 import jp.tyokore.kenkoku.infrastructure.country.CountryDefinitionWriter;
-import jp.tyokore.kenkoku.infrastructure.country.NationalityHistoryRepository;
 import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
+import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.EmbeddedCommand;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandExecutor;
 import jp.tyokore.kenkoku.application.item.AcquisitionTracker;
 import jp.tyokore.kenkoku.presentation.item.ItemTriggerListener;
@@ -102,6 +103,7 @@ public class KenkokuPlugin extends JavaPlugin {
             PluginCommand knationality = Objects.requireNonNull(getCommand("knationality"), "Missing command in plugin.yml: knationality");
             PluginCommand countryupdate = Objects.requireNonNull(getCommand("countryupdate"), "Missing command in plugin.yml: countryupdate");
             PluginCommand ptlist = Objects.requireNonNull(getCommand("ptlist"), "Missing command in plugin.yml: ptlist");
+            PluginCommand krecovery = Objects.requireNonNull(getCommand("krecovery"), "Missing command in plugin.yml: krecovery");
             saveDefaultConfig();
             // Definition files are edited on disk, so their folders and examples exist before the first command.
             DefinitionFolders.create(getDataFolder().toPath());
@@ -111,6 +113,7 @@ public class KenkokuPlugin extends JavaPlugin {
             shutdown = new StorageShutdown(store, getLogger());
             tradeRecovery = new TradeRecovery(store);
             banknoteRecovery = new BanknoteRecovery(store);
+            logPendingRecoveries();
             balances = new BalanceRepository(store);
             balanceService = new BalanceService(balances);
             PlayerBalanceListener balanceListener = new PlayerBalanceListener(balances, getLogger());
@@ -136,6 +139,7 @@ public class KenkokuPlugin extends JavaPlugin {
             }
             pts.setExecutor(new PtsCommand(pointRepository));
             kbalance.setExecutor(new BalanceAdminCommand(balances, balanceService, currencySettings, getLogger()));
+            krecovery.setExecutor(new RecoveryAdminCommand(tradeRecovery, banknoteRecovery, getLogger()));
             var npcDefinitions = new NpcDefinitionRepository(store);
             var npcPlacement = new NpcSpawnEggListener(npcDefinitions, new NpcSpawner());
             getServer().getPluginManager().registerEvents(npcPlacement, this);
@@ -180,22 +184,25 @@ public class KenkokuPlugin extends JavaPlugin {
                     itemFactory, merchantTrades, TradeTicket::create, currencySettings,
                     guiSettings, tradeDispatcher, NpcDialog::show), this);
             kembed.setExecutor(new EmbeddedCommandCommand(new EmbeddedCommandEditor()));
-            var embeddedExecutor = new EmbeddedCommandExecutor(getServer(), getLogger(),
-                    Set.copyOf(getConfig().getStringList("items.embedded-command-allowlist")));
+            var allowlist = getConfig().getStringList("items.embedded-command-allowlist");
+            getLogger().info("Embedded command allowlist: "
+                    + (getConfig().isSet("items.embedded-command-allowlist")
+                            ? "configured" : "bundled default (key missing)")
+                    + " " + allowlist + (allowlist.isEmpty() ? " (all commands denied)" : ""));
+            var embeddedExecutor = new EmbeddedCommandExecutor(getServer(), getLogger(), Set.copyOf(allowlist));
             var itemTriggers = new ItemTriggerListener(acquisition -> {
                 var embedded = EmbeddedCommandEditor.read(acquisition.item());
                 if (embedded.isEmpty()) return;
-                embeddedExecutor.execute(acquisition.player(), embedded.get());
-                if (embedded.get().consume()) acquisition.consume().run();
+                int failures = embeddedExecutor.execute(acquisition.player(), embedded.get());
+                if (shouldConsume(embedded.get(), failures)) acquisition.consume().run();
             }, task -> getServer().getScheduler().runTask(this, task),
                     new AcquisitionTracker(getServer()::getCurrentTick));
             getServer().getPluginManager().registerEvents(itemTriggers, this);
             var countryRepository = new CountryRepository(store);
             var nationalityRepository = new NationalityRepository(store);
-            var nationalityHistory = new NationalityHistoryRepository(store);
-            var countryService = new CountryService(countryRepository, nationalityRepository, nationalityHistory);
+            var countryService = new CountryService(countryRepository);
             kcountry.setExecutor(new CountryAdminCommand(countryRepository, countryService));
-            knationality.setExecutor(new NationalityAdminCommand(nationalityRepository, nationalityHistory));
+            knationality.setExecutor(new NationalityAdminCommand(nationalityRepository));
             String definitionFormat = definitionFormat(getConfig());
             kupdate.setExecutor(new KUpdateCommand(npcRefresh, npcReload,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
@@ -230,6 +237,28 @@ public class KenkokuPlugin extends JavaPlugin {
      */
     static String definitionFormat(Configuration config) {
         return config.getString("master-data.format", config.getString("npc.format", "hocon"));
+    }
+
+    /** Removing the item is only meaningful when at least one embedded command actually ran. */
+    static boolean shouldConsume(EmbeddedCommand embedded, int failures) {
+        return embedded.consume() && failures < embedded.commands().size();
+    }
+
+    /** Pending entries block retries until an operator clears them with /krecovery, so surface them at startup. */
+    private void logPendingRecoveries() throws SQLException {
+        var trades = tradeRecovery.pending();
+        var notes = banknoteRecovery.all();
+        if (trades.isEmpty() && notes.isEmpty()) return;
+        getLogger().info("保留中の復旧待ち: 取引 " + trades.size() + "件、紙幣 " + notes.size()
+                + "件（/krecovery list で確認）");
+        for (var pending : trades) {
+            getLogger().info("保留（取引）: player=" + pending.player()
+                    + " tradeId=" + pending.tradeId() + " reason=" + pending.reason());
+        }
+        for (var pending : notes) {
+            getLogger().info("保留（紙幣）: player=" + pending.player()
+                    + " kind=" + pending.kind() + " value=" + pending.value());
+        }
     }
 
     private void closeStorage() {

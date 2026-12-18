@@ -24,15 +24,7 @@ public final class NationalityHistoryRepository {
     public NationalityHistoryRepository(JdbcStore store) throws SQLException {
         this.store = Objects.requireNonNull(store);
         store.execute(connection -> {
-            try (var statement = connection.createStatement()) {
-                statement.executeUpdate("""
-                    CREATE TABLE IF NOT EXISTS nationality_history (
-                        player_uuid VARCHAR(36) NOT NULL,
-                        country_id INTEGER NOT NULL,
-                        left_at BIGINT NOT NULL
-                    )
-                    """);
-            }
+            CountrySchema.createHistory(connection);
             return null;
         });
     }

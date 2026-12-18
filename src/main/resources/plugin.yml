@@ -50,7 +50,7 @@ commands:
 
   kcountry:
     description: Manage countries and their kings
-    usage: /kcountry <create|rename> <ID> <name> | /kcountry king <add|remove> <ID> <UUID>
+    usage: /kcountry <create|rename|delete> <ID> [name] | /kcountry king <add|remove> <ID> <UUID>
     permission: kenkoku.country.admin
 
   countryupdate:
@@ -62,6 +62,11 @@ commands:
     description: Set or clear a player's country membership
     usage: /knationality <set|leave> <UUID> [country ID]
     permission: kenkoku.country.admin
+
+  krecovery:
+    description: List or manually clear pending trade and banknote recoveries
+    usage: /krecovery list | /krecovery trade <UUID> <trade ID> | /krecovery banknote <UUID> <DEPOSIT|WITHDRAWAL> <value>
+    permission: kenkoku.recovery.admin
 
 permissions:
   kenkoku.balance.admin:
@@ -78,4 +83,7 @@ permissions:
     default: op
   kenkoku.point.admin:
     description: Manage teleport points
+    default: op
+  kenkoku.recovery.admin:
+    description: List and clear pending trade and banknote recoveries
     default: op

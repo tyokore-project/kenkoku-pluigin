@@ -15,6 +15,7 @@ public final class NationalityRepository {
     public NationalityRepository(JdbcStore store) throws SQLException {
         this.store = Objects.requireNonNull(store);
         store.execute(connection -> {
+            CountrySchema.createHistory(connection);
             try (var statement = connection.createStatement()) {
                 statement.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS nationalities (
@@ -53,6 +54,37 @@ public final class NationalityRepository {
     public void leave(UUID player) throws SQLException {
         Objects.requireNonNull(player);
         store.execute(connection -> {
+            try (var statement = connection.prepareStatement("DELETE FROM nationalities WHERE player_uuid = ?")) {
+                statement.setString(1, player.toString());
+                statement.executeUpdate();
+            }
+            return null;
+        });
+    }
+
+    /**
+     * Leaves the current country and records that membership in the history
+     * in one transaction. Does nothing when the player has no membership.
+     */
+    public void leaveRecordingHistory(UUID player, long leftAt) throws SQLException {
+        Objects.requireNonNull(player);
+        store.transaction(connection -> {
+            Integer countryId = null;
+            try (var statement = connection.prepareStatement(
+                    "SELECT country_id FROM nationalities WHERE player_uuid = ?")) {
+                statement.setString(1, player.toString());
+                try (var result = statement.executeQuery()) {
+                    if (result.next()) countryId = result.getInt(1);
+                }
+            }
+            if (countryId == null) return null;
+            try (var statement = connection.prepareStatement(
+                    "INSERT INTO nationality_history (player_uuid, country_id, left_at) VALUES (?, ?, ?)")) {
+                statement.setString(1, player.toString());
+                statement.setInt(2, countryId);
+                statement.setLong(3, leftAt);
+                statement.executeUpdate();
+            }
             try (var statement = connection.prepareStatement("DELETE FROM nationalities WHERE player_uuid = ?")) {
                 statement.setString(1, player.toString());
                 statement.executeUpdate();

@@ -157,6 +157,21 @@ class ItemTriggerListenerTest {
         verify(dropped, never()).remove();
     }
 
+    @Test void quittingReleasesThePlayersRememberedItem() {
+        ItemStack item = embedded(Trigger.ACQUIRE);
+        when(item.isSimilar(item)).thenReturn(true);
+        listener.onInventoryClick(click(InventoryAction.PICKUP_ALL, item, null));
+        listener.onInventoryClick(click(InventoryAction.PICKUP_ALL, item, null));
+        assertEquals(1, received.size());
+
+        var quit = mock(org.bukkit.event.player.PlayerQuitEvent.class);
+        when(quit.getPlayer()).thenReturn(player);
+        listener.onQuit(quit);
+
+        listener.onInventoryClick(click(InventoryAction.PICKUP_ALL, item, null));
+        assertEquals(2, received.size());
+    }
+
     @Test void ignoresItemsWithoutEmbeddedCommands() {
         listener.acquired(player, mock(ItemStack.class));
         assertTrue(received.isEmpty());
