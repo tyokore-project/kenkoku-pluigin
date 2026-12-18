@@ -1,18 +1,50 @@
 package jp.tyokore.kenkoku.presentation.npc;
 
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
 /** Gives the NPC spawn egg or places the NPC where the player looks. */
-public final class NpcSpawnCommand implements CommandExecutor {
+public final class NpcSpawnCommand implements CommandExecutor, TabCompleter {
     private final NpcSpawnEggListener placement;
+    private final NpcDefinitionRepository definitions;
 
     public NpcSpawnCommand(NpcSpawnEggListener placement) {
+        this(placement, null);
+    }
+
+    public NpcSpawnCommand(NpcSpawnEggListener placement, NpcDefinitionRepository definitions) {
         this.placement = placement;
+        this.definitions = definitions;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(NpcSpawnEggListener.PERMISSION)) return List.of();
+        try {
+            return switch (args.length) {
+                case 1 -> CommandCompletions.filter(List.of("egg", "place"), args[0]);
+                case 2 -> definitions == null ? List.of() : npcIds(args[1]);
+                default -> List.of();
+            };
+        } catch (SQLException e) {
+            return List.of();
+        }
+    }
+
+    private List<String> npcIds(String prefix) throws SQLException {
+        var ids = new ArrayList<String>();
+        for (int id : definitions.npcIds()) ids.add(String.valueOf(id));
+        return CommandCompletions.filter(ids, prefix);
     }
 
     @Override

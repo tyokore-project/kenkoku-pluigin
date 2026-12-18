@@ -1,18 +1,22 @@
 package jp.tyokore.kenkoku.presentation.point;
 
 import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 import jp.tyokore.kenkoku.application.point.TeleportService;
 import jp.tyokore.kenkoku.domain.point.TeleportPoint;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
+import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
-public final class PtpCommand implements CommandExecutor {
+public final class PtpCommand implements CommandExecutor, TabCompleter {
 
     private final TeleportPointRepository points;
     private final TeleportService teleports;
@@ -20,6 +24,27 @@ public final class PtpCommand implements CommandExecutor {
     public PtpCommand(TeleportPointRepository points, TeleportService teleports) {
         this.points = points;
         this.teleports = teleports;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        try {
+            return switch (args.length) {
+                case 1 -> CommandCompletions.filter(pointNames(), args[0]);
+                // Fee and target are operator-only (see TeleportArguments).
+                case 3 -> sender.hasPermission(TeleportArguments.PERMISSION)
+                        ? CommandCompletions.onlinePlayers(args[2]) : List.of();
+                default -> List.of();
+            };
+        } catch (SQLException e) {
+            return List.of();
+        }
+    }
+
+    private List<String> pointNames() throws SQLException {
+        var names = new ArrayList<String>();
+        for (var stored : points.all()) names.add(stored.point().name());
+        return names;
     }
 
     @Override
@@ -31,10 +56,7 @@ public final class PtpCommand implements CommandExecutor {
         try {
             var parsed = TeleportArguments.parse(sender, args, points);
             Player target = player;
-            if (parsed.target() != null) {
-                target = Bukkit.getPlayerExact(parsed.target());
-                if (target == null) throw new IllegalArgumentException("対象プレイヤーがいません: " + parsed.target());
-            }
+            if (parsed.target() != null) target = resolveTarget(sender, parsed.target());
             var point = parsed.point().point();
             sender.sendMessage(message(
                     teleports.teleport(target, point, location(point), parsed.fee()), parsed.fee()));
@@ -45,6 +67,22 @@ public final class PtpCommand implements CommandExecutor {
             sender.sendMessage("§cポイントの取得に失敗しました。");
         }
         return true;
+    }
+
+    /** Resolves a player name or a selector that matches exactly one player. */
+    static Player resolveTarget(CommandSender sender, String target) {
+        if (target.startsWith("@")) {
+            var players = Bukkit.selectEntities(sender, target).stream()
+                    .filter(Player.class::isInstance)
+                    .map(Player.class::cast)
+                    .toList();
+            if (players.isEmpty()) throw new IllegalArgumentException("対象プレイヤーがいません: " + target);
+            if (players.size() > 1) throw new IllegalArgumentException("対象は1人だけ指定してください: " + target);
+            return players.get(0);
+        }
+        Player player = Bukkit.getPlayerExact(target);
+        if (player == null) throw new IllegalArgumentException("対象プレイヤーがいません: " + target);
+        return player;
     }
 
     public static Location location(TeleportPoint point) {

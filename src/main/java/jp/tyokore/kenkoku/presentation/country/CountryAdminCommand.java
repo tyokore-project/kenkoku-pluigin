@@ -10,9 +10,11 @@ import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
 
 /** Operator management of countries and their kings. Player invitation UIs are out of the first release. */
-public final class CountryAdminCommand implements CommandExecutor {
+public final class CountryAdminCommand implements CommandExecutor, TabCompleter {
     public static final String PERMISSION = "kenkoku.country.admin";
 
     private final CountryRepository countries;
@@ -21,6 +23,30 @@ public final class CountryAdminCommand implements CommandExecutor {
     public CountryAdminCommand(CountryRepository countries, CountryService service) {
         this.countries = countries;
         this.service = service;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(PERMISSION)) return List.of();
+        try {
+            return switch (args.length) {
+                case 1 -> CommandCompletions.filter(List.of("create", "rename", "delete", "king"), args[0]);
+                case 2 -> args[0].equals("king")
+                        ? CommandCompletions.filter(List.of("add", "remove"), args[1])
+                        : (args[0].equals("rename") || args[0].equals("delete")) ? countryIds(args[1]) : List.of();
+                case 3 -> args[0].equals("king") ? countryIds(args[2]) : List.of();
+                case 4 -> args[0].equals("king") ? CommandCompletions.onlinePlayerIds(args[3]) : List.of();
+                default -> List.of();
+            };
+        } catch (SQLException e) {
+            return List.of();
+        }
+    }
+
+    private List<String> countryIds(String prefix) throws SQLException {
+        var ids = new ArrayList<String>();
+        for (var country : countries.all()) ids.add(String.valueOf(country.id()));
+        return CommandCompletions.filter(ids, prefix);
     }
 
     @Override

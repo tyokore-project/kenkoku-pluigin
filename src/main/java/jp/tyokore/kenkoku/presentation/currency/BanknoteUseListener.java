@@ -46,8 +46,17 @@ public final class BanknoteUseListener implements Listener {
         }
         if (use.result() != DepositResult.DEPOSITED) return;
         event.setCancelled(true);
+        swing(event);
         item.setAmount(item.getAmount() - 1);
         service.confirm(event.getPlayer().getUniqueId());
         event.getPlayer().sendActionBar(Component.text("入金: " + use.value()));
+    }
+
+    private static void swing(PlayerInteractEvent event) {
+        if (event.getHand() == org.bukkit.inventory.EquipmentSlot.OFF_HAND) {
+            event.getPlayer().swingOffHand();
+        } else {
+            event.getPlayer().swingMainHand();
+        }
     }
 }

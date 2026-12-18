@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Map;
 import jp.tyokore.kenkoku.domain.item.OriginalItemDefinitions.Definition;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
@@ -30,18 +32,24 @@ class OriginalItemFactoryTest {
         OriginalItemFactory.apply(item, definition);
 
         verify(meta).displayName(Component.text("鉱夫のポテト"));
-        verify(meta).lore(List.of(OriginalItemFactory.loreLine("説明")));
+        verify(meta).lore(List.of(Component.text("")
+                .color(NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false)
+                .append(Component.text("説明"))));
         verify(data).set(eq(NamespacedKey.fromString("kenkoku:custom")), eq(PersistentDataType.STRING), eq("value"));
         verify(data).set(eq(ItemIdentity.KEY), eq(PersistentDataType.STRING), eq("miner_potato"));
         verify(item, atLeastOnce()).setItemMeta(meta);
     }
 
     @Test void rendersKeyTokensAsKeybinds() {
-        var expected = Component.text("").append(Component.keybind("key.sneak")).append(Component.text("+"))
+        var expected = Component.text("")
+                .color(NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false)
+                .append(Component.keybind("key.sneak")).append(Component.text("+"))
                 .append(Component.keybind("key.use")).append(Component.text(" で変更"));
 
         assertEquals(expected, OriginalItemFactory.loreLine("[key.sneak]+[key.use] で変更"));
-        assertEquals(Component.text("").append(Component.text("そのまま")),
+        assertEquals(Component.text("")
+                        .color(NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false)
+                        .append(Component.text("そのまま")),
                 OriginalItemFactory.loreLine("そのまま"));
     }
 

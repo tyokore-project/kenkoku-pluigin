@@ -2,8 +2,14 @@ package jp.tyokore.kenkoku.presentation.currency;
 
 import java.util.OptionalLong;
 import java.util.UUID;
+import jp.tyokore.kenkoku.application.currency.WalletService;
+import jp.tyokore.kenkoku.application.currency.WalletService.WithdrawResult;
 import jp.tyokore.kenkoku.infrastructure.item.ItemIdentity;
 import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -13,8 +19,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class WalletAmountTest {
-    private final WalletUseListener listener = new WalletUseListener(
-            mock(jp.tyokore.kenkoku.application.currency.WalletService.class));
+    private final WalletService wallets = mock(WalletService.class);
+    private final WalletUseListener listener = new WalletUseListener(wallets);
     private final UUID player = UUID.randomUUID();
 
     @Test void cyclesAllStagesAndWraps() {
@@ -33,6 +39,70 @@ class WalletAmountTest {
         assertTrue(listener.use(player, wallet, false).isEmpty());
         assertTrue(listener.use(player, mock(ItemStack.class), true).isEmpty());
         assertEquals(1, listener.amount(player));
+    }
+
+    @Test void sneakingWalletUseSwingsTheMainHand() {
+        var viewer = mock(Player.class);
+        when(viewer.isSneaking()).thenReturn(true);
+
+        listener.onInteract(interact(viewer, wallet(), EquipmentSlot.HAND));
+
+        verify(viewer).swingMainHand();
+        verify(viewer, never()).swingOffHand();
+    }
+
+    @Test void sneakingWalletUseSwingsTheOffHand() {
+        var viewer = mock(Player.class);
+        when(viewer.isSneaking()).thenReturn(true);
+
+        listener.onInteract(interact(viewer, wallet(), EquipmentSlot.OFF_HAND));
+
+        verify(viewer).swingOffHand();
+        verify(viewer, never()).swingMainHand();
+    }
+
+    @Test void withdrawingSwingsTheMainHand() {
+        var viewer = mock(Player.class);
+        when(wallets.withdraw(viewer, 1L)).thenReturn(WithdrawResult.WITHDRAWN);
+
+        listener.onInteract(interact(viewer, wallet(), EquipmentSlot.HAND));
+
+        verify(viewer).swingMainHand();
+        verify(viewer, never()).swingOffHand();
+    }
+
+    @Test void failedWithdrawalSwingsNeitherHand() {
+        for (var result : WithdrawResult.values()) {
+            if (result == WithdrawResult.WITHDRAWN) continue;
+            for (var hand : java.util.List.of(EquipmentSlot.HAND, EquipmentSlot.OFF_HAND)) {
+                var viewer = mock(Player.class);
+                when(wallets.withdraw(viewer, 1L)).thenReturn(result);
+
+                listener.onInteract(interact(viewer, wallet(), hand));
+
+                verify(viewer, never()).swingMainHand();
+                verify(viewer, never()).swingOffHand();
+            }
+        }
+    }
+
+    @Test void exceptionalWithdrawalSwingsNeitherHand() {
+        var viewer = mock(Player.class);
+        when(wallets.withdraw(viewer, 1L)).thenThrow(new IllegalArgumentException());
+
+        listener.onInteract(interact(viewer, wallet(), EquipmentSlot.HAND));
+
+        verify(viewer, never()).swingMainHand();
+        verify(viewer, never()).swingOffHand();
+    }
+
+    private static PlayerInteractEvent interact(Player player, ItemStack item, EquipmentSlot hand) {
+        var event = mock(PlayerInteractEvent.class);
+        when(event.getAction()).thenReturn(Action.RIGHT_CLICK_AIR);
+        when(event.getPlayer()).thenReturn(player);
+        when(event.getItem()).thenReturn(item);
+        when(event.getHand()).thenReturn(hand);
+        return event;
     }
 
     private static ItemStack wallet() {

@@ -35,6 +35,7 @@ public final class WalletUseListener implements Listener {
             var amount = use(player.getUniqueId(), event.getItem(), true);
             if (amount.isEmpty()) return;
             event.setCancelled(true);
+            swing(event);
             player.sendActionBar(Component.text("引き出し額: " + amount.getAsLong()));
             return;
         }
@@ -42,13 +43,24 @@ public final class WalletUseListener implements Listener {
         event.setCancelled(true);
         try {
             switch (wallets.withdraw(player, amount(player.getUniqueId()))) {
-                case WITHDRAWN -> player.sendMessage(Component.text("紙幣を引き出しました"));
+                case WITHDRAWN -> {
+                    swing(event);
+                    player.sendMessage(Component.text("紙幣を引き出しました"));
+                }
                 case INSUFFICIENT_BALANCE -> player.sendMessage(Component.text("残高が不足しています"));
                 case SAVE_FAILED, DELIVERY_FAILED -> player.sendMessage(Component.text("引き出しに失敗しました。運営に連絡してください"));
                 case PENDING_RECOVERY -> player.sendMessage(Component.text("前回の紙幣処理が未確定のため実行できません。運営に連絡してください"));
             }
         } catch (IllegalArgumentException e) {
             player.sendMessage(Component.text("引き出しに失敗しました"));
+        }
+    }
+
+    private static void swing(PlayerInteractEvent event) {
+        if (event.getHand() == org.bukkit.inventory.EquipmentSlot.OFF_HAND) {
+            event.getPlayer().swingOffHand();
+        } else {
+            event.getPlayer().swingMainHand();
         }
     }
 

@@ -29,6 +29,26 @@ class BanknoteUseListenerTest {
         assertTrue(message.contains("運営に連絡"), message);
         verify(event.event(), never()).setCancelled(anyBoolean());
         verify(service, never()).confirm(any());
+        verify(player, never()).swingMainHand();
+        verify(player, never()).swingOffHand();
+    }
+
+    @Test void swingsTheMainHandAfterADeposit() {
+        var event = event(DepositResult.DEPOSITED, org.bukkit.inventory.EquipmentSlot.HAND);
+
+        new BanknoteUseListener(service, () -> 1).onInteract(event.event());
+
+        verify(player).swingMainHand();
+        verify(player, never()).swingOffHand();
+    }
+
+    @Test void swingsTheOffHandAfterADeposit() {
+        var event = event(DepositResult.DEPOSITED, org.bukkit.inventory.EquipmentSlot.OFF_HAND);
+
+        new BanknoteUseListener(service, () -> 1).onInteract(event.event());
+
+        verify(player).swingOffHand();
+        verify(player, never()).swingMainHand();
     }
 
     @Test void pendingRecoveryMentionsThePreviousBanknoteOperation() {
@@ -42,6 +62,10 @@ class BanknoteUseListenerTest {
     private record Fixture(PlayerInteractEvent event) {}
 
     private Fixture event(DepositResult result) {
+        return event(result, org.bukkit.inventory.EquipmentSlot.HAND);
+    }
+
+    private Fixture event(DepositResult result, org.bukkit.inventory.EquipmentSlot hand) {
         ItemStack item = mock(ItemStack.class);
         when(item.getType()).thenReturn(BanknoteFactory.MATERIAL);
         when(player.getUniqueId()).thenReturn(id);
@@ -50,6 +74,7 @@ class BanknoteUseListenerTest {
         when(event.getAction()).thenReturn(Action.RIGHT_CLICK_AIR);
         when(event.getItem()).thenReturn(item);
         when(event.getPlayer()).thenReturn(player);
+        when(event.getHand()).thenReturn(hand);
         return new Fixture(event);
     }
 

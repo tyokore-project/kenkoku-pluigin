@@ -3,6 +3,7 @@ package jp.tyokore.kenkoku.presentation.item;
 import io.papermc.paper.event.player.PlayerInventorySlotChangeEvent;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import jp.tyokore.kenkoku.application.item.AcquisitionTracker;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.Trigger;
@@ -33,15 +34,19 @@ public final class ItemTriggerListener implements Listener {
         }
     }
 
-    private final Consumer<Acquisition> handler;
+    /** Trigger matched and the handler ran; {@code FAILED} also matched, but nothing ran successfully. */
+    private enum FireResult { NO_MATCH, FAILED, SUCCEEDED }
+
+    private final Predicate<Acquisition> handler;
     private final Consumer<Runnable> later;
     private final AcquisitionTracker tracker;
 
     /**
-     * {@code later} runs a task after the current event, such as on the next tick.
-     * {@code tracker} suppresses the legacy acquire duplicate from cursor clicks.
+     * The handler returns whether execution succeeded; {@code later} runs a task
+     * after the current event, such as on the next tick. {@code tracker} suppresses
+     * the legacy acquire duplicate from cursor clicks.
      */
-    public ItemTriggerListener(Consumer<Acquisition> handler, Consumer<Runnable> later, AcquisitionTracker tracker) {
+    public ItemTriggerListener(Predicate<Acquisition> handler, Consumer<Runnable> later, AcquisitionTracker tracker) {
         this.handler = Objects.requireNonNull(handler);
         this.later = Objects.requireNonNull(later);
         this.tracker = Objects.requireNonNull(tracker);
@@ -97,7 +102,19 @@ public final class ItemTriggerListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onUse(PlayerInteractEvent event) {
         if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) return;
-        if (fire(event.getPlayer(), event.getItem(), Trigger.USE)) event.setCancelled(true);
+        var result = fire(event.getPlayer(), event.getItem(), Trigger.USE);
+        if (result == FireResult.NO_MATCH) return;
+        event.setCancelled(true);
+        if (result == FireResult.SUCCEEDED) swing(event);
+    }
+
+    /** The vanilla use animation, so a successful trigger feels used. */
+    private static void swing(PlayerInteractEvent event) {
+        if (event.getHand() == org.bukkit.inventory.EquipmentSlot.OFF_HAND) {
+            event.getPlayer().swingOffHand();
+        } else {
+            event.getPlayer().swingMainHand();
+        }
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -117,31 +134,29 @@ public final class ItemTriggerListener implements Listener {
                 () -> removeOne(event.getItemDrop()));
     }
 
-    private boolean fire(Player player, ItemStack item, Trigger trigger) {
+    private FireResult fire(Player player, ItemStack item, Trigger trigger) {
         return fire(player, item, trigger, () -> remove(player, item));
     }
 
     /** For events that may satisfy two triggers, such as a pickup satisfying PICKUP or ACQUIRE. */
-    private boolean fire(Player player, ItemStack item, Trigger first, Trigger second) {
+    private FireResult fire(Player player, ItemStack item, Trigger first, Trigger second) {
         return fire(player, item, first, second, () -> remove(player, item));
     }
 
-    private boolean fire(Player player, ItemStack item, Trigger first, Trigger second, Runnable consume) {
-        if (player == null || item == null) return false;
+    private FireResult fire(Player player, ItemStack item, Trigger first, Trigger second, Runnable consume) {
+        if (player == null || item == null) return FireResult.NO_MATCH;
         var embedded = read(item);
-        if (embedded.isEmpty()) return false;
+        if (embedded.isEmpty()) return FireResult.NO_MATCH;
         var triggers = embedded.get().triggers();
-        if (!triggers.contains(first) && !triggers.contains(second)) return false;
-        handler.accept(new Acquisition(player, item, consume));
-        return true;
+        if (!triggers.contains(first) && !triggers.contains(second)) return FireResult.NO_MATCH;
+        return handler.test(new Acquisition(player, item, consume)) ? FireResult.SUCCEEDED : FireResult.FAILED;
     }
 
-    private boolean fire(Player player, ItemStack item, Trigger trigger, Runnable consume) {
-        if (player == null || item == null) return false;
+    private FireResult fire(Player player, ItemStack item, Trigger trigger, Runnable consume) {
+        if (player == null || item == null) return FireResult.NO_MATCH;
         var embedded = read(item);
-        if (embedded.isEmpty() || !embedded.get().triggers().contains(trigger)) return false;
-        handler.accept(new Acquisition(player, item, consume));
-        return true;
+        if (embedded.isEmpty() || !embedded.get().triggers().contains(trigger)) return FireResult.NO_MATCH;
+        return handler.test(new Acquisition(player, item, consume)) ? FireResult.SUCCEEDED : FireResult.FAILED;
     }
 
     /** A damaged item must not break every inventory event of the player holding it. */

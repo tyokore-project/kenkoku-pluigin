@@ -3,6 +3,8 @@ package jp.tyokore.kenkoku.infrastructure.currency;
 import java.util.List;
 import jp.tyokore.kenkoku.infrastructure.item.ItemIdentity;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -23,7 +25,9 @@ class BanknoteFactoryTest {
         notes.apply(note, 250);
 
         verify(meta).displayName(Component.text("共通通貨:250 G"));
-        verify(meta).lore(List.of(jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory.loreLine("[key.use] で入金")));
+        verify(meta).lore(List.of(Component.text("")
+                .color(NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false)
+                .append(Component.text("右クリック / タップで入金"))));
         verify(data).set(eq(BanknoteFactory.VALUE_KEY), eq(PersistentDataType.LONG), eq(250L));
         verify(data).set(eq(ItemIdentity.KEY), eq(PersistentDataType.STRING), eq("banknote"));
     }
@@ -31,7 +35,9 @@ class BanknoteFactoryTest {
     @Test void usesAnotherConfiguredUnit() {
         ItemStack note = note();
         new BanknoteFactory(new CurrencySettings("建国コイン", "枚")).apply(note, 3);
-        verify(note.getItemMeta()).lore(List.of(jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory.loreLine("[key.use] で入金")));
+        verify(note.getItemMeta()).lore(List.of(Component.text("")
+                .color(NamedTextColor.WHITE).decoration(TextDecoration.ITALIC, false)
+                .append(Component.text("右クリック / タップで入金"))));
     }
 
     @Test void rejectsNonPositiveValues() {

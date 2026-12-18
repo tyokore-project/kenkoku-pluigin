@@ -8,13 +8,17 @@ import org.bukkit.inventory.ItemStack;
 import jp.tyokore.kenkoku.infrastructure.item.ItemDelivery;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory;
 import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
+import java.util.ArrayList;
+import java.util.List;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
+import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
 
 /** Gives original items by identifier, like the vanilla give command. */
-public final class OriginalItemGiveCommand implements CommandExecutor {
+public final class OriginalItemGiveCommand implements CommandExecutor, TabCompleter {
     public static final String PERMISSION = "kenkoku.item.admin";
 
     private final OriginalItemRepository items;
@@ -23,6 +27,27 @@ public final class OriginalItemGiveCommand implements CommandExecutor {
     public OriginalItemGiveCommand(OriginalItemRepository items, OriginalItemFactory factory) {
         this.items = items;
         this.factory = factory;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(PERMISSION)) return List.of();
+        try {
+            return switch (args.length) {
+                // The executor accepts a player name or @s only, not other selectors.
+                case 1 -> CommandCompletions.players(CommandCompletions.onlinePlayerNames(), List.of("@s"), args[0]);
+                case 2 -> identifiers(args[1]);
+                default -> List.of();
+            };
+        } catch (SQLException e) {
+            return List.of();
+        }
+    }
+
+    private List<String> identifiers(String prefix) throws SQLException {
+        var ids = new ArrayList<String>();
+        for (var definition : items.all().definitions()) ids.add(definition.identifier());
+        return CommandCompletions.filter(ids, prefix);
     }
 
     @Override

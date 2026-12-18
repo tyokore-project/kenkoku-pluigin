@@ -31,7 +31,8 @@ public final class BanknoteFactory {
         var meta = note.getItemMeta();
         if (meta == null) throw new IllegalArgumentException("Item does not support metadata");
         meta.displayName(Component.text(currency.name() + ":" + currency.display(value)));
-        meta.lore(List.of(jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory.loreLine("[key.use] で入金")));
+        // A fixed text reads the same on Java and Bedrock, where keybinds do not.
+        meta.lore(List.of(jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory.loreLine("右クリック / タップで入金")));
         meta.getPersistentDataContainer().set(VALUE_KEY, PersistentDataType.LONG, value);
         if (!note.setItemMeta(meta)) throw new IllegalArgumentException("Item rejected metadata");
         ItemIdentity.set(note, IDENTIFIER);

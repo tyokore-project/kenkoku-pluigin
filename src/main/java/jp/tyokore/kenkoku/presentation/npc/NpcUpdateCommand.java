@@ -5,12 +5,14 @@ import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.stream.Collectors;
 import jp.tyokore.kenkoku.application.npc.NpcRefreshService;
+import java.util.List;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 
 /** Runs one NPC update: definition files into the database, then every placed NPC is replaced. */
-public final class NpcUpdateCommand implements CommandExecutor {
+public final class NpcUpdateCommand implements CommandExecutor, TabCompleter {
     private final NpcRefreshService service;
     private final Path npcDirectory;
     private final Path tradeDirectory;
@@ -21,6 +23,12 @@ public final class NpcUpdateCommand implements CommandExecutor {
         this.npcDirectory = npcDirectory;
         this.tradeDirectory = tradeDirectory;
         this.format = format;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        // No arguments: the executor ignores any given args, so nothing to complete.
+        return List.of();
     }
 
     @Override

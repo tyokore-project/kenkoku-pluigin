@@ -4,15 +4,18 @@ import java.sql.SQLException;
 import java.util.UUID;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.List;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
 import jp.tyokore.kenkoku.domain.currency.AmountValidator;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
 import jp.tyokore.kenkoku.application.currency.BalanceService;
 import jp.tyokore.kenkoku.infrastructure.currency.CurrencySettings;
 
-public final class BalanceAdminCommand implements CommandExecutor {
+public final class BalanceAdminCommand implements CommandExecutor, TabCompleter {
     private final BalanceRepository balances;
     private final BalanceService service;
     private final CurrencySettings currency;
@@ -23,6 +26,17 @@ public final class BalanceAdminCommand implements CommandExecutor {
         this.service = service;
         this.currency = currency;
         this.logger = logger;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission("kenkoku.balance.admin")) return List.of();
+        // The executor parses a UUID, so player names/selectors would not run.
+        return switch (args.length) {
+            case 1 -> CommandCompletions.filter(List.of("get", "set", "add", "take"), args[0]);
+            case 2 -> CommandCompletions.onlinePlayerIds(args[1]);
+            default -> List.of();
+        };
     }
 
     @Override

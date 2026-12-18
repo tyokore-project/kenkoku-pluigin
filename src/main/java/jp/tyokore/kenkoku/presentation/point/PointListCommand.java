@@ -2,19 +2,27 @@ package jp.tyokore.kenkoku.presentation.point;
 
 import java.sql.SQLException;
 import jp.tyokore.kenkoku.application.point.PointListService;
+import java.util.List;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
 /** Text list of nearby points; the chest GUI is a Skript script. */
-public final class PointListCommand implements CommandExecutor {
+public final class PointListCommand implements CommandExecutor, TabCompleter {
     public static final double DEFAULT_RADIUS = 50;
 
     private final PointListService service;
 
     public PointListCommand(PointListService service) {
         this.service = service;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        // Only an optional numeric radius; nothing to complete.
+        return List.of();
     }
 
     @Override
