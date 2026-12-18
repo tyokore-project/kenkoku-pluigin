@@ -1,7 +1,6 @@
 package jp.tyokore.kenkoku.infrastructure.country;
 
 import java.nio.file.Path;
-import java.sql.SQLException;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -39,10 +38,14 @@ class NationalityRepositoryTest {
         }
     }
 
-    @Test void rejectsUnregisteredCountries() throws Exception {
+    @Test void rejectsUnregisteredAndDeletedCountries() throws Exception {
         try (var store = JdbcStore.open(directory)) {
+            var countries = new CountryRepository(store);
+            countries.save(new Country(1, "建国", List.of()));
+            countries.delete(1);
             var nationalities = new NationalityRepository(store);
-            assertThrows(SQLException.class, () -> nationalities.assign(UUID.randomUUID(), 9));
+            assertThrows(IllegalArgumentException.class, () -> nationalities.assign(UUID.randomUUID(), 9));
+            assertThrows(IllegalArgumentException.class, () -> nationalities.assign(UUID.randomUUID(), 1));
             assertThrows(IllegalArgumentException.class, () -> nationalities.assign(UUID.randomUUID(), 0));
         }
     }

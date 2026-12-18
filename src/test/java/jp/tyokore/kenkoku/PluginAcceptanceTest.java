@@ -86,7 +86,9 @@ class PluginAcceptanceTest {
             ItemStack note = stack();
             when(notes.create(40)).thenReturn(note);
             assertEquals(WalletService.WithdrawResult.WITHDRAWN,
-                    new WalletService(balances, notes).withdraw(player, 40));
+                    new WalletService(balances, notes,
+                            new jp.tyokore.kenkoku.infrastructure.currency.BanknoteRecovery(store),
+                            mock(java.util.logging.Logger.class)).withdraw(player, 40));
             assertEquals(60, balances.get(playerId));
 
             var countries = new CountryRepository(store);

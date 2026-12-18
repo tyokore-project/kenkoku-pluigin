@@ -122,7 +122,7 @@ public final class ItemTriggerListener implements Listener {
 
     private boolean fire(Player player, ItemStack item, Trigger first, Trigger second, Runnable consume) {
         if (player == null || item == null) return false;
-        var embedded = EmbeddedCommandEditor.read(item);
+        var embedded = read(item);
         if (embedded.isEmpty()) return false;
         var triggers = embedded.get().triggers();
         if (!triggers.contains(first) && !triggers.contains(second)) return false;
@@ -132,10 +132,19 @@ public final class ItemTriggerListener implements Listener {
 
     private boolean fire(Player player, ItemStack item, Trigger trigger, Runnable consume) {
         if (player == null || item == null) return false;
-        var embedded = EmbeddedCommandEditor.read(item);
+        var embedded = read(item);
         if (embedded.isEmpty() || !embedded.get().triggers().contains(trigger)) return false;
         handler.accept(new Acquisition(player, item, consume));
         return true;
+    }
+
+    /** A damaged item must not break every inventory event of the player holding it. */
+    private static java.util.Optional<EmbeddedCommandEditor.EmbeddedCommand> read(ItemStack item) {
+        try {
+            return EmbeddedCommandEditor.read(item);
+        } catch (IllegalArgumentException broken) {
+            return java.util.Optional.empty();
+        }
     }
 
     /** Takes one item, not the whole stack, from the cursor first or else the inventory. */

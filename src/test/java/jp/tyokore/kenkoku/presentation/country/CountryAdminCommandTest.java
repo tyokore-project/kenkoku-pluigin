@@ -3,6 +3,7 @@ package jp.tyokore.kenkoku.presentation.country;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import jp.tyokore.kenkoku.application.country.CountryService;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
 import org.bukkit.command.CommandSender;
@@ -13,8 +14,18 @@ import static org.mockito.Mockito.*;
 
 class CountryAdminCommandTest {
     private final CountryRepository countries = mock(CountryRepository.class);
-    private final CountryAdminCommand command = new CountryAdminCommand(countries);
+    private final CountryService service = mock(CountryService.class);
+    private final CountryAdminCommand command = new CountryAdminCommand(countries, service);
     private final CommandSender sender = mock(CommandSender.class);
+
+    @Test void deletesACountryThroughTheService() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+
+        command.onCommand(sender, null, "kcountry", new String[] {"delete", "1"});
+
+        verify(service).delete(1);
+        verify(sender).sendMessage(contains("更新"));
+    }
 
     @Test void requiresPermission() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(false);

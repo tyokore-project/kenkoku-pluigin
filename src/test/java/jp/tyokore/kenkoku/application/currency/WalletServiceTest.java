@@ -3,9 +3,12 @@ package jp.tyokore.kenkoku.application.currency;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import jp.tyokore.kenkoku.application.currency.WalletService.WithdrawResult;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
+import jp.tyokore.kenkoku.infrastructure.currency.BanknoteRecovery;
 import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -24,6 +27,7 @@ class WalletServiceTest {
     private final BanknoteFactory notes = mock(BanknoteFactory.class);
     private final ItemStack note = mock(ItemStack.class);
     private final Player player = mock(Player.class);
+    private final Logger logger = mock(Logger.class);
     private final UUID id = UUID.randomUUID();
 
     @Test void withdrawsTheAmountAndGivesOneBanknote() throws Exception {
@@ -35,7 +39,7 @@ class WalletServiceTest {
         try (var store = JdbcStore.open(directory)) {
             var balances = new BalanceRepository(store);
             balances.deposit(id, 20);
-            var wallet = new WalletService(balances, notes);
+            var wallet = new WalletService(balances, notes, new BanknoteRecovery(store), logger);
 
             assertEquals(WithdrawResult.WITHDRAWN, wallet.withdraw(player, 10));
 
@@ -50,7 +54,7 @@ class WalletServiceTest {
         try (var store = JdbcStore.open(directory)) {
             var balances = new BalanceRepository(store);
             balances.deposit(id, 5);
-            var wallet = new WalletService(balances, notes);
+            var wallet = new WalletService(balances, notes, new BanknoteRecovery(store), logger);
 
             assertEquals(WithdrawResult.INSUFFICIENT_BALANCE, wallet.withdraw(player, 10));
 
@@ -63,11 +67,46 @@ class WalletServiceTest {
         when(player.getUniqueId()).thenReturn(id);
         when(notes.create(10)).thenReturn(note);
         var store = JdbcStore.open(directory);
-        var wallet = new WalletService(new BalanceRepository(store), notes);
+        var wallet = new WalletService(new BalanceRepository(store), notes, new BanknoteRecovery(store), logger);
         store.close();
 
         assertEquals(WithdrawResult.SAVE_FAILED, wallet.withdraw(player, 10));
         verify(player, never()).getInventory();
+    }
+
+    @Test void refundsTheBalanceWhenBanknoteDeliveryFails() throws Exception {
+        when(player.getUniqueId()).thenReturn(id);
+        when(notes.create(10)).thenReturn(note);
+        when(note.clone()).thenReturn(note);
+        PlayerInventory inventory = mock(PlayerInventory.class);
+        when(player.getInventory()).thenReturn(inventory);
+        when(inventory.addItem(any())).thenThrow(new IllegalStateException("inventory unavailable"));
+        try (var store = JdbcStore.open(directory)) {
+            var balances = new BalanceRepository(store);
+            balances.deposit(id, 10);
+            var recovery = new BanknoteRecovery(store);
+            var wallet = new WalletService(balances, notes, recovery, logger);
+
+            assertEquals(WithdrawResult.DELIVERY_FAILED, wallet.withdraw(player, 10));
+
+            assertEquals(10, balances.get(id));
+            assertTrue(recovery.pending(id).isEmpty());
+            verify(logger).log(eq(Level.SEVERE), contains("refunded"), any(Throwable.class));
+        }
+    }
+
+    @Test void blocksAWithdrawalWhileAnOutcomeIsPending() throws Exception {
+        when(player.getUniqueId()).thenReturn(id);
+        when(notes.create(10)).thenReturn(note);
+        try (var store = JdbcStore.open(directory)) {
+            var balances = new BalanceRepository(store);
+            var recovery = new BanknoteRecovery(store);
+            assertTrue(recovery.begin(id, BanknoteRecovery.Kind.WITHDRAWAL, 10));
+            var wallet = new WalletService(balances, notes, recovery, logger);
+
+            assertEquals(WithdrawResult.PENDING_RECOVERY, wallet.withdraw(player, 10));
+            verify(player, never()).getInventory();
+        }
     }
 
     @Test void dropsTheBanknoteWhenTheInventoryIsFull() throws Exception {
@@ -86,7 +125,8 @@ class WalletServiceTest {
             var balances = new BalanceRepository(store);
             balances.deposit(id, 10);
 
-            assertEquals(WithdrawResult.WITHDRAWN, new WalletService(balances, notes).withdraw(player, 10));
+            assertEquals(WithdrawResult.WITHDRAWN,
+                    new WalletService(balances, notes, new BanknoteRecovery(store), logger).withdraw(player, 10));
 
             verify(world).dropItemNaturally(any(Location.class), eq(note));
         }

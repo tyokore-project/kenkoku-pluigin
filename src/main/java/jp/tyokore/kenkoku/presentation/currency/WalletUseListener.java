@@ -44,7 +44,8 @@ public final class WalletUseListener implements Listener {
             switch (wallets.withdraw(player, amount(player.getUniqueId()))) {
                 case WITHDRAWN -> player.sendMessage(Component.text("紙幣を引き出しました"));
                 case INSUFFICIENT_BALANCE -> player.sendMessage(Component.text("残高が不足しています"));
-                case SAVE_FAILED -> player.sendMessage(Component.text("保存に失敗しました"));
+                case SAVE_FAILED, DELIVERY_FAILED -> player.sendMessage(Component.text("引き出しに失敗しました。運営に連絡してください"));
+                case PENDING_RECOVERY -> player.sendMessage(Component.text("前回の紙幣処理が未確定のため実行できません。運営に連絡してください"));
             }
         } catch (IllegalArgumentException e) {
             player.sendMessage(Component.text("引き出しに失敗しました"));

@@ -9,6 +9,8 @@ import jp.tyokore.kenkoku.application.trade.TradeRequest;
 import jp.tyokore.kenkoku.application.trade.TradeService;
 import jp.tyokore.kenkoku.application.trade.TradeService.Result;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery;
 import jp.tyokore.kenkoku.presentation.trade.event.KenkokuTradeEvent;
 import org.bukkit.plugin.PluginManager;
 
@@ -21,27 +23,56 @@ public final class TradeEventDispatcher implements Consumer<TradeRequest> {
     private final Processor processor;
     private final PluginManager plugins;
     private final Logger logger;
+    private final TradeRecovery recovery;
 
-    public TradeEventDispatcher(Processor processor, PluginManager plugins, Logger logger) {
+    public TradeEventDispatcher(Processor processor, PluginManager plugins, Logger logger, TradeRecovery recovery) {
         this.processor = Objects.requireNonNull(processor);
         this.plugins = Objects.requireNonNull(plugins);
         this.logger = Objects.requireNonNull(logger);
+        this.recovery = Objects.requireNonNull(recovery);
     }
 
     @Override
     public void accept(TradeRequest request) {
         Result result;
         try {
-            result = Objects.requireNonNull(processor.execute(request));
-        } catch (BalanceRepository.SettlementUncertainException e) {
-            result = report(request, Result.PAYMENT_UNCERTAIN, e);
-        } catch (TradeService.DeliveryException e) {
-            result = report(request, Result.DELIVERY_UNCERTAIN, e);
-        } catch (SQLException | RuntimeException e) {
+            if (recovery.isPending(request.player().getUniqueId(), request.tradeId())) {
+                result = Result.RECOVERY_PENDING;
+            } else {
+                result = execute(request);
+            }
+        } catch (SQLException e) {
             result = report(request, Result.EXECUTION_ERROR, e);
         }
         request.player().sendMessage(message(result));
         plugins.callEvent(new KenkokuTradeEvent(request, result));
+    }
+
+    private Result execute(TradeRequest request) {
+        // Write-ahead: an uncertain outcome may close the store, so the pending row must already be saved.
+        try {
+            recovery.markPending(request.player().getUniqueId(), request.tradeId(), "PROCESSING");
+        } catch (SQLException e) {
+            return report(request, Result.EXECUTION_ERROR, e);
+        }
+        try {
+            Result result = Objects.requireNonNull(processor.execute(request));
+            if (result != Result.PAYMENT_UNCERTAIN && result != Result.DELIVERY_UNCERTAIN
+                    && result != Result.RECOVERY_PENDING) {
+                resolvePending(request, null);
+            }
+            return result;
+        } catch (BalanceRepository.SettlementUncertainException
+                 | JdbcStore.UncertainTransactionException e) {
+            // Keep the write-ahead row; the store may be closed, so do not write through it here.
+            return report(request, Result.PAYMENT_UNCERTAIN, e);
+        } catch (TradeService.DeliveryException e) {
+            markPending(request, Result.DELIVERY_UNCERTAIN, e);
+            return report(request, Result.DELIVERY_UNCERTAIN, e);
+        } catch (SQLException | RuntimeException e) {
+            resolvePending(request, e);
+            return report(request, Result.EXECUTION_ERROR, e);
+        }
     }
 
     /** The chat text for one trade outcome. */
@@ -56,7 +87,28 @@ public final class TradeEventDispatcher implements Consumer<TradeRequest> {
             case EXECUTION_ERROR -> "§c取引の処理中にエラーが発生しました。運営に連絡してください。";
             case PAYMENT_UNCERTAIN -> "§c決済の結果が不明です。取引を繰り返さず運営に連絡してください。";
             case DELIVERY_UNCERTAIN -> "§c決済は完了しましたが、報酬の受け渡しが不明です。運営に連絡してください。";
+            case RECOVERY_PENDING -> "§cこの取引は前回の処理結果が未確定のため保留中です。運営に連絡してください。";
         };
+    }
+
+    private void resolvePending(TradeRequest request, Exception failure) {
+        try {
+            recovery.resolve(request.player().getUniqueId(), request.tradeId());
+        } catch (SQLException e) {
+            if (failure != null) failure.addSuppressed(e);
+            logger.log(Level.SEVERE, "Failed to resolve pending trade " + request.tradeId()
+                    + " for " + request.player().getUniqueId() + "; it stays pending", e);
+        }
+    }
+
+    private void markPending(TradeRequest request, Result result, Exception failure) {
+        try {
+            recovery.markPending(request.player().getUniqueId(), request.tradeId(), result.name());
+        } catch (SQLException e) {
+            failure.addSuppressed(e);
+            logger.log(Level.SEVERE, "Failed to record pending trade " + request.tradeId()
+                    + " for " + request.player().getUniqueId(), e);
+        }
     }
 
     private Result report(TradeRequest request, Result result, Exception failure) {

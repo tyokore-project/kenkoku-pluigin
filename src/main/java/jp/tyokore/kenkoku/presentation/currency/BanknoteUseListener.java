@@ -36,9 +36,14 @@ public final class BanknoteUseListener implements Listener {
         } catch (IllegalArgumentException notANote) {
             return;
         }
+        if (use.result() == DepositResult.PENDING_RECOVERY) {
+            event.getPlayer().sendMessage(Component.text("前回の入金処理が未確定のため入金できません。運営に連絡してください。"));
+            return;
+        }
         if (use.result() != DepositResult.DEPOSITED) return;
         event.setCancelled(true);
         item.setAmount(item.getAmount() - 1);
+        service.confirm(event.getPlayer().getUniqueId());
         event.getPlayer().sendActionBar(Component.text("入金: " + use.value()));
     }
 }

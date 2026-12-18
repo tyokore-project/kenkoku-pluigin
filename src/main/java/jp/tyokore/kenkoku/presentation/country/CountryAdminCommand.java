@@ -4,6 +4,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import jp.tyokore.kenkoku.application.country.CountryService;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
 import org.bukkit.command.Command;
@@ -15,9 +16,11 @@ public final class CountryAdminCommand implements CommandExecutor {
     public static final String PERMISSION = "kenkoku.country.admin";
 
     private final CountryRepository countries;
+    private final CountryService service;
 
-    public CountryAdminCommand(CountryRepository countries) {
+    public CountryAdminCommand(CountryRepository countries, CountryService service) {
         this.countries = countries;
+        this.service = service;
     }
 
     @Override
@@ -55,12 +58,16 @@ public final class CountryAdminCommand implements CommandExecutor {
                     }
                     countries.save(new Country(id, country.name(), kings));
                 }
+                case "delete" -> {
+                    if (args.length != 2) throw new IllegalArgumentException();
+                    service.delete(Integer.parseInt(args[1]));
+                }
                 default -> throw new IllegalArgumentException();
             }
             sender.sendMessage("§a国を更新しました。");
         } catch (IllegalArgumentException e) {
             sender.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /kcountry <create|rename> <ID> <名前> | /kcountry king <add|remove> <ID> <UUID>"
+                    ? "使い方: /kcountry <create|rename|delete> <ID> [名前] | /kcountry king <add|remove> <ID> <UUID>"
                     : e.getMessage()));
         } catch (SQLException e) {
             sender.sendMessage("§c国の保存に失敗しました。");

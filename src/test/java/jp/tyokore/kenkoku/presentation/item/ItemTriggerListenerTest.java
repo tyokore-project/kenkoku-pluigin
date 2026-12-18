@@ -162,6 +162,20 @@ class ItemTriggerListenerTest {
         assertTrue(received.isEmpty());
     }
 
+    @Test void ignoresItemsWithBrokenEmbeddedData() {
+        ItemStack broken = embedded(Trigger.USE);
+        when(broken.getItemMeta().getPersistentDataContainer()
+                .get(EmbeddedCommandEditor.TRIGGER_KEY, PersistentDataType.STRING)).thenReturn("UNKNOWN");
+        var event = mock(PlayerInteractEvent.class);
+        when(event.getAction()).thenReturn(Action.RIGHT_CLICK_AIR);
+        when(event.getPlayer()).thenReturn(player);
+        when(event.getItem()).thenReturn(broken);
+
+        assertDoesNotThrow(() -> listener.onUse(event));
+        assertTrue(received.isEmpty());
+        verify(event, never()).setCancelled(true);
+    }
+
     private InventoryClickEvent click(InventoryAction action, ItemStack current, ItemStack cursor) {
         var event = mock(InventoryClickEvent.class);
         when(event.getWhoClicked()).thenReturn(player);

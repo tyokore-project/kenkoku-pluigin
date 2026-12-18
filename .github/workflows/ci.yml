@@ -13,6 +13,10 @@ on:
 permissions:
   contents: read
 
+env:
+  SKRIPT_VERSION: 2.12.2
+  SKRIPT_SHA256: 51532c22443d934e92e4b17dfad83abefa223d94ad1dff806aed53d4b632cc24
+
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -31,11 +35,12 @@ jobs:
       # Skript is a provided dependency installed manually for local builds (pom.xml).
       - name: Install Skript for compilation
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/Skript-2.12.2.jar" \
-            https://github.com/SkriptLang/Skript/releases/download/2.12.2/Skript-2.12.2.jar
+          curl -fsSL -o "$RUNNER_TEMP/Skript-$SKRIPT_VERSION.jar" \
+            "https://github.com/SkriptLang/Skript/releases/download/$SKRIPT_VERSION/Skript-$SKRIPT_VERSION.jar"
+          echo "$SKRIPT_SHA256  $RUNNER_TEMP/Skript-$SKRIPT_VERSION.jar" | sha256sum -c -
           mvn -B install:install-file \
-            -Dfile="$RUNNER_TEMP/Skript-2.12.2.jar" \
-            -DgroupId=org.skriptlang -DartifactId=skript -Dversion=2.12.2 -Dpackaging=jar
+            -Dfile="$RUNNER_TEMP/Skript-$SKRIPT_VERSION.jar" \
+            -DgroupId=org.skriptlang -DartifactId=skript -Dversion="$SKRIPT_VERSION" -Dpackaging=jar
       - name: Run Maven verify
         run: mvn -B clean verify
       - name: Upload test reports
@@ -90,13 +95,15 @@ jobs:
           cache: maven
       - name: Install Skript for compilation
         run: |
-          curl -fsSL -o "$RUNNER_TEMP/Skript-2.12.2.jar" \
-            https://github.com/SkriptLang/Skript/releases/download/2.12.2/Skript-2.12.2.jar
+          curl -fsSL -o "$RUNNER_TEMP/Skript-$SKRIPT_VERSION.jar" \
+            "https://github.com/SkriptLang/Skript/releases/download/$SKRIPT_VERSION/Skript-$SKRIPT_VERSION.jar"
+          echo "$SKRIPT_SHA256  $RUNNER_TEMP/Skript-$SKRIPT_VERSION.jar" | sha256sum -c -
           mvn -B install:install-file \
-            -Dfile="$RUNNER_TEMP/Skript-2.12.2.jar" \
-            -DgroupId=org.skriptlang -DartifactId=skript -Dversion=2.12.2 -Dpackaging=jar
+            -Dfile="$RUNNER_TEMP/Skript-$SKRIPT_VERSION.jar" \
+            -DgroupId=org.skriptlang -DartifactId=skript -Dversion="$SKRIPT_VERSION" -Dpackaging=jar
       - name: Run external database test
         env:
+          KENKOKU_TEST_DB_REQUIRED: "true"
           KENKOKU_TEST_DB_DRIVER: ${{ matrix.driver }}
           KENKOKU_TEST_DB_URL: ${{ matrix.driver == 'MYSQL' && 'jdbc:mysql://127.0.0.1:3306/kenkoku_test' || 'jdbc:postgresql://127.0.0.1:5432/kenkoku_test' }}
           KENKOKU_TEST_DB_USER: kenkoku

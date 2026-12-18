@@ -2,6 +2,8 @@ package jp.tyokore.kenkoku.application.point;
 
 import java.sql.SQLException;
 import java.util.Objects;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import jp.tyokore.kenkoku.domain.point.TeleportPoint;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
 import org.bukkit.Location;
@@ -26,10 +28,12 @@ public final class TeleportService {
 
     private final BalanceRepository balances;
     private final TeleportValidator validator;
+    private final Logger logger;
 
-    public TeleportService(BalanceRepository balances, TeleportValidator validator) {
+    public TeleportService(BalanceRepository balances, TeleportValidator validator, Logger logger) {
         this.balances = Objects.requireNonNull(balances);
         this.validator = Objects.requireNonNull(validator);
+        this.logger = Objects.requireNonNull(logger);
     }
 
     public Result teleport(Player player, TeleportPoint point, Location destination, long fee)
@@ -51,8 +55,13 @@ public final class TeleportService {
         }
         if (!moved) return Result.TELEPORT_REJECTED;
         try {
-            return balances.withdraw(player.getUniqueId(), fee) ? Result.TELEPORTED : Result.UNCHARGED_MOVE;
+            if (balances.withdraw(player.getUniqueId(), fee)) return Result.TELEPORTED;
+            logger.warning("Teleport moved without charge: player=" + player.getUniqueId()
+                    + " point=" + point.name() + " fee=" + fee);
+            return Result.UNCHARGED_MOVE;
         } catch (SQLException e) {
+            logger.log(Level.SEVERE, "Teleport charge outcome is uncertain: player=" + player.getUniqueId()
+                    + " point=" + point.name() + " fee=" + fee, e);
             return Result.UNCERTAIN_CHARGE;
         }
     }

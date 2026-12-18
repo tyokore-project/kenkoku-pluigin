@@ -2,6 +2,7 @@ package jp.tyokore.kenkoku;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.io.IOException;
 import java.sql.SQLException;
 import jp.tyokore.kenkoku.infrastructure.storage.DatabaseSettings;
@@ -56,7 +57,9 @@ import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
 import jp.tyokore.kenkoku.presentation.country.CountryAdminCommand;
 import jp.tyokore.kenkoku.presentation.country.CountryUpdateCommand;
 import jp.tyokore.kenkoku.presentation.country.NationalityAdminCommand;
+import jp.tyokore.kenkoku.application.country.CountryService;
 import jp.tyokore.kenkoku.infrastructure.country.CountryDefinitionWriter;
+import jp.tyokore.kenkoku.infrastructure.country.NationalityHistoryRepository;
 import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
@@ -73,11 +76,9 @@ import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcGuiSettings;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcPlacementRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
-import jp.tyokore.kenkoku.infrastructure.point.TeleportPointManager;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
 
 public class KenkokuPlugin extends JavaPlugin {
-    private TeleportPointManager pointManager;
     private JdbcStore store;
     private StorageShutdown shutdown;
     private TradeRecovery tradeRecovery;
@@ -106,7 +107,6 @@ public class KenkokuPlugin extends JavaPlugin {
             DefinitionFolders.create(getDataFolder().toPath());
             currencySettings = CurrencySettings.from(getConfig());
             var guiSettings = NpcGuiSettings.from(getConfig());
-            pointManager = new TeleportPointManager(this);
             store = JdbcStore.open(DatabaseSettings.from(getConfig(), getDataFolder().toPath()));
             shutdown = new StorageShutdown(store, getLogger());
             tradeRecovery = new TradeRecovery(store);
@@ -118,7 +118,7 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getOnlinePlayers().forEach(balanceListener::initialize);
             var pointRepository = new TeleportPointRepository(store);
             var teleportService = new TeleportService(balances,
-                    new TeleportValidator(balances, getServer()::getWorld));
+                    new TeleportValidator(balances, getServer()::getWorld), getLogger());
             ptp.setExecutor(new PtpCommand(pointRepository, teleportService));
             var pointListService = new PointListService(new NearbyPointQuery(pointRepository), pointRepository,
                     teleportService, getServer()::getWorld);
@@ -155,16 +155,16 @@ public class KenkokuPlugin extends JavaPlugin {
             kgive.setExecutor(new OriginalItemGiveCommand(itemRepository, itemFactory));
             var tradeDispatcher = new TradeEventDispatcher(
                     new StoredTradeProcessor(npcDefinitions, itemRepository, itemFactory, new TradeService(balances)),
-                    getServer().getPluginManager(), getLogger());
+                    getServer().getPluginManager(), getLogger(), tradeRecovery);
             var merchantTrades = new MerchantTradeListener(tradeDispatcher);
             getServer().getPluginManager().registerEvents(merchantTrades, this);
             getServer().getPluginManager().registerEvents(new NpcInteractionListener(TradeTicket::create), this);
             getServer().getPluginManager().registerEvents(new TradeTicketListener(), this);
             var banknoteFactory = new BanknoteFactory(currencySettings);
-            var walletUse = new WalletUseListener(new WalletService(balances, banknoteFactory));
+            var walletUse = new WalletUseListener(new WalletService(balances, banknoteFactory, banknoteRecovery, getLogger()));
             getServer().getPluginManager().registerEvents(walletUse, this);
             getServer().getPluginManager().registerEvents(
-                    new BanknoteUseListener(new BanknoteService(balances)), this);
+                    new BanknoteUseListener(new BanknoteService(balances, banknoteRecovery, getLogger())), this);
             var walletDisplay = new WalletBalanceDisplay();
             getServer().getScheduler().runTaskTimer(this, () -> {
                 for (Player online : getServer().getOnlinePlayers()) {
@@ -180,7 +180,8 @@ public class KenkokuPlugin extends JavaPlugin {
                     itemFactory, merchantTrades, TradeTicket::create, currencySettings,
                     guiSettings, tradeDispatcher, NpcDialog::show), this);
             kembed.setExecutor(new EmbeddedCommandCommand(new EmbeddedCommandEditor()));
-            var embeddedExecutor = new EmbeddedCommandExecutor(getServer(), getLogger());
+            var embeddedExecutor = new EmbeddedCommandExecutor(getServer(), getLogger(),
+                    Set.copyOf(getConfig().getStringList("items.embedded-command-allowlist")));
             var itemTriggers = new ItemTriggerListener(acquisition -> {
                 var embedded = EmbeddedCommandEditor.read(acquisition.item());
                 if (embedded.isEmpty()) return;
@@ -190,8 +191,11 @@ public class KenkokuPlugin extends JavaPlugin {
                     new AcquisitionTracker(getServer()::getCurrentTick));
             getServer().getPluginManager().registerEvents(itemTriggers, this);
             var countryRepository = new CountryRepository(store);
-            kcountry.setExecutor(new CountryAdminCommand(countryRepository));
-            knationality.setExecutor(new NationalityAdminCommand(new NationalityRepository(store)));
+            var nationalityRepository = new NationalityRepository(store);
+            var nationalityHistory = new NationalityHistoryRepository(store);
+            var countryService = new CountryService(countryRepository, nationalityRepository, nationalityHistory);
+            kcountry.setExecutor(new CountryAdminCommand(countryRepository, countryService));
+            knationality.setExecutor(new NationalityAdminCommand(nationalityRepository, nationalityHistory));
             String definitionFormat = definitionFormat(getConfig());
             kupdate.setExecutor(new KUpdateCommand(npcRefresh, npcReload,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
@@ -252,8 +256,4 @@ public class KenkokuPlugin extends JavaPlugin {
     public BalanceRepository getBalances() { return balances; }
     public BalanceService getBalanceService() { return balanceService; }
     public CurrencySettings getCurrencySettings() { return currencySettings; }
-
-    public TeleportPointManager getPointManager() {
-        return pointManager;
-    }
 }

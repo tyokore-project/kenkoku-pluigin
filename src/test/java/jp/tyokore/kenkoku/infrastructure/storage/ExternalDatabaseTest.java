@@ -23,7 +23,11 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 class ExternalDatabaseTest {
     @Test void balancesAndDefinitionsWorkOnTheConfiguredDatabase() throws Exception {
         String url = System.getenv("KENKOKU_TEST_DB_URL");
-        assumeTrue(url != null && url.split("\\?")[0].endsWith("_test"), "External test database is not configured");
+        boolean valid = url != null && url.split("\\?")[0].endsWith("_test");
+        if (!valid && Boolean.parseBoolean(System.getenv("KENKOKU_TEST_DB_REQUIRED"))) {
+            fail("External test database is required; set KENKOKU_TEST_DB_URL ending with _test");
+        }
+        assumeTrue(valid, "External test database is not configured");
         var driver = DatabaseSettings.Driver.valueOf(System.getenv().getOrDefault("KENKOKU_TEST_DB_DRIVER", "MYSQL"));
         var settings = new DatabaseSettings(driver, url, System.getenv("KENKOKU_TEST_DB_USER"),
                 System.getenv("KENKOKU_TEST_DB_PASSWORD"));

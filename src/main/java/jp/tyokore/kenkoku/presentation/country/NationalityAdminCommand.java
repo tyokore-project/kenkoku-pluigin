@@ -2,6 +2,7 @@ package jp.tyokore.kenkoku.presentation.country;
 
 import java.sql.SQLException;
 import java.util.UUID;
+import jp.tyokore.kenkoku.infrastructure.country.NationalityHistoryRepository;
 import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -10,9 +11,11 @@ import org.bukkit.command.CommandSender;
 /** Operator management of one active country membership per player. */
 public final class NationalityAdminCommand implements CommandExecutor {
     private final NationalityRepository nationalities;
+    private final NationalityHistoryRepository history;
 
-    public NationalityAdminCommand(NationalityRepository nationalities) {
+    public NationalityAdminCommand(NationalityRepository nationalities, NationalityHistoryRepository history) {
         this.nationalities = nationalities;
+        this.history = history;
     }
 
     @Override
@@ -31,6 +34,8 @@ public final class NationalityAdminCommand implements CommandExecutor {
                 }
                 case "leave" -> {
                     if (args.length != 2) throw new IllegalArgumentException();
+                    var current = nationalities.countryOf(player);
+                    if (current.isPresent()) history.record(player, current.getAsInt(), System.currentTimeMillis());
                     nationalities.leave(player);
                 }
                 default -> throw new IllegalArgumentException();

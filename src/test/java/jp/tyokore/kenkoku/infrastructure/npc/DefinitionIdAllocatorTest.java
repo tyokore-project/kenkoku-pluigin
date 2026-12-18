@@ -28,6 +28,12 @@ class DefinitionIdAllocatorTest {
         assertThrows(IllegalArgumentException.class, () -> allocator.resolve("npc:b", 5));
     }
 
+    @Test void rejectsAnExplicitIdMatchingAnUnownedStoredDefinition() {
+        var allocator = new DefinitionIdAllocator(List.of(1, 3));
+        assertThrows(IllegalArgumentException.class, () -> allocator.resolve("npc:a", 3));
+        assertEquals(4, allocator.resolve("npc:a", null));
+    }
+
     @Test void reloadingTheSameDefinitionKeepsItsId() {
         var allocator = new DefinitionIdAllocator(List.of());
         assertEquals(1, allocator.resolve("npc:a", null));

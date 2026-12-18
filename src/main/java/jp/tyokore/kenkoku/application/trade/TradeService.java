@@ -17,7 +17,7 @@ import jp.tyokore.kenkoku.infrastructure.trade.TradeInventory;
 public final class TradeService {
     public enum Result {
         SUCCESS, INSUFFICIENT_BALANCE, INSUFFICIENT_ITEMS, BALANCE_REJECTED, INVENTORY_CHANGED,
-        QUEST_LIMIT_REACHED, EXECUTION_ERROR, PAYMENT_UNCERTAIN, DELIVERY_UNCERTAIN
+        QUEST_LIMIT_REACHED, EXECUTION_ERROR, PAYMENT_UNCERTAIN, DELIVERY_UNCERTAIN, RECOVERY_PENDING
     }
 
     public static final class DeliveryException extends IllegalStateException {

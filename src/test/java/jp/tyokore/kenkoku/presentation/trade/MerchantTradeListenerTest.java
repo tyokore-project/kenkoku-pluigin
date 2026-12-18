@@ -99,7 +99,8 @@ class MerchantTradeListenerTest {
 
     @Test void handlesSameOfferOnlyOncePerPlayerAndServerTick() {
         var plugins = mock(PluginManager.class);
-        var dispatcher = new TradeEventDispatcher(request -> Result.SUCCESS, plugins, mock(Logger.class));
+        var dispatcher = new TradeEventDispatcher(request -> Result.SUCCESS, plugins, mock(Logger.class),
+                mock(jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery.class));
         var c = new Context(dispatcher);
         var duplicate = mock(PlayerTradeEvent.class);
         when(duplicate.getMerchant()).thenReturn(c.npc);

@@ -32,6 +32,12 @@ public final class NationalityRepository {
         Objects.requireNonNull(player);
         if (countryId <= 0) throw new IllegalArgumentException("Country ID must be positive");
         store.execute(connection -> {
+            try (var check = connection.prepareStatement("SELECT 1 FROM countries WHERE id = ? AND deleted = 0")) {
+                check.setInt(1, countryId);
+                try (var result = check.executeQuery()) {
+                    if (!result.next()) throw new IllegalArgumentException("Country does not exist: " + countryId);
+                }
+            }
             try (var statement = connection.prepareStatement(store.dialect().insertIgnoringDuplicates(
                     "INSERT INTO nationalities (player_uuid, country_id) VALUES (?, ?)"))) {
                 statement.setString(1, player.toString());

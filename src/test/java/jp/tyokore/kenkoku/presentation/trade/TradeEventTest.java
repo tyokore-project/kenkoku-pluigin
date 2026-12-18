@@ -6,6 +6,7 @@ import java.util.logging.Logger;
 import jp.tyokore.kenkoku.application.trade.TradeRequest;
 import jp.tyokore.kenkoku.application.trade.TradeService.Result;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery;
 import jp.tyokore.kenkoku.presentation.trade.event.KenkokuTradeEvent;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.PluginManager;
@@ -34,7 +35,7 @@ class TradeEventTest {
     }
 
     private void assertEvent(TradeEventDispatcher.Processor processor, Result expected) {
-        new TradeEventDispatcher(processor, plugins, logger).accept(request);
+        new TradeEventDispatcher(processor, plugins, logger, mock(TradeRecovery.class)).accept(request);
         var captured = ArgumentCaptor.forClass(KenkokuTradeEvent.class);
         verify(plugins).callEvent(captured.capture());
         var event = captured.getValue();

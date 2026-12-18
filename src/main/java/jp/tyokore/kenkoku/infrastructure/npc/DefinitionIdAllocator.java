@@ -13,8 +13,9 @@ import java.util.Set;
  * Identity to ID assignments are retained by this instance, so re-reading the
  * same definition never duplicates it under a second ID. Persisting the map
  * across restarts belongs to the definition repository (P032).
- * shortcut: seeded IDs carry no owner, so an explicit ID may collide with a
- * stored definition; the repository's unique constraint must reject it.
+ * An explicit ID must not reuse a known ID owned by another definition or an
+ * ID whose owner is unknown, because replacing that row would attach existing
+ * player data to the new definition.
  */
 public final class DefinitionIdAllocator {
     private final Set<Integer> used = new HashSet<>();
@@ -48,8 +49,10 @@ public final class DefinitionIdAllocator {
         if (explicitId != null) {
             if (explicitId <= 0) throw new IllegalArgumentException("Definition ID must be positive");
             String owner = owners.get(explicitId);
-            if (owner != null && !owner.equals(identity)) {
-                throw new IllegalArgumentException("Definition ID " + explicitId + " is already used by " + owner);
+            if (used.contains(explicitId) && !identity.equals(owner)) {
+                throw new IllegalArgumentException(owner == null
+                        ? "Definition ID " + explicitId + " already exists without an owner"
+                        : "Definition ID " + explicitId + " is already used by " + owner);
             }
             identities.put(identity, explicitId);
             owners.put(explicitId, identity);

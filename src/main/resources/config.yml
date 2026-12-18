@@ -29,6 +29,17 @@ trades:
 items:
   # オリジナルアイテム定義ファイルを置くディレクトリ（プラグインのデータフォルダ基準）
   directory: items
+  # /kembed で埋め込んだコマンドのうち、実行を許可するコマンド名（先頭の / なし）
+  # ここにないコマンドは実行せず警告ログを出します。空にするとすべて拒否します。
+  # kenkoku.item.admin は実質的にコンソールコマンド実行権限になるため、付与先を限定してください。
+  embedded-command-allowlist:
+    - give
+    - tellraw
+    - say
+    - title
+    - playsound
+    - particle
+    - effect
 
 storage:
   # 保存先: sqlite / mysql / postgresql
