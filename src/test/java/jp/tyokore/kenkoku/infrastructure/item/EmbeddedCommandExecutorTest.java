@@ -35,7 +35,38 @@ class EmbeddedCommandExecutorTest {
         order.verify(server).dispatchCommand(console, "give Alice minecraft:diamond");
         order.verify(server).dispatchCommand(console, "say Alice joined");
         verify(player, never()).setOp(true);
-        verify(logger).info(contains("give Alice minecraft:diamond"));
+        verify(logger).info(argThat((String message) -> message.contains("give")
+                && message.contains("2 args") && !message.contains("minecraft:diamond")));
+    }
+
+    @Test void normalizesAllowlistEntriesBeforeMatching() {
+        when(player.getName()).thenReturn("Alice");
+        when(server.getConsoleSender()).thenReturn(console);
+        when(server.dispatchCommand(eq(console), anyString())).thenReturn(true);
+        var normalized = new EmbeddedCommandExecutor(server, logger, Set.of(" /GIVE ", "Say"));
+
+        int failed = normalized.execute(player, new EmbeddedCommand(Trigger.ACQUIRE, false,
+                List.of("give @s apple", "Say hello")));
+
+        assertEquals(0, failed);
+        verify(server).dispatchCommand(console, "give Alice apple");
+        verify(server).dispatchCommand(console, "Say hello");
+    }
+
+    @Test void logsCommandNameAndArgumentCountWithoutArgumentValues() {
+        when(player.getName()).thenReturn("Alice");
+        when(server.getConsoleSender()).thenReturn(console);
+        when(server.dispatchCommand(eq(console), anyString())).thenReturn(true);
+        when(server.dispatchCommand(console, "say token-secret")).thenReturn(false);
+
+        executor.execute(player, new EmbeddedCommand(Trigger.ACQUIRE, false,
+                List.of("say hello secret-value", "say token-secret")));
+
+        verify(logger, times(2)).info(argThat((String message) -> !message.contains("secret-value")
+                && !message.contains("token-secret")));
+        verify(logger).info(argThat((String message) -> message.contains("say") && message.contains("2 args")));
+        verify(logger).warning(argThat((String message) -> message.contains("say") && message.contains("1 args")
+                && !message.contains("token-secret")));
     }
 
     @Test void continuesAfterFailuresAndCountsThem() {

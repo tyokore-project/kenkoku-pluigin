@@ -24,7 +24,20 @@ class CountryAdminCommandTest {
         command.onCommand(sender, null, "kcountry", new String[] {"delete", "1"});
 
         verify(service).delete(1);
-        verify(sender).sendMessage(contains("更新"));
+        verify(sender).sendMessage(contains("削除"));
+        verify(sender, never()).sendMessage(contains("更新"));
+    }
+
+    @Test void rejectsNonNumericIdsWithoutLeakingTheExceptionMessage() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+
+        command.onCommand(sender, null, "kcountry", new String[] {"delete", "abc"});
+        command.onCommand(sender, null, "kcountry", new String[] {"create", "abc", "国"});
+
+        verify(service, never()).delete(anyInt());
+        verify(countries, never()).save(any());
+        verify(sender, times(2)).sendMessage(argThat((String message) -> message.contains("整数")
+                && !message.contains("For input string")));
     }
 
     @Test void requiresPermission() throws Exception {

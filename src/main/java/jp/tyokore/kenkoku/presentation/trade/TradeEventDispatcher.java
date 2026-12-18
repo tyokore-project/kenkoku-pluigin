@@ -70,6 +70,7 @@ public final class TradeEventDispatcher implements Consumer<TradeRequest> {
             markPending(request, Result.DELIVERY_UNCERTAIN, e);
             return report(request, Result.DELIVERY_UNCERTAIN, e);
         } catch (SQLException | RuntimeException e) {
+            // Invariant: a plain exception here means no settlement committed, so resolving the pending row is safe.
             resolvePending(request, e);
             return report(request, Result.EXECUTION_ERROR, e);
         }

@@ -95,6 +95,25 @@ class WalletServiceTest {
         }
     }
 
+    @Test void logsSevereAndKeepsPendingWhenWithdrawalSaveFails() throws Exception {
+        when(player.getUniqueId()).thenReturn(id);
+        when(notes.create(10)).thenReturn(note);
+        var failure = new java.sql.SQLException("lost connection");
+        var balances = mock(BalanceRepository.class);
+        when(balances.withdraw(id, 10)).thenThrow(failure);
+        try (var store = JdbcStore.open(directory)) {
+            var recovery = new BanknoteRecovery(store);
+            var wallet = new WalletService(balances, notes, recovery, logger);
+
+            assertEquals(WithdrawResult.SAVE_FAILED, wallet.withdraw(player, 10));
+
+            assertTrue(recovery.pending(id).isPresent());
+            verify(logger).log(eq(Level.SEVERE), contains(id.toString()), same(failure));
+            verify(logger).log(eq(Level.SEVERE), contains("10"), same(failure));
+            verify(player, never()).getInventory();
+        }
+    }
+
     @Test void blocksAWithdrawalWhileAnOutcomeIsPending() throws Exception {
         when(player.getUniqueId()).thenReturn(id);
         when(notes.create(10)).thenReturn(note);

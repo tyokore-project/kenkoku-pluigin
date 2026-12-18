@@ -16,6 +16,7 @@ import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 
 /**
@@ -103,6 +104,11 @@ public final class ItemTriggerListener implements Listener {
     public void onConsume(PlayerItemConsumeEvent event) {
         // The game consumes the item itself, so there is nothing left to remove afterwards.
         fire(event.getPlayer(), event.getItem(), Trigger.CONSUME, () -> { });
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        tracker.forget(event.getPlayer().getUniqueId());
     }
 
     @EventHandler(ignoreCancelled = true)

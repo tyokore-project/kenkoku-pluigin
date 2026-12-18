@@ -1,6 +1,7 @@
 package jp.tyokore.kenkoku.infrastructure.country;
 
 import java.nio.file.Path;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.UUID;
@@ -35,6 +36,49 @@ class NationalityRepositoryTest {
             assertTrue(nationalities.countryOf(player).isEmpty());
             nationalities.assign(player, 2);
             assertEquals(OptionalInt.of(2), nationalities.countryOf(player));
+        }
+    }
+
+    @Test void leavingRecordsTheHistoryOnceAndRemovesTheMembership() throws Exception {
+        var player = UUID.randomUUID();
+        try (var store = JdbcStore.open(directory)) {
+            new CountryRepository(store).save(new Country(1, "建国", List.of()));
+            var nationalities = new NationalityRepository(store);
+            var history = new NationalityHistoryRepository(store);
+            nationalities.assign(player, 1);
+
+            nationalities.leaveRecordingHistory(player, 123L);
+            nationalities.leaveRecordingHistory(player, 456L);
+
+            assertTrue(nationalities.countryOf(player).isEmpty());
+            var entries = history.entries(player);
+            assertEquals(1, entries.size());
+            assertEquals(1, entries.getFirst().countryId());
+            assertEquals(123L, entries.getFirst().leftAt());
+        }
+    }
+
+    @Test void aFailedHistoryInsertKeepsTheMembership() throws Exception {
+        var player = UUID.randomUUID();
+        try (var store = JdbcStore.open(directory)) {
+            new CountryRepository(store).save(new Country(1, "建国", List.of()));
+            var nationalities = new NationalityRepository(store);
+            var history = new NationalityHistoryRepository(store);
+            nationalities.assign(player, 1);
+            store.execute(connection -> {
+                try (var statement = connection.createStatement()) {
+                    statement.executeUpdate("""
+                        CREATE TRIGGER fail_history BEFORE INSERT ON nationality_history
+                        BEGIN SELECT RAISE(ABORT, 'injected history failure'); END
+                        """);
+                }
+                return null;
+            });
+
+            assertThrows(SQLException.class, () -> nationalities.leaveRecordingHistory(player, 1L));
+
+            assertEquals(OptionalInt.of(1), nationalities.countryOf(player));
+            assertTrue(history.entries(player).isEmpty());
         }
     }
 

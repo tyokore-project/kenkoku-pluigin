@@ -23,7 +23,9 @@ public final class EmbeddedCommandExecutor {
     public EmbeddedCommandExecutor(Server server, Logger logger, Set<String> allowedCommands) {
         this.server = Objects.requireNonNull(server);
         this.logger = Objects.requireNonNull(logger);
-        this.allowedCommands = Set.copyOf(Objects.requireNonNull(allowedCommands));
+        this.allowedCommands = Set.copyOf(Objects.requireNonNull(allowedCommands).stream()
+                .map(EmbeddedCommandExecutor::normalize)
+                .toList());
     }
 
     /** Runs every allowed command, continuing after failures like a function file. Returns the failure count. */
@@ -39,15 +41,16 @@ public final class EmbeddedCommandExecutor {
                 logger.warning("Embedded command is not allowed: " + name + " for " + player.getUniqueId());
                 continue;
             }
-            logger.info("Embedded command for " + player.getUniqueId() + " (" + player.getName() + "): " + resolved);
+            logger.info("Embedded command for " + player.getUniqueId() + " (" + player.getName() + "): "
+                    + describe(resolved));
             try {
                 if (!server.dispatchCommand(server.getConsoleSender(), resolved)) {
                     failed++;
-                    logger.warning("Embedded command was not handled: " + resolved);
+                    logger.warning("Embedded command was not handled: " + describe(resolved));
                 }
             } catch (RuntimeException e) {
                 failed++;
-                logger.log(Level.WARNING, "Embedded command failed: " + resolved, e);
+                logger.log(Level.WARNING, "Embedded command failed: " + describe(resolved), e);
             }
         }
         return failed;
@@ -58,5 +61,17 @@ public final class EmbeddedCommandExecutor {
         if (trimmed.startsWith("/")) trimmed = trimmed.substring(1).stripLeading();
         int space = trimmed.indexOf(' ');
         return (space < 0 ? trimmed : trimmed.substring(0, space)).toLowerCase(Locale.ROOT);
+    }
+
+    /** Allowlist entries may be written with a leading slash or mixed case. */
+    private static String normalize(String value) {
+        String trimmed = value.trim();
+        if (trimmed.startsWith("/")) trimmed = trimmed.substring(1).trim();
+        return trimmed.toLowerCase(Locale.ROOT);
+    }
+
+    /** Keeps the audit log free of argument values, which may contain secrets. */
+    private static String describe(String command) {
+        return commandName(command) + " (" + (command.stripLeading().split("\\s+").length - 1) + " args)";
     }
 }

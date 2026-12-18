@@ -34,5 +34,11 @@ public final class AcquisitionTracker {
         return true;
     }
 
+    /** Releases the remembered item of a player who left the server. */
+    public void forget(UUID player) {
+        Objects.requireNonNull(player);
+        seen.remove(player);
+    }
+
     private record Seen(int tick, ItemStack item) {}
 }

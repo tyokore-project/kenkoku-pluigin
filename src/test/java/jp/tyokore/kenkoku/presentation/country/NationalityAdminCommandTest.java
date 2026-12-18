@@ -1,8 +1,6 @@
 package jp.tyokore.kenkoku.presentation.country;
 
-import java.util.OptionalInt;
 import java.util.UUID;
-import jp.tyokore.kenkoku.infrastructure.country.NationalityHistoryRepository;
 import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.Test;
@@ -11,8 +9,7 @@ import static org.mockito.Mockito.*;
 
 class NationalityAdminCommandTest {
     private final NationalityRepository nationalities = mock(NationalityRepository.class);
-    private final NationalityHistoryRepository history = mock(NationalityHistoryRepository.class);
-    private final NationalityAdminCommand command = new NationalityAdminCommand(nationalities, history);
+    private final NationalityAdminCommand command = new NationalityAdminCommand(nationalities);
     private final CommandSender sender = mock(CommandSender.class);
     private final UUID player = UUID.randomUUID();
 
@@ -25,26 +22,22 @@ class NationalityAdminCommandTest {
         verify(sender).sendMessage(contains("権限"));
     }
 
-    @Test void setsAndClearsMembershipAndRecordsTheHistory() throws Exception {
+    @Test void setsAndClearsMembership() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
-        when(nationalities.countryOf(player)).thenReturn(OptionalInt.of(2));
 
         command.onCommand(sender, null, "knationality", new String[] {"set", player.toString(), "2"});
         command.onCommand(sender, null, "knationality", new String[] {"leave", player.toString()});
 
         verify(nationalities).assign(player, 2);
-        verify(nationalities).leave(player);
-        verify(history).record(eq(player), eq(2), anyLong());
+        verify(nationalities).leaveRecordingHistory(eq(player), anyLong());
     }
 
-    @Test void leavingWithoutAMembershipRecordsNothing() throws Exception {
+    @Test void leavingWithoutAMembershipLeavesTheRepositoryInCharge() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
-        when(nationalities.countryOf(player)).thenReturn(OptionalInt.empty());
 
         command.onCommand(sender, null, "knationality", new String[] {"leave", player.toString()});
 
-        verify(nationalities).leave(player);
-        verifyNoInteractions(history);
+        verify(nationalities).leaveRecordingHistory(eq(player), anyLong());
     }
 
     @Test void reportsDuplicatesAndInvalidArguments() throws Exception {

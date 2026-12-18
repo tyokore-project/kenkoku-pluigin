@@ -24,4 +24,16 @@ final class CountrySchema {
                 """);
         }
     }
+
+    static void createHistory(Connection connection) throws SQLException {
+        try (var statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS nationality_history (
+                    player_uuid VARCHAR(36) NOT NULL,
+                    country_id INTEGER NOT NULL,
+                    left_at BIGINT NOT NULL
+                )
+                """);
+        }
+    }
 }
