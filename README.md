@@ -9,6 +9,7 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 | `/ptp <ポイント名> [料金] [プレイヤー]` | ポイントへ移動します。料金・対象者は運営のみ指定できます | なし（料金・対象者指定は `kenkoku.point.admin`） |
 | `/pts <ポイント名> [国ID]` / `/pts remove <ポイント名>` | ポイントを保存・更新・削除します | `kenkoku.point.admin` |
 | `/ptlist [半径]` | 近隣ポイントを一覧します | なし |
+| `/kenkoku-points [raw]` | 近隣ポイントのチェストを開きます。`raw` で式の戻り値を表示します | なし（下記スクリプト導入時のみ） |
 | `/kbalance <get\|set\|add\|take> <UUID> [金額]` | 共通通貨の残高を確認・補正します | `kenkoku.balance.admin` |
 | `/npcspawn <egg\|place> <NPC ID>` | NPC のスポーンエッグを取得、または配置します | `kenkoku.npc.spawn` |
 | `/npcupdate` | 定義ファイルを再読込し、配置済み NPC を置き換えます | `kenkoku.npc.spawn` |
@@ -164,6 +165,25 @@ GUI スクリプトを作る人向けの契約です。
 | `original` | プラグイン内の Dialog GUI（Java版）。統合版はリソースパック側で対応する。 |
 
 コマンドが空の場合は「一覧は現在利用できません」と表示します。
+
+### テレポート専用 NPC のチェスト画面（V021・V022）
+
+1. [kenkoku-points.sk](skript/kenkoku-points.sk) を `plugins/Skript/scripts/` に置きます。JAR とは別に配布します。
+2. `plugins/KenkokuPlugin/config.yml` の既存の `npc` 節で次の2項目を変更し、サーバーを再起動します。コマンドの先頭に `/` は付けません。
+
+   ```yaml
+   npc:
+     gui: skript
+     teleport-display-command: "kenkoku-points"
+   ```
+
+3. `type = teleport` の NPC に話しかけるか、プレイヤーとして `/kenkoku-points` を実行します。コンパスに行き先名・座標・料金が表示されます。1ページ45件で、下段の矢印でページを移動できます。コンパスをクリックすると表示時の ID を使って移動します。課金はプラグインが移動成功後に行います。
+
+**取引 NPC にも `npc.gui` が適用されます。** `skript` で `trade-display-command` が空の場合は取引が利用できません。通常取引を維持したまま画面だけを検証する場合は `normal` のまま手順2を省き、スクリプト配置後に `/sk reload kenkoku-points` を実行してコマンドから開きます。
+
+検索半径の初期値は V022 に合わせて10ブロックです。変更する場合はスクリプト冒頭の `radius` を編集して `/sk reload kenkoku-points` を実行します。`/kenkoku-points raw` は同じ検索結果をチャットに1行ずつ表示します。
+
+テスト環境では [points-test.sk](skript/tests/points-test.sk) も同じ scripts フォルダに置き、`/sk reload points-test` を実行します。読み込みエラーがなく、コンソールに `FAIL` が出ずに `points-test 終了` が表示されれば、表示・ページ境界・選択 ID の検査は成功です。
 
 ## 実機確認 TODO
 
