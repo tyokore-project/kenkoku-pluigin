@@ -28,7 +28,20 @@ public final class JdbcStore implements AutoCloseable {
         Objects.requireNonNull(settings);
         if (settings.driver() == DatabaseSettings.Driver.SQLITE) return openSqlite(settings.url());
         var dialect = settings.driver() == DatabaseSettings.Driver.MYSQL ? SqlDialect.MYSQL : SqlDialect.POSTGRESQL;
+        loadDriver(settings.driver());
         return new JdbcStore(DriverManager.getConnection(settings.url(), settings.user(), settings.password()), dialect);
+    }
+
+    // Paper can resolve some JDBC drivers from its own libraries, which hides the drivers
+    // shaded into this plugin from DriverManager's service lookup. Load ours explicitly.
+    private static void loadDriver(DatabaseSettings.Driver driver) throws SQLException {
+        String name = driver == DatabaseSettings.Driver.MYSQL
+                ? "com.mysql.cj.jdbc.Driver" : "org.postgresql.Driver";
+        try {
+            Class.forName(name, true, JdbcStore.class.getClassLoader());
+        } catch (ClassNotFoundException e) {
+            throw new SQLException("JDBC driver not found: " + name, e);
+        }
     }
 
     private static JdbcStore openSqlite(String url) throws IOException, SQLException {
