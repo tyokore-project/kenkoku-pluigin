@@ -1,0 +1,103 @@
+package jp.tyokore.kenkoku;
+
+import java.nio.file.Path;
+import java.util.logging.Logger;
+import org.bukkit.Server;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.plugin.PluginManager;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class PluginLifecycleTest {
+    @TempDir Path directory;
+
+    private KenkokuPlugin plugin() {
+        KenkokuPlugin plugin = mock(KenkokuPlugin.class, CALLS_REAL_METHODS);
+        doReturn(directory.resolve("data").toFile()).when(plugin).getDataFolder();
+        doReturn(mock(Logger.class)).when(plugin).getLogger();
+        doNothing().when(plugin).saveDefaultConfig();
+        var config = new org.bukkit.configuration.file.YamlConfiguration();
+        config.set("currency.name", "共通通貨");
+        config.set("currency.unit", "coin");
+        doReturn(config).when(plugin).getConfig();
+        Server server = mock(Server.class);
+        when(server.getPluginManager()).thenReturn(mock(PluginManager.class));
+        when(server.getScheduler()).thenReturn(mock(org.bukkit.scheduler.BukkitScheduler.class));
+        doReturn(server).when(plugin).getServer();
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("ptp");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("pts");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kbalance");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("npcspawn");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("npcupdate");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kupdate");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kgive");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kembed");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kcountry");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("knationality");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("countryupdate");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("ptlist");
+        return plugin;
+    }
+
+    @Test void startsWithoutBundledPointsResourceAndRegistersCommands() {
+        KenkokuPlugin plugin = plugin();
+        plugin.onEnable();
+        assertTrue(java.nio.file.Files.isDirectory(directory.resolve("data").resolve("npcs")));
+        verify(plugin, never()).saveResource(anyString(), anyBoolean());
+        verify(plugin.getCommand("ptp")).setExecutor(any());
+        verify(plugin.getCommand("pts")).setExecutor(any());
+        verify(plugin.getCommand("kbalance")).setExecutor(any(jp.tyokore.kenkoku.presentation.currency.BalanceAdminCommand.class));
+        verify(plugin.getCommand("npcspawn")).setExecutor(any(jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand.class));
+        verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener.class), eq(plugin));
+        verify(plugin.getServer().getPluginManager(), never()).disablePlugin(plugin);
+        plugin.onDisable();
+    }
+
+    @Test void initializesOnlinePlayersAndClosesStorage() throws Exception {
+        KenkokuPlugin plugin = plugin();
+        var player = mock(org.bukkit.entity.Player.class);
+        when(player.getUniqueId()).thenReturn(java.util.UUID.randomUUID());
+        Server server = plugin.getServer();
+        doReturn(java.util.List.of(player)).when(server).getOnlinePlayers();
+        plugin.onEnable();
+        assertEquals("coin", plugin.getCurrencySettings().unit());
+        assertEquals(0, plugin.getBalances().get(player.getUniqueId()));
+        assertTrue(plugin.getBalanceService().deposit(player.getUniqueId(), 17));
+        verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.presentation.currency.PlayerBalanceListener.class), eq(plugin));
+        var balances = plugin.getBalances();
+        plugin.onDisable();
+        plugin.onDisable();
+        assertThrows(java.sql.SQLException.class, () -> balances.get(player.getUniqueId()));
+        try (var reopened = jp.tyokore.kenkoku.infrastructure.storage.JdbcStore.open(directory.resolve("data"))) {
+            assertEquals(17, new jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository(reopened).get(player.getUniqueId()));
+        }
+    }
+
+    @Test void disablesWhenDataDirectoryCannotBeCreated() throws Exception {
+        KenkokuPlugin plugin = plugin();
+        java.nio.file.Files.createFile(directory.resolve("data"));
+        assertDoesNotThrow(plugin::onEnable);
+        verify(plugin.getServer().getPluginManager()).disablePlugin(plugin);
+        verify(plugin.getLogger()).log(eq(java.util.logging.Level.SEVERE), anyString(), any(Throwable.class));
+    }
+
+    @Test void disablesWhenCommandDefinitionIsMissing() {
+        KenkokuPlugin plugin = plugin();
+        doReturn(null).when(plugin).getCommand("pts");
+        assertDoesNotThrow(plugin::onEnable);
+        verify(plugin.getServer().getPluginManager()).disablePlugin(plugin);
+        verify(plugin.getLogger()).log(eq(java.util.logging.Level.SEVERE), anyString(), any(Throwable.class));
+        verify(plugin.getCommand("ptp"), never()).setExecutor(any());
+    }
+
+    @Test void readsDefinitionFormatFromMasterDataFallingBackToNpcFormat() {
+        var config = new org.bukkit.configuration.file.YamlConfiguration();
+        assertEquals("hocon", KenkokuPlugin.definitionFormat(config));
+        config.set("npc.format", "json");
+        assertEquals("json", KenkokuPlugin.definitionFormat(config));
+        config.set("master-data.format", "yaml");
+        assertEquals("yaml", KenkokuPlugin.definitionFormat(config));
+    }
+}

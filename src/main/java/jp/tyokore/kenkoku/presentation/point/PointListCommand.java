@@ -1,0 +1,45 @@
+package jp.tyokore.kenkoku.presentation.point;
+
+import java.sql.SQLException;
+import jp.tyokore.kenkoku.application.point.PointListService;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+
+/** Text list of nearby points; the chest GUI is a Skript script. */
+public final class PointListCommand implements CommandExecutor {
+    public static final double DEFAULT_RADIUS = 50;
+
+    private final PointListService service;
+
+    public PointListCommand(PointListService service) {
+        this.service = service;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage("§cプレイヤーのみ実行できます");
+            return true;
+        }
+        try {
+            double radius = args.length == 1 ? Double.parseDouble(args[0]) : DEFAULT_RADIUS;
+            var entries = service.list(player, radius);
+            if (entries.isEmpty()) {
+                player.sendMessage("§e近くにポイントはありません");
+                return true;
+            }
+            for (var entry : entries) {
+                player.sendMessage("§e[" + entry.id() + "] " + entry.name() + " ("
+                        + (int) entry.x() + ", " + (int) entry.y() + ", " + (int) entry.z() + ") "
+                        + entry.fee());
+            }
+        } catch (NumberFormatException e) {
+            player.sendMessage("§c使い方: /ptlist [半径]");
+        } catch (SQLException e) {
+            player.sendMessage("§cポイントの取得に失敗しました。");
+        }
+        return true;
+    }
+}

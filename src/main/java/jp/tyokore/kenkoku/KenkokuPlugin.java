@@ -1,0 +1,259 @@
+package jp.tyokore.kenkoku;
+
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.io.IOException;
+import java.sql.SQLException;
+import jp.tyokore.kenkoku.infrastructure.storage.DatabaseSettings;
+import jp.tyokore.kenkoku.infrastructure.storage.DefinitionFolders;
+import jp.tyokore.kenkoku.infrastructure.storage.StorageShutdown;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery;
+import jp.tyokore.kenkoku.infrastructure.currency.BanknoteRecovery;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
+import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
+import jp.tyokore.kenkoku.application.currency.BalanceService;
+import jp.tyokore.kenkoku.infrastructure.currency.CurrencySettings;
+import jp.tyokore.kenkoku.presentation.currency.PlayerBalanceListener;
+import java.util.logging.Level;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.configuration.Configuration;
+import org.bukkit.plugin.java.JavaPlugin;
+import jp.tyokore.kenkoku.presentation.point.PtpCommand;
+import jp.tyokore.kenkoku.presentation.currency.BalanceAdminCommand;
+import jp.tyokore.kenkoku.presentation.point.PtsCommand;
+import jp.tyokore.kenkoku.presentation.point.PointListCommand;
+import jp.tyokore.kenkoku.application.point.NearbyPointQuery;
+import jp.tyokore.kenkoku.application.point.PointListService;
+import jp.tyokore.kenkoku.application.point.TeleportService;
+import jp.tyokore.kenkoku.application.point.TeleportValidator;
+import jp.tyokore.kenkoku.presentation.point.skript.KenkokuSkriptAddon;
+import jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand;
+import jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener;
+import jp.tyokore.kenkoku.presentation.npc.NpcPlacementListener;
+import jp.tyokore.kenkoku.presentation.npc.NpcUpdateCommand;
+import jp.tyokore.kenkoku.presentation.npc.KUpdateCommand;
+import jp.tyokore.kenkoku.presentation.npc.TeleportNpcListener;
+import jp.tyokore.kenkoku.presentation.npc.NpcDialog;
+import jp.tyokore.kenkoku.presentation.point.PointMerchantListener;
+import jp.tyokore.kenkoku.presentation.point.PointSelection;
+import jp.tyokore.kenkoku.presentation.item.OriginalItemGiveCommand;
+import jp.tyokore.kenkoku.presentation.item.EmbeddedCommandCommand;
+import jp.tyokore.kenkoku.presentation.npc.NpcTradeListener;
+import jp.tyokore.kenkoku.presentation.trade.MerchantTradeListener;
+import jp.tyokore.kenkoku.presentation.trade.TradeTicketListener;
+import jp.tyokore.kenkoku.presentation.currency.WalletUseListener;
+import jp.tyokore.kenkoku.presentation.currency.BanknoteUseListener;
+import jp.tyokore.kenkoku.presentation.currency.WalletBalanceDisplay;
+import org.bukkit.entity.Player;
+import jp.tyokore.kenkoku.application.currency.WalletService;
+import jp.tyokore.kenkoku.application.currency.BanknoteService;
+import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
+import jp.tyokore.kenkoku.presentation.npc.NpcInteractionListener;
+import jp.tyokore.kenkoku.presentation.trade.StoredTradeProcessor;
+import jp.tyokore.kenkoku.presentation.trade.TradeEventDispatcher;
+import jp.tyokore.kenkoku.application.trade.TradeService;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
+import jp.tyokore.kenkoku.presentation.country.CountryAdminCommand;
+import jp.tyokore.kenkoku.presentation.country.CountryUpdateCommand;
+import jp.tyokore.kenkoku.presentation.country.NationalityAdminCommand;
+import jp.tyokore.kenkoku.application.country.CountryService;
+import jp.tyokore.kenkoku.infrastructure.country.CountryDefinitionWriter;
+import jp.tyokore.kenkoku.infrastructure.country.NationalityHistoryRepository;
+import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
+import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
+import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandExecutor;
+import jp.tyokore.kenkoku.application.item.AcquisitionTracker;
+import jp.tyokore.kenkoku.presentation.item.ItemTriggerListener;
+import jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory;
+import jp.tyokore.kenkoku.infrastructure.item.OriginalItemRepository;
+import jp.tyokore.kenkoku.application.npc.DefinitionReferenceValidator;
+import jp.tyokore.kenkoku.application.npc.NpcRefreshService;
+import jp.tyokore.kenkoku.application.npc.NpcReloadService;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcRefreshLoader;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcGuiSettings;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcPlacementRepository;
+import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
+import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
+
+public class KenkokuPlugin extends JavaPlugin {
+    private JdbcStore store;
+    private StorageShutdown shutdown;
+    private TradeRecovery tradeRecovery;
+    private BanknoteRecovery banknoteRecovery;
+    private BalanceRepository balances;
+    private BalanceService balanceService;
+    private CurrencySettings currencySettings;
+
+    @Override
+    public void onEnable() {
+        try {
+            PluginCommand ptp = Objects.requireNonNull(getCommand("ptp"), "Missing command in plugin.yml: ptp");
+            PluginCommand pts = Objects.requireNonNull(getCommand("pts"), "Missing command in plugin.yml: pts");
+            PluginCommand kbalance = Objects.requireNonNull(getCommand("kbalance"), "Missing command in plugin.yml: kbalance");
+            PluginCommand npcspawn = Objects.requireNonNull(getCommand("npcspawn"), "Missing command in plugin.yml: npcspawn");
+            PluginCommand npcupdate = Objects.requireNonNull(getCommand("npcupdate"), "Missing command in plugin.yml: npcupdate");
+            PluginCommand kupdate = Objects.requireNonNull(getCommand("kupdate"), "Missing command in plugin.yml: kupdate");
+            PluginCommand kgive = Objects.requireNonNull(getCommand("kgive"), "Missing command in plugin.yml: kgive");
+            PluginCommand kembed = Objects.requireNonNull(getCommand("kembed"), "Missing command in plugin.yml: kembed");
+            PluginCommand kcountry = Objects.requireNonNull(getCommand("kcountry"), "Missing command in plugin.yml: kcountry");
+            PluginCommand knationality = Objects.requireNonNull(getCommand("knationality"), "Missing command in plugin.yml: knationality");
+            PluginCommand countryupdate = Objects.requireNonNull(getCommand("countryupdate"), "Missing command in plugin.yml: countryupdate");
+            PluginCommand ptlist = Objects.requireNonNull(getCommand("ptlist"), "Missing command in plugin.yml: ptlist");
+            saveDefaultConfig();
+            // Definition files are edited on disk, so their folders and examples exist before the first command.
+            DefinitionFolders.create(getDataFolder().toPath());
+            currencySettings = CurrencySettings.from(getConfig());
+            var guiSettings = NpcGuiSettings.from(getConfig());
+            store = JdbcStore.open(DatabaseSettings.from(getConfig(), getDataFolder().toPath()));
+            shutdown = new StorageShutdown(store, getLogger());
+            tradeRecovery = new TradeRecovery(store);
+            banknoteRecovery = new BanknoteRecovery(store);
+            balances = new BalanceRepository(store);
+            balanceService = new BalanceService(balances);
+            PlayerBalanceListener balanceListener = new PlayerBalanceListener(balances, getLogger());
+            getServer().getPluginManager().registerEvents(balanceListener, this);
+            getServer().getOnlinePlayers().forEach(balanceListener::initialize);
+            var pointRepository = new TeleportPointRepository(store);
+            var teleportService = new TeleportService(balances,
+                    new TeleportValidator(balances, getServer()::getWorld), getLogger());
+            ptp.setExecutor(new PtpCommand(pointRepository, teleportService));
+            var pointListService = new PointListService(new NearbyPointQuery(pointRepository), pointRepository,
+                    teleportService, getServer()::getWorld);
+            ptlist.setExecutor(new PointListCommand(pointListService));
+            var pointSelection = new PointSelection(pointListService);
+            var pointMerchants = new PointMerchantListener(pointSelection::select);
+            getServer().getPluginManager().registerEvents(pointMerchants, this);
+            if (KenkokuSkriptAddon.isAvailable(getServer().getPluginManager())) {
+                // Skript is optional: a failed registration must not disable the plugin.
+                try {
+                    KenkokuSkriptAddon.register(this, pointListService);
+                } catch (NoClassDefFoundError | RuntimeException e) {
+                    getLogger().log(Level.WARNING, "Skript integration is disabled", e);
+                }
+            }
+            pts.setExecutor(new PtsCommand(pointRepository));
+            kbalance.setExecutor(new BalanceAdminCommand(balances, balanceService, currencySettings, getLogger()));
+            var npcDefinitions = new NpcDefinitionRepository(store);
+            var npcPlacement = new NpcSpawnEggListener(npcDefinitions, new NpcSpawner());
+            getServer().getPluginManager().registerEvents(npcPlacement, this);
+            npcspawn.setExecutor(new NpcSpawnCommand(npcPlacement));
+            var placementRepository = new NpcPlacementRepository(store);
+            getServer().getPluginManager().registerEvents(new TeleportNpcListener(npcDefinitions,
+                    guiSettings, pointListService, pointMerchants, pointSelection, NpcDialog::show,
+                    TradeTicket::create), this);
+            getServer().getPluginManager().registerEvents(new NpcPlacementListener(placementRepository, getLogger()), this);
+            var itemRepository = new OriginalItemRepository(store);
+            var npcReload = new NpcReloadService(npcDefinitions, itemRepository,
+                    new CountryRepository(store), new DefinitionReferenceValidator(npcDefinitions));
+            var npcRefresh = new NpcRefreshService(npcDefinitions, new NpcSpawner(), placementRepository,
+                    new NpcRefreshLoader(getServer()::getWorld), npcReload,
+                    () -> List.copyOf(getServer().getOnlinePlayers()));
+            var itemFactory = new OriginalItemFactory();
+            kgive.setExecutor(new OriginalItemGiveCommand(itemRepository, itemFactory));
+            var tradeDispatcher = new TradeEventDispatcher(
+                    new StoredTradeProcessor(npcDefinitions, itemRepository, itemFactory, new TradeService(balances)),
+                    getServer().getPluginManager(), getLogger(), tradeRecovery);
+            var merchantTrades = new MerchantTradeListener(tradeDispatcher);
+            getServer().getPluginManager().registerEvents(merchantTrades, this);
+            getServer().getPluginManager().registerEvents(new NpcInteractionListener(TradeTicket::create), this);
+            getServer().getPluginManager().registerEvents(new TradeTicketListener(), this);
+            var banknoteFactory = new BanknoteFactory(currencySettings);
+            var walletUse = new WalletUseListener(new WalletService(balances, banknoteFactory, banknoteRecovery, getLogger()));
+            getServer().getPluginManager().registerEvents(walletUse, this);
+            getServer().getPluginManager().registerEvents(
+                    new BanknoteUseListener(new BanknoteService(balances, banknoteRecovery, getLogger())), this);
+            var walletDisplay = new WalletBalanceDisplay();
+            getServer().getScheduler().runTaskTimer(this, () -> {
+                for (Player online : getServer().getOnlinePlayers()) {
+                    try {
+                        walletDisplay.tick(online, currencySettings.display(balances.get(online.getUniqueId())),
+                                walletUse.amount(online.getUniqueId()));
+                    } catch (SQLException e) {
+                        getLogger().log(Level.WARNING, "Failed to read a balance", e);
+                    }
+                }
+            }, 20L, 20L);
+            getServer().getPluginManager().registerEvents(new NpcTradeListener(npcDefinitions, itemRepository,
+                    itemFactory, merchantTrades, TradeTicket::create, currencySettings,
+                    guiSettings, tradeDispatcher, NpcDialog::show), this);
+            kembed.setExecutor(new EmbeddedCommandCommand(new EmbeddedCommandEditor()));
+            var embeddedExecutor = new EmbeddedCommandExecutor(getServer(), getLogger(),
+                    Set.copyOf(getConfig().getStringList("items.embedded-command-allowlist")));
+            var itemTriggers = new ItemTriggerListener(acquisition -> {
+                var embedded = EmbeddedCommandEditor.read(acquisition.item());
+                if (embedded.isEmpty()) return;
+                embeddedExecutor.execute(acquisition.player(), embedded.get());
+                if (embedded.get().consume()) acquisition.consume().run();
+            }, task -> getServer().getScheduler().runTask(this, task),
+                    new AcquisitionTracker(getServer()::getCurrentTick));
+            getServer().getPluginManager().registerEvents(itemTriggers, this);
+            var countryRepository = new CountryRepository(store);
+            var nationalityRepository = new NationalityRepository(store);
+            var nationalityHistory = new NationalityHistoryRepository(store);
+            var countryService = new CountryService(countryRepository, nationalityRepository, nationalityHistory);
+            kcountry.setExecutor(new CountryAdminCommand(countryRepository, countryService));
+            knationality.setExecutor(new NationalityAdminCommand(nationalityRepository, nationalityHistory));
+            String definitionFormat = definitionFormat(getConfig());
+            kupdate.setExecutor(new KUpdateCommand(npcRefresh, npcReload,
+                    getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
+                    getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
+                    getDataFolder().toPath().resolve(getConfig().getString("items.directory", "items")),
+                    definitionFormat));
+            npcupdate.setExecutor(new NpcUpdateCommand(npcRefresh,
+                    getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
+                    getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
+                    definitionFormat));
+            countryupdate.setExecutor(new CountryUpdateCommand(npcReload, countryRepository,
+                    new CountryDefinitionWriter(),
+                    getDataFolder().toPath().resolve(getConfig().getString("countries.directory", "countries")),
+                    definitionFormat));
+            getLogger().info("KenkokuPlugin enabled");
+        } catch (IOException | SQLException | RuntimeException e) {
+            closeStorage();
+            getLogger().log(Level.SEVERE, "KenkokuPlugin initialization failed", e);
+            getServer().getPluginManager().disablePlugin(this);
+        }
+    }
+
+    @Override
+    public void onDisable() {
+        closeStorage();
+        getLogger().info("KenkokuPlugin disabled");
+    }
+
+    /**
+     * The definition file format. master-data.format is the current key; npc.format
+     * is kept so existing server configs do not silently switch format.
+     */
+    static String definitionFormat(Configuration config) {
+        return config.getString("master-data.format", config.getString("npc.format", "hocon"));
+    }
+
+    private void closeStorage() {
+        if (shutdown != null) {
+            shutdown.shutdown(java.util.List.of(
+                    () -> {
+                        int count = tradeRecovery.pending().size();
+                        return count == 0 ? null : "取引の復旧待ち " + count + " 件";
+                    },
+                    () -> {
+                        int count = banknoteRecovery.all().size();
+                        return count == 0 ? null : "紙幣の復旧待ち " + count + " 件";
+                    }));
+            return;
+        }
+        if (store == null) return;
+        try {
+            store.close();
+        } catch (SQLException e) {
+            getLogger().log(Level.SEVERE, "Failed to close storage", e);
+        }
+    }
+
+    public BalanceRepository getBalances() { return balances; }
+    public BalanceService getBalanceService() { return balanceService; }
+    public CurrencySettings getCurrencySettings() { return currencySettings; }
+}

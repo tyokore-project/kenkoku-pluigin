@@ -1,0 +1,106 @@
+options:
+    radius: 10
+
+# 先頭の ID と末尾の座標・料金を分け、名前に含まれる | は残す。
+function kenkokuPointItem(row: text) :: item:
+    set {_parts::*} to {_row} split at "|"
+    set {_n} to size of {_parts::*}
+    if {_n} < 6:
+        stop
+    set {_fee} to {_parts::%{_n}%}
+    subtract 1 from {_n}
+    set {_z} to {_parts::%{_n}%}
+    subtract 1 from {_n}
+    set {_y} to {_parts::%{_n}%}
+    subtract 1 from {_n}
+    set {_x} to {_parts::%{_n}%}
+    set {_name} to {_parts::2}
+    loop {_n} - 3 times:
+        set {_name} to "%{_name}%|%{_parts::%loop-number + 2%}%"
+    return compass named "&b%{_name}%" with lore "&7X %{_x}%   Y %{_y}%   Z %{_z}%" and "&6料金  %{_fee}%" and "&aクリックで移動"
+
+function kenkokuPointId(rows: texts, page: number, pos: number) :: number:
+    if {_pos} is between 0 and 44:
+        set {_index} to 45 * {_page} + {_pos} + 1
+        set {_fields::*} to {_rows::%{_index}%} split at "|"
+        return {_fields::1} parsed as integer
+
+function kenkokuPointPage(menu: inventory, rows: texts, page: number):
+    clear slots (integers between 0 and 53) of {_menu}
+    set {_start} to 45 * {_page}
+    loop 45 times:
+        set {_row} to {_rows::%{_start} + loop-number%}
+        if {_row} is not set:
+            exit loop
+        set slot (loop-number - 1) of {_menu} to kenkokuPointItem({_row})
+    if {_page} > 0:
+        set slot 45 of {_menu} to arrow named "&e前のページ"
+    set slot 49 of {_menu} to paper named "&f%{_page} + 1% / %ceil(size of {_rows::*} / 45)%"
+    if size of {_rows::*} > {_start} + 45:
+        set slot 53 of {_menu} to arrow named "&e次のページ"
+
+command /kenkoku-points [<text>]:
+    executable by: players
+    trigger:
+        set {_rows::*} to nearby point entries of player within {@radius} blocks
+        if {_rows::*} is not set:
+            send "&e近くにポイントはありません。"
+            stop
+        if arg-1 is "raw":
+            loop {_rows::*}:
+                send loop-value
+            stop
+        set {_menu} to a new chest inventory with 6 rows named "近隣ポイント ｜ 半径 {@radius} ブロック"
+        kenkokuPointPage({_menu}, {_rows::*}, 0)
+        open {_menu} to player
+        player's current inventory is {_menu}
+        set {_u} to uuid of player
+        set {kenkoku.points::%{_u}%::menu} to {_menu}
+        set {kenkoku.points::%{_u}%::rows::*} to {_rows::*}
+        set {kenkoku.points::%{_u}%::page} to 0
+
+on inventory drag:
+    event-inventory is {kenkoku.points::%uuid of player%::menu}
+    cancel event
+
+on inventory click:
+    set {_u} to uuid of player
+    set {_menu} to {kenkoku.points::%{_u}%::menu}
+    {_menu} is set
+    player's current inventory is {_menu}
+    cancel event
+    clicked inventory is {_menu}
+    click type is left mouse button or right mouse button
+    set {_slot} to index of event-slot
+    slot {_slot} of {_menu} is not air
+    set {_page} to {kenkoku.points::%{_u}%::page}
+    {_page} is set
+    if {_slot} is 45 or 53:
+        if {_slot} is 45:
+            subtract 1 from {_page}
+        else:
+            add 1 to {_page}
+        set {kenkoku.points::%{_u}%::page} to {_page}
+        kenkokuPointPage({_menu}, {kenkoku.points::%{_u}%::rows::*}, {_page})
+        stop
+    set {_id} to kenkokuPointId({kenkoku.points::%{_u}%::rows::*}, {_page}, {_slot})
+    {_id} is set
+    # 連打を止め、クリック処理が終わってから画面を閉じる。
+    delete {kenkoku.points::%{_u}%::page}
+    wait 1 tick
+    {kenkoku.points::%{_u}%::menu} is {_menu}
+    close player's inventory
+    teleport player to point {_id}
+
+on inventory close:
+    event-inventory is {kenkoku.points::%uuid of player%::menu}
+    delete {kenkoku.points::%uuid of player%::*}
+
+on load:
+    delete {kenkoku.points::*}
+
+on unload:
+    loop all players:
+        if {kenkoku.points::%uuid of loop-player%::menu} is set:
+            close loop-player's inventory
+    delete {kenkoku.points::*}

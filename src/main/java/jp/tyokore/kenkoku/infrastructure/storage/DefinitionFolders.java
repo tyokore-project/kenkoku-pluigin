@@ -1,0 +1,42 @@
+package jp.tyokore.kenkoku.infrastructure.storage;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Creates the folders of the file-managed master data on startup and writes
+ * their example definitions. Existing files are never overwritten.
+ * Files starting with '_' are skipped by the readers.
+ */
+public final class DefinitionFolders {
+    public record Template(String folder, String file) {}
+
+    public static final List<Template> TEMPLATES = List.of(
+            new Template("npcs", "_example.conf"),
+            new Template("trades", "_example.conf"),
+            new Template("items", "_example.conf"),
+            new Template("countries", "_example.conf"));
+
+    private DefinitionFolders() {}
+
+    /** Creates the folders and writes each template when its file is missing. */
+    public static List<Path> create(Path dataFolder) throws IOException {
+        var folders = new ArrayList<Path>();
+        for (Template template : TEMPLATES) {
+            Path folder = Files.createDirectories(dataFolder.resolve(template.folder()));
+            folders.add(folder);
+            Path file = folder.resolve(template.file());
+            if (Files.exists(file)) continue;
+            try (InputStream source = DefinitionFolders.class.getResourceAsStream(
+                    "/templates/" + template.folder() + "/" + template.file())) {
+                if (source == null) throw new IOException("Missing template " + template.folder() + "/" + template.file());
+                Files.copy(source, file);
+            }
+        }
+        return folders;
+    }
+}

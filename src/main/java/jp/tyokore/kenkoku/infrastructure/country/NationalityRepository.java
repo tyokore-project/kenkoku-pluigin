@@ -1,0 +1,91 @@
+package jp.tyokore.kenkoku.infrastructure.country;
+
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.OptionalInt;
+import java.util.UUID;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
+
+/** One active country membership per player. */
+public final class NationalityRepository {
+    private final JdbcStore store;
+
+    public NationalityRepository(JdbcStore store) throws SQLException {
+        this.store = Objects.requireNonNull(store);
+        store.execute(connection -> {
+            try (var statement = connection.createStatement()) {
+                statement.executeUpdate("""
+                    CREATE TABLE IF NOT EXISTS nationalities (
+                        player_uuid VARCHAR(36) PRIMARY KEY,
+                        country_id INTEGER NOT NULL REFERENCES countries(id)
+                    )
+                    """);
+            }
+            return null;
+        });
+    }
+
+    /** Assigns the player to a country; a player who already belongs somewhere is rejected. */
+    public void assign(UUID player, int countryId) throws SQLException {
+        Objects.requireNonNull(player);
+        if (countryId <= 0) throw new IllegalArgumentException("Country ID must be positive");
+        store.execute(connection -> {
+            try (var check = connection.prepareStatement("SELECT 1 FROM countries WHERE id = ? AND deleted = 0")) {
+                check.setInt(1, countryId);
+                try (var result = check.executeQuery()) {
+                    if (!result.next()) throw new IllegalArgumentException("Country does not exist: " + countryId);
+                }
+            }
+            try (var statement = connection.prepareStatement(store.dialect().insertIgnoringDuplicates(
+                    "INSERT INTO nationalities (player_uuid, country_id) VALUES (?, ?)"))) {
+                statement.setString(1, player.toString());
+                statement.setInt(2, countryId);
+                if (statement.executeUpdate() == 0) {
+                    throw new IllegalArgumentException("Player already belongs to a country");
+                }
+            }
+            return null;
+        });
+    }
+
+    public void leave(UUID player) throws SQLException {
+        Objects.requireNonNull(player);
+        store.execute(connection -> {
+            try (var statement = connection.prepareStatement("DELETE FROM nationalities WHERE player_uuid = ?")) {
+                statement.setString(1, player.toString());
+                statement.executeUpdate();
+            }
+            return null;
+        });
+    }
+
+    public OptionalInt countryOf(UUID player) throws SQLException {
+        Objects.requireNonNull(player);
+        return store.execute(connection -> {
+            try (var statement = connection.prepareStatement(
+                    "SELECT country_id FROM nationalities WHERE player_uuid = ?")) {
+                statement.setString(1, player.toString());
+                try (var result = statement.executeQuery()) {
+                    return result.next() ? OptionalInt.of(result.getInt(1)) : OptionalInt.empty();
+                }
+            }
+        });
+    }
+
+    public List<UUID> members(int countryId) throws SQLException {
+        if (countryId <= 0) throw new IllegalArgumentException("Country ID must be positive");
+        return store.execute(connection -> {
+            var members = new ArrayList<UUID>();
+            try (var statement = connection.prepareStatement(
+                    "SELECT player_uuid FROM nationalities WHERE country_id = ? ORDER BY player_uuid")) {
+                statement.setInt(1, countryId);
+                try (var result = statement.executeQuery()) {
+                    while (result.next()) members.add(UUID.fromString(result.getString(1)));
+                }
+            }
+            return members;
+        });
+    }
+}

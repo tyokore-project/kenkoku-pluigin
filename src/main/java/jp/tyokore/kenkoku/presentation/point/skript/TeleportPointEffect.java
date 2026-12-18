@@ -1,0 +1,51 @@
+package jp.tyokore.kenkoku.presentation.point.skript;
+
+import ch.njol.skript.lang.Effect;
+import ch.njol.skript.lang.Expression;
+import ch.njol.skript.lang.SkriptParser.ParseResult;
+import ch.njol.util.Kleenean;
+import java.sql.SQLException;
+import jp.tyokore.kenkoku.application.point.PointListService;
+import jp.tyokore.kenkoku.application.point.TeleportService;
+import net.kyori.adventure.text.Component;
+import org.bukkit.entity.Player;
+import org.bukkit.event.Event;
+
+/** Runs the shared teleport path so Skript never reimplements balance changes. */
+public final class TeleportPointEffect extends Effect {
+    private Expression<Player> player;
+    private Expression<Number> pointId;
+
+    @SuppressWarnings("unchecked")
+    @Override
+    public boolean init(Expression<?>[] expressions, int matchedPattern, Kleenean isDelayed, ParseResult parseResult) {
+        player = (Expression<Player>) expressions[0];
+        pointId = (Expression<Number>) expressions[1];
+        return true;
+    }
+
+    @Override
+    protected void execute(Event event) {
+        Player target = player.getSingle(event);
+        Number id = pointId.getSingle(event);
+        if (target == null || id == null) return;
+        String outcome = teleport(KenkokuSkriptAddon.service(), target, id.intValue());
+        if (!outcome.equals(TeleportService.Result.TELEPORTED.name())) {
+            target.sendMessage(Component.text("テレポートできませんでした: " + outcome));
+        }
+    }
+
+    /** Runs the shared path and reports its result name, or ERROR for rejected input. */
+    static String teleport(PointListService service, Player player, int id) {
+        try {
+            return service.select(player, id).name();
+        } catch (SQLException | IllegalArgumentException e) {
+            return "ERROR";
+        }
+    }
+
+    @Override
+    public String toString(Event event, boolean debug) {
+        return "teleport " + player + " to point " + pointId;
+    }
+}

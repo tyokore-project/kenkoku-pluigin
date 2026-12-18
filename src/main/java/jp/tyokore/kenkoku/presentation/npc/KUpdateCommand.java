@@ -1,0 +1,51 @@
+package jp.tyokore.kenkoku.presentation.npc;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.sql.SQLException;
+import java.util.stream.Collectors;
+import jp.tyokore.kenkoku.application.npc.NpcRefreshService;
+import jp.tyokore.kenkoku.application.npc.NpcReloadService;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+
+/** Updates the item and NPC definition folders and replaces the placed NPCs in one run. */
+public final class KUpdateCommand implements CommandExecutor {
+    private final NpcRefreshService refresh;
+    private final NpcReloadService reload;
+    private final Path npcDirectory;
+    private final Path tradeDirectory;
+    private final Path itemDirectory;
+    private final String format;
+
+    public KUpdateCommand(NpcRefreshService refresh, NpcReloadService reload, Path npcDirectory,
+            Path tradeDirectory, Path itemDirectory, String format) {
+        this.refresh = refresh;
+        this.reload = reload;
+        this.npcDirectory = npcDirectory;
+        this.tradeDirectory = tradeDirectory;
+        this.itemDirectory = itemDirectory;
+        this.format = format;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(NpcSpawnEggListener.PERMISSION)) {
+            sender.sendMessage("§c権限がありません。");
+            return true;
+        }
+        try {
+            var items = reload.reloadItems(itemDirectory, format);
+            var result = refresh.refresh(npcDirectory, tradeDirectory, format);
+            String ids = result.applied().isEmpty() ? ""
+                    : "・ID: " + result.applied().stream().map(String::valueOf).collect(Collectors.joining(", "));
+            sender.sendMessage("§a更新: アイテム 成功 " + items.applied().size() + "件・不正 " + items.failed().size()
+                    + "件、NPC 成功 " + result.updated() + "件・失敗 " + result.failed()
+                    + "件・消失 " + result.missing() + "件・ファイル不正 " + result.rejectedFiles() + "件" + ids);
+        } catch (IOException | SQLException e) {
+            sender.sendMessage("§c更新に失敗しました。");
+        }
+        return true;
+    }
+}

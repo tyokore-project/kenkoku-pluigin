@@ -1,0 +1,36 @@
+# テスト環境で kenkoku-points.sk と一緒に読み込む。
+on load:
+    set {_menu} to a new chest inventory with 6 rows
+    set {_single::1} to "8|駅|1.0|64.0|-3.0|1000"
+    kenkokuPointPage({_menu}, {_single::*}, 0)
+    if uncolored name of slot 0 of {_menu} is not "駅":
+        send "FAIL: 1件の表示" to console
+    if kenkokuPointId({_single::*}, 0, 0) is not 8:
+        send "FAIL: 1件の移動先ID" to console
+    loop 45 times:
+        add "%loop-number%|駅%loop-number%|1.0|64.0|-3.0|1000" to {_rows::*}
+    kenkokuPointPage({_menu}, {_rows::*}, 0)
+    if slot 44 of {_menu} is not a compass:
+        send "FAIL: 45件目" to console
+    if slot 53 of {_menu} is not air:
+        send "FAIL: 45件で次ページあり" to console
+    add "71|北|駅|2.0|65.0|-4.0|1000" to {_rows::*}
+    kenkokuPointPage({_menu}, {_rows::*}, 0)
+    if slot 53 of {_menu} is not an arrow:
+        send "FAIL: 次ページなし" to console
+    kenkokuPointPage({_menu}, {_rows::*}, 1)
+    if uncolored name of slot 0 of {_menu} is not "北|駅":
+        send "FAIL: ポイント名" to console
+    if uncolored line 1 of lore of slot 0 of {_menu} is not "X 2.0   Y 65.0   Z -4.0":
+        send "FAIL: 座標" to console
+    if uncolored line 2 of lore of slot 0 of {_menu} is not "料金  1000":
+        send "FAIL: 料金" to console
+    if slot 1 of {_menu} is not air:
+        send "FAIL: 前ページの表示が残っています" to console
+    if kenkokuPointId({_rows::*}, 1, 0) is not 71:
+        send "FAIL: 移動先ID" to console
+    if kenkokuPointId({_rows::*}, 0, 45) is set:
+        send "FAIL: 操作欄の選択" to console
+    if kenkokuPointId({_rows::*}, 1, 1) is set:
+        send "FAIL: 空欄の選択" to console
+    send "points-test 終了" to console

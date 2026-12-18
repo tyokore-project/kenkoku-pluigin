@@ -1,2 +1,227 @@
-# kenkoku-pluigin
-# kenkoku-pluigin
+## Kenkoku Plugin（開発中）
+
+Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回範囲を実装し、自動検証と実機確認（V001〜V030）まで完了しています。実機確認の内容は下の「実機確認 TODO」にまとめています。GitHub Actions ではユニット・統合テストと MySQL / PostgreSQL の外部DBテストを実行します。
+
+## コマンド一覧
+
+| コマンド | 用途 | 権限（既定は OP） |
+|---|---|---|
+| `/ptp <ポイント名> [料金] [プレイヤー]` | ポイントへ移動します。料金・対象者は運営のみ指定できます | なし（料金・対象者指定は `kenkoku.point.admin`） |
+| `/pts <ポイント名> [国ID]` / `/pts remove <ポイント名>` | ポイントを保存・更新・削除します | `kenkoku.point.admin` |
+| `/ptlist [半径]` | 近隣ポイントを一覧します | なし |
+| `/kenkoku-points [raw]` | 近隣ポイントのチェストを開きます。`raw` で式の戻り値を表示します | なし（下記スクリプト導入時のみ） |
+| `/kbalance <get\|set\|add\|take> <UUID> [金額]` | 共通通貨の残高を確認・補正します | `kenkoku.balance.admin` |
+| `/npcspawn <egg\|place> <NPC ID>` | NPC のスポーンエッグを取得、または配置します | `kenkoku.npc.spawn` |
+| `/npcupdate` | 定義ファイルを再読込し、配置済み NPC を置き換えます | `kenkoku.npc.spawn` |
+| `/kgive <プレイヤー> <識別子> [個数] [データ...]` | オリジナルアイテムを付与します。`@s` は実行者自身 | `kenkoku.item.admin` |
+| `/kembed <acquire/pickup/cursor/move/use/consume/drop>[,...] [--consume/--keep] <command...>` / `/kembed clear` | 手に持ったアイテムへトリガー別のコマンドを設定・削除します。トリガーはカンマ区切りで複数指定でき、コマンド列は共通です。`--consume` は全コマンド実行後にアイテムを1個削除します。実行できるコマンドは `config.yml` の `items.embedded-command-allowlist` に限定されます | `kenkoku.item.admin`（実質コンソールコマンド実行権限） |
+| `/kcountry <create\|rename\|delete> <ID> [名前]` / `/kcountry king <add\|remove> <ID> <UUID>` | 国と国王を管理します。`delete` は所属者を解除して履歴を残します | `kenkoku.country.admin` |
+| `/countryupdate [import\|export]` | 国定義ファイルを取り込み（既定）、または有効な国をファイルへ書き出します（バックアップ） | `kenkoku.country.admin` |
+| `/knationality <set\|leave> <UUID> [国ID]` | プレイヤーの所属国を設定・解除します | `kenkoku.country.admin` |
+| Skript 式・エフェクト | 「Skript 連携」を参照 | Skript 導入時のみ登録 |
+
+## パッケージ構成
+
+Javaコードは **責務の層 → 機能** の順で配置します。`KenkokuPlugin` は部品を組み立てる起動入口としてルートに残します。
+
+| 配置例 | 責務 |
+|---|---|
+| `presentation/trade` | 取引イベントの受付と画面 |
+| `application/currency` | 残高サービスの入口 |
+| `domain/currency` | 金額の検証規則 |
+| `infrastructure/currency` | 残高のSQLと通貨設定の読込 |
+| `infrastructure/item` | Paperのアイテム付与・識別操作 |
+
+SQLはRepositoryに集約し、サービスから接続を取り出す処理を除去しました。モデル層はPaper・DBから独立させています。依存方向は `AGENTS.md` に記載し、`ArchitectureTest` でソースの配置・参照を確認します。
+
+## ビルドと検証
+
+このリポジトリのルートで実行します。Java 25 と Maven が必要です。JDK の場所は実行環境で指定します。
+
+```sh
+mvn clean verify
+```
+
+ビルドのみを行う場合は次を実行します。サーバーへの配置や再起動は行いません。
+
+```sh
+sh build.sh clean
+```
+
+成果物は `target/kenkoku-plugin-1.0.0.jar` です。SQLite JDBC とネイティブライブラリを含み、Paper API・JUnit・Mockito は含みません。`original-` で始まる JAR は依存を含まない中間成果物です。`target/` は Git の追跡対象外です。
+
+## 共通通貨
+
+`config.yml` の `currency.name` と `currency.unit` で名称・表示単位を変更できます。初期残高は0です。残高はプラグインのデータ領域の `kenkoku.db` へ保存します。再参加や設定変更では既存残高をリセットしません。
+
+運営用コマンドはUUIDを対象にします。必要な権限は `kenkoku.balance.admin`、既定は OP です。
+
+| コマンド | 動作 |
+|---|---|
+| `/kbalance get <UUID>` | 残高を表示します。 |
+| `/kbalance set <UUID> <金額>` | 残高を指定額へ補正します。 |
+| `/kbalance add <UUID> <金額>` | 指定額を加算します。 |
+| `/kbalance take <UUID> <金額>` | 指定額を減算します。 |
+
+金額は0から `9223372036854775807` までの整数です。負値・小数・範囲外を拒否します。残高不足や加算後の上限超過では更新しません。SQLiteの保存失敗はコマンド失敗として通知します。
+
+残高更新は同期処理で、更新ごとに保存を確定します。競合する接続の待機上限は5秒です。実サーバーの負荷条件での性能は未検証です。異常終了時のアイテム受渡しとの整合性は後続タスクで扱います。
+
+## 埋め込みコマンド（/kembed）
+
+`/kembed` で設定したコマンドはコンソール権限で実行されます。`kenkoku.item.admin` は実質的にコンソールコマンド実行権限になるため、付与先を限定してください。
+
+実行できるコマンド名は `config.yml` の `items.embedded-command-allowlist` に限定されます。既定は `give`、`tellraw`、`say`、`title`、`playsound`、`particle`、`effect` です。ここにないコマンドは実行せず警告ログを出します。実行時はプレイヤーUUID・名前・コマンドを INFO ログに残します。空のリストにするとすべて拒否します。
+
+## NPC取引の現在地
+
+- アイテムの共通付与処理は、インベントリに収まらない残りをプレイヤーの位置へ落とします。
+- オリジナルアイテムは永続データ `kenkoku:original_item_id` の文字列で識別します。識別子は英小文字で始まる英小文字・数字・アンダースコアです。
+- NPC生成処理は村人に `kenkoku_npc` タグと整数の `kenkoku:npc_id` を付与します。ゲーム内の作成・更新は `/npcspawn`・`/npcupdate`・`/kupdate` で行います。
+- 取引画面の結果は表示用です。標準の取引イベントをキャンセルし、登録済みNPC・画面・取引ID・チケットを検証した要求だけを専用処理へ渡します。
+- 国・国籍は `/kcountry`・`/knationality` で管理します。国を削除すると所属者は解除され、`nationality_history` に履歴が残ります。
+- テレポートの料金・権限制御は `/ptp`・`/pts`・Skript エフェクトで共通の処理を通ります。移動成功後に課金し、未課金・課金不明はログに残します。
+- 取引と紙幣の不確定状態は DB に保留として記録し、同じ操作の再実行を拒否します。自動照合・復旧の運営コマンドは未実装です。
+
+## 取引の支払いと受渡し（P019〜P021）
+
+`application/trade/TradeService.execute(player, terms, currencyReward, rewards)` をPaperのメインスレッドから呼びます。現在は内部処理として検証した段階で、NPC設定と実際の取引受付への接続は後続タスクです。
+
+- `TradeTerms` は通貨額とアイテム識別子ごとの必要数です。同じ識別子の重複指定と複数スタックを合算します。財布・紙幣の所持は条件にしません。
+- 通常アイテムのキーは `minecraft:stone` など、オリジナルは `miner_potato` などの識別子です。オリジナルを同じ素材の通常アイテムの代わりに消費しません。
+- 支払いアイテムは通常の収納スロットから取り、装備・オフハンドは自動消費しません。処理直前に内容が変わっていれば成立させません。
+- 通貨の支払いと報酬は1回の条件付きSQLと明示的なトランザクションで更新します。支払い時点の残高不足と、報酬加算後の上限超過を拒否します。
+- 通常の報酬は共通付与処理を使い、入らない分はプレイヤーの位置へ落とします。通貨報酬は紙幣にせずデータ残高へ加算します。
+
+| 結果・例外 | 意味と扱い |
+|---|---|
+| `SUCCESS` | 決済と報酬付与が完了しました。 |
+| `INSUFFICIENT_BALANCE` / `INSUFFICIENT_ITEMS` | 支払い条件が不足しています。何も消費しません。 |
+| `BALANCE_REJECTED` | 検証後の残高競合・上限超過などで決済しませんでした。支払いアイテムを戻します。 |
+| `INVENTORY_CHANGED` | 検証後に収納内容が変わりました。上書きせず、課金しません。 |
+| 通常の `SQLException` | 支払い前、またはDBのロールバックを確認した失敗です。消費済みの支払いアイテムの復元を試み、報酬は渡しません。 |
+| `BalanceRepository.SettlementUncertainException` | コミット・ロールバックの確定状態が不明です。接続の再利用を止め、支払いアイテムを自動返却せず、報酬を渡しません。確認前の再実行はできません。 |
+| `TradeService.DeliveryException` | 決済は確定しましたが報酬の受渡し結果が不明です。返金や再付与を自動実行しません。 |
+
+収納内容の外部変更やアイテムAPIの障害で復元自体に失敗する場合があります。復元の失敗は元の例外へ付加します。不確定な取引は `trade_recovery` に保留として記録し、同じプレイヤー・取引IDの再実行を拒否します。保留の自動照合・復旧コマンドは P079 に残っています。
+
+紙幣の入出金も `banknote_recovery` で同じように保護します。入金は保留記録→残高加算→紙幣減算→保留解除の順で進み、途中で失敗した場合は保留が残るため二重入金しません。引き出しは保留記録→残高減算→紙幣付与→保留解除の順で、付与に失敗した場合は残高を戻して `SEVERE` ログを出します。
+
+## 取引イベントとクエスト回数（P022〜P025）
+
+同じプレイヤー・NPC・取引 ID の操作は、1サーバーティック（処理周期）につき1回受理します。画面を置き換えると、古い画面で発行したレシピは無効になります。バニラの取引結果はキャンセルします。
+
+`KenkokuTradeEvent` は、受付済みの取引を専用処理が終えた時点で1回通知する同期イベントです。`getPlayer()`、`getNpcEntityId()`、`getNpcDefinitionId()`、`getTradeId()`、`getResult()` で結果を取得できます。受理されなかった操作には発火しません。
+
+| イベントの結果 | 発火条件 |
+|---|---|
+| `SUCCESS` | 支払い、残高更新、報酬付与が完了しました。 |
+| 支払い条件・回数上限などの不成立 | 取引処理が不成立の理由を返しました。 |
+| `PAYMENT_UNCERTAIN` | DBの決済結果が未確定です。 |
+| `DELIVERY_UNCERTAIN` | DBが確定し、報酬の付与結果が未確定です。 |
+| `RECOVERY_PENDING` | 同じ取引の過去の結果が未確定なため、実行せず保留しています。 |
+| `EXECUTION_ERROR` | その他の決済処理エラーを記録しました。 |
+
+クエスト回数はプレイヤー UUID と取引 ID の組で SQLite に保存します。同じ ID を扱う NPC 間で回数を共有し、販売と買取には回数上限を適用しません。残高と回数を同一トランザクションで確定します。DB 確定後にアイテム報酬の付与結果が不明になった場合は、確定した残高と回数を保持します。
+
+## NPC 定義の読込形式（P026〜P030）
+
+HOCON と JSON は1ファイルに1体分を記述します。`name` は必須です。`id`、`skin`、`profession` は省略でき、`type` は `trade`、`level` は `1`、`trades` は空リストが既定値です。タイプは `trade` と `teleport` です。取引は表示位置 `slot` と表示用アイテム `view_item_id` を持ちます。取引の本体は `title`、`type`（`quest`、`sell`、`buy`）、`costs`、`rewards` で表します。クエストの `limit` の既定値は1回です。`id`、`slot`、`view_item_id` だけの取引行は共有取引 ID への参照です。
+
+```hocon
+id = 8
+name = "商人"
+trades = [
+  {
+    id = 12
+    slot = 0
+    view_item_id = "minecraft:emerald"
+    title = "石の納品"
+    type = quest
+    costs = { items = [{ id = "minecraft:stone", amount = 2 }] }
+    rewards = { currency = 15 }
+  }
+]
+```
+
+CSV は固定ヘッダー `kind,id,slot,name,type,view_item_id,skin,level,profession,limit,amount` を使います。先頭の `npc` 行に NPC の項目を書き、`trade` または `reference` 行を続けます。取引の `name` は HOCON・JSON の `title` に対応します。`cost` と `reward` の行は、先に現れた `trade` の `slot` を指定します。`id` にアイテム識別子を入れると `amount` は個数になり、`id` を空にすると通貨額になります。引用符とフィールド内の改行は RFC 4180 の形式に従います。金額と個数は小数点や指数を使わない整数で入力します。読込ライブラリは [Lightbend Config](https://lightbend.github.io/config/latest/api/com/typesafe/config/Config.html) と [Apache Commons CSV](https://commons.apache.org/proper/commons-csv/) です。
+
+## Skript 連携（P074〜P077）
+
+Skript がサーバーに入っている場合だけ、起動時に式とエフェクトを登録します。Skript がなくても他の機能は動きます。ビルドには Skript 2.12.2 の jar をローカルの Maven リポジトリへ導入してください。
+
+```sh
+mvn install:install-file -Dfile=<Skript jar> -DgroupId=org.skriptlang -DartifactId=skript -Dversion=2.12.2 -Dpackaging=jar
+```
+
+GUI スクリプトを作る人向けの契約です。
+
+- 式: `nearby point entries of %player% within %number% [blocks]`
+  - 戻り値は文字列のリストで、1ポイントにつき `id|name|x|y|z|fee` を連結した1行です。
+  - プレイヤーと同じワールド・ディメンションにあり、高さを含む半径 N 以内（境界を含む）のポイントを近い順に返します。
+- エフェクト: `teleport %player% to point %number%`
+  - `number` には式が返した `id` を渡します。残高の増減は Skript 側で実装せず、必ずこのエフェクトを通します。
+  - 失敗時はプレイヤーへ結果名を表示します: `INSUFFICIENT_BALANCE`、`WORLD_NOT_LOADED`、`DIMENSION_MISMATCH`、`TELEPORT_REJECTED`、`UNCHARGED_MOVE`、`UNCERTAIN_CHARGE`。引数不正・DB エラーは `ERROR` です。
+
+### NPC の GUI 種別
+
+`config.yml` の `npc.gui` で、NPC 画面の描画方法をサーバー単位で選びます。
+
+| 値 | 内容 |
+|---|---|
+| `normal` | バニラの画面。取引は村人の取引画面、テレポートは近隣ポイントを商人画面に表示する。 |
+| `skript` | Skript のチェスト GUI。`npc.teleport-display-command` と `npc.trade-display-command` を実行する。 |
+| `original` | プラグイン内の Dialog GUI（Java版）。統合版はリソースパック側で対応する。 |
+
+コマンドが空の場合は「一覧は現在利用できません」と表示します。
+
+### テレポート専用 NPC のチェスト画面（V021・V022）
+
+1. [kenkoku-points.sk](skript/kenkoku-points.sk) を `plugins/Skript/scripts/` に置きます。JAR とは別に配布します。
+2. `plugins/KenkokuPlugin/config.yml` の既存の `npc` 節で次の2項目を変更し、サーバーを再起動します。コマンドの先頭に `/` は付けません。
+
+   ```yaml
+   npc:
+     gui: skript
+     teleport-display-command: "kenkoku-points"
+   ```
+
+3. `type = teleport` の NPC に話しかけるか、プレイヤーとして `/kenkoku-points` を実行します。コンパスに行き先名・座標・料金が表示されます。1ページ45件で、下段の矢印でページを移動できます。コンパスをクリックすると表示時の ID を使って移動します。課金はプラグインが移動成功後に行います。
+
+**取引 NPC にも `npc.gui` が適用されます。** `skript` で `trade-display-command` が空の場合は取引が利用できません。通常取引を維持したまま画面だけを検証する場合は `normal` のまま手順2を省き、スクリプト配置後に `/sk reload kenkoku-points` を実行してコマンドから開きます。
+
+検索半径の初期値は V022 に合わせて10ブロックです。変更する場合はスクリプト冒頭の `radius` を編集して `/sk reload kenkoku-points` を実行します。`/kenkoku-points raw` は同じ検索結果をチャットに1行ずつ表示します。
+
+テスト環境では [points-test.sk](skript/tests/points-test.sk) も同じ scripts フォルダに置き、`/sk reload points-test` を実行します。読み込みエラーがなく、コンソールに `FAIL` が出ずに `points-test 終了` が表示されれば、表示・ページ境界・選択 ID の検査は成功です。
+
+## 実機確認 TODO
+
+自動テストは Paper のイベント・インベントリを模擬した境界までです。以下は実サーバー(Java版・Geyser 経由の統合版)で一緒に確認する項目です。
+
+- [ ] NPC 取引画面: 表示用アイテム・取引チケット・結果の表示、成立時の支払いと報酬
+- [ ] お財布: アクションバーの残高表示(メインハンド・オフハンド)、しゃがみ使用の7段階切り替え
+- [ ] 紙幣: 1枚だけ入金されること、二重イベントで二重入金しないこと
+- [ ] 紙幣の引き出し: 残高が減り、紙幣が渡ること(インベントリ満杯時はその場に落ちること)
+- [ ] スポーンエッグと `/npcspawn`: 権限なしの拒否、未登録 ID の拒否、配置位置
+- [ ] `/npcupdate`: 旧 NPC の置き換え、画面の閉鎖、未ロード個体への対応
+- [ ] ポイント一覧: `/ptlist`、Skript GUI の表示、選択時の移動と課金
+- [ ] テレポート専用 NPC: 話しかけたときの一覧表示
+- [ ] オリジナルアイテム: `/kgive` の表示・識別・エンチャント、埋め込みコマンドの取得時実行とカーソル取得の重複
+- [ ] アイテムの実在検証: 登録済み・未登録・同名別識別子のアイテムを使った取引(ユーザー確認項目)
+- [ ] 国・国籍: `/kcountry`・`/knationality` の反映と表示
+- [ ] 外部 DB: config を mysql / postgresql にした実接続(開発用 compose は `servers/mysql`、`servers/postgresql`)
+- [ ] Java版・統合版(Geyser)の両方での操作
+
+## 検証範囲と残作業
+
+自動テストでは、金額範囲・起動失敗・DBの接続と保存・同時引き落とし・保存失敗・再接続・コマンド権限・アイテム付与・識別・NPC生成・取引要求の照合・定義ファイルの往復・国と国籍・ポイントと移動の課金・停止時の保存完結を確認しています。SQLite は実際の一時DBを使い、MySQL・PostgreSQL は接続設定がある場合だけ統合テストします。Paper のイベントとインベントリの境界は模擬オブジェクトで確認しています。
+
+Java版・統合版での操作、取引画面の見た目、実インベントリのスタック結合、サーバー上での起動は未確認です。2026-12-18 時点のクリーンビルドではユニット・統合テスト276件（外部DB設定なしの1件はスキップ）と配布 JAR の点検2件が成功しています。
+
+## 参照資料
+
+- [Paperプロジェクト設定](https://docs.papermc.io/paper/dev/project-setup/)
+- [Paperの永続データ](https://docs.papermc.io/paper/dev/pdc/)
+- [JUnit 6.1.3](https://docs.junit.org/6.1.3/overview.html)
+- [SQLite JDBC](https://github.com/xerial/sqlite-jdbc)
+- [Paperの収納スロットとアイテム操作](https://jd.papermc.io/paper/26.3/org/bukkit/inventory/Inventory.html)
