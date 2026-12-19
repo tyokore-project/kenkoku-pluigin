@@ -25,6 +25,22 @@ final class CountrySchema {
         }
     }
 
+    static void createInvitations(Connection connection) throws SQLException {
+        create(connection);
+        try (var statement = connection.createStatement()) {
+            statement.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS country_invitations (
+                    country_id INTEGER NOT NULL REFERENCES countries(id),
+                    invitee_uuid VARCHAR(36) NOT NULL,
+                    inviter_uuid VARCHAR(36) NOT NULL,
+                    created_at BIGINT NOT NULL,
+                    expires_at BIGINT NOT NULL,
+                    PRIMARY KEY (country_id, invitee_uuid)
+                )
+                """);
+        }
+    }
+
     static void createHistory(Connection connection) throws SQLException {
         try (var statement = connection.createStatement()) {
             statement.executeUpdate("""
