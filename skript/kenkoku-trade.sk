@@ -1,0 +1,75 @@
+# 取引 NPC のチェスト GUI。プラグインの式・効果（TradeSkript）を使う。
+# npc.gui: skript のとき、NPC を右クリックすると
+#   npc.trade-display-command + "<npcId> <entityUuid>"
+# が実行される。このスクリプトのコマンドを設定する。
+
+command /kenkoku-trade:
+    executable by: players
+    trigger:
+        # NPC とのやり取りの直後にだけ渡される使い捨ての文脈。
+        set {_context::*} to trade context of player split at "|"
+        if size of {_context::*} < 2:
+            send "&c取引の対象がありません。NPC から開いてください。" to player
+            stop
+        openTradeMenu(player, {_context::1} parsed as integer, {_context::2})
+
+function openTradeMenu(p: player, npc: number, entity: text):
+    set {_u} to uuid of {_p}
+    set {_rows::*} to trade entries of npc {_npc}
+    if {_rows::*} is not set:
+        send "&e表示できる取引がありません。" to {_p}
+        stop
+    set {_menu} to a new chest inventory with 6 rows named "取引 ｜ NPC %{_npc}%"
+    delete {kenkoku.trade::%{_u}%::offer::*}
+    set {_i} to 1
+    loop {_rows::*}:
+        set {_parts::*} to loop-value split at "|"
+        set slot ({_i} - 1) of {_menu} to paper named "&b%{_parts::2}%" with lore "&7種別: %{_parts::3}%" and "&7支払い: %{_parts::4}%" and "&7受取: %{_parts::5}%" and "&7上限: %{_parts::6}%" and "&aクリックで取引"
+        set {kenkoku.trade::%{_u}%::offer::%{_i}%} to {_parts::1} parsed as integer
+        add 1 to {_i}
+        if {_i} > 45:
+            exit loop
+    set {kenkoku.trade::%{_u}%::npc} to {_npc}
+    set {kenkoku.trade::%{_u}%::entity} to {_entity}
+    set {kenkoku.trade::%{_u}%::menu} to {_menu}
+    open {_menu} to {_p}
+
+on inventory click:
+    set {_u} to uuid of player
+    set {_menu} to {kenkoku.trade::%{_u}%::menu}
+    {_menu} is set
+    player's current inventory is {_menu}
+    cancel event
+    clicked inventory is {_menu}
+    click type is left mouse button or right mouse button
+    set {_key} to (index of event-slot) + 1
+    set {_trade} to {kenkoku.trade::%{_u}%::offer::%{_key}%}
+    {_trade} is set
+    set {_npc} to {kenkoku.trade::%{_u}%::npc}
+    set {_entity} to {kenkoku.trade::%{_u}%::entity}
+    # イベント処理中に決済しないよう、1 tick 待ってから実行する。
+    wait 1 tick
+    {kenkoku.trade::%{_u}%::menu} is {_menu}
+    player is online
+    kenkoku execute trade {_trade} at npc {_npc} with entity {_entity} for player
+    wait 1 tick
+    {kenkoku.trade::%{_u}%::menu} is {_menu}
+    player is online
+    openTradeMenu(player, {_npc}, {_entity})
+
+on inventory drag:
+    event-inventory is {kenkoku.trade::%uuid of player%::menu}
+    cancel event
+
+on inventory close:
+    if event-inventory is {kenkoku.trade::%uuid of player%::menu}:
+        delete {kenkoku.trade::%uuid of player%::*}
+
+on load:
+    delete {kenkoku.trade::*}
+
+on unload:
+    loop all players:
+        if {kenkoku.trade::%uuid of loop-player%::menu} is set:
+            close loop-player's inventory
+    delete {kenkoku.trade::*}

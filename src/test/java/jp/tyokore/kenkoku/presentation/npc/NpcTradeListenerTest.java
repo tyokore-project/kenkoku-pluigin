@@ -42,6 +42,8 @@ class NpcTradeListenerTest {
             repository.save(new NpcFileDefinition(1, "Shop", NpcFileDefinition.Type.TRADE, null, 1, null, List.of()));
             Player player = mock(Player.class);
             Villager npc = managed(1);
+            when(npc.getUniqueId()).thenReturn(java.util.UUID.randomUUID());
+            when(player.getUniqueId()).thenReturn(java.util.UUID.randomUUID());
             var event = mock(PlayerInteractEntityEvent.class);
             when(event.getRightClicked()).thenReturn(npc);
             when(event.getPlayer()).thenReturn(player);

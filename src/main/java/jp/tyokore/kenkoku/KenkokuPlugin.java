@@ -67,6 +67,7 @@ import jp.tyokore.kenkoku.infrastructure.country.CountryInvitationRepository;
 import jp.tyokore.kenkoku.application.country.CountryInvitationService;
 import jp.tyokore.kenkoku.presentation.country.CountryManagementListener;
 import jp.tyokore.kenkoku.presentation.country.skript.CountrySkript;
+import jp.tyokore.kenkoku.presentation.trade.skript.TradeSkript;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.EmbeddedCommand;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandExecutor;
@@ -179,6 +180,13 @@ public class KenkokuPlugin extends JavaPlugin {
             var tradeDispatcher = new TradeEventDispatcher(
                     new StoredTradeProcessor(npcDefinitions, itemRepository, itemFactory, new TradeService(balances)),
                     getServer().getPluginManager(), getLogger(), tradeRecovery);
+            if (KenkokuSkriptAddon.isAvailable(getServer().getPluginManager())) {
+                try {
+                    TradeSkript.register(npcDefinitions, tradeDispatcher, currencySettings);
+                } catch (NoClassDefFoundError | RuntimeException e) {
+                    getLogger().log(Level.WARNING, "Skript trade integration is disabled", e);
+                }
+            }
             var merchantTrades = new MerchantTradeListener(tradeDispatcher);
             getServer().getPluginManager().registerEvents(merchantTrades, this);
             getServer().getPluginManager().registerEvents(new NpcInteractionListener(TradeTicket::create), this);
@@ -296,6 +304,7 @@ public class KenkokuPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        jp.tyokore.kenkoku.presentation.trade.TradeContext.clear();
         if (roleApplier != null) roleApplier.detachAll();
         closeStorage();
         getLogger().info("KenkokuPlugin disabled");
