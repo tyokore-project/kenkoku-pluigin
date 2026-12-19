@@ -4,6 +4,7 @@ import java.util.UUID;
 import jp.tyokore.kenkoku.application.currency.BanknoteService;
 import jp.tyokore.kenkoku.application.currency.BanknoteService.DepositResult;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
+import jp.tyokore.kenkoku.infrastructure.currency.CurrencySettings;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.event.block.Action;
@@ -18,11 +19,12 @@ class BanknoteUseListenerTest {
     private final BanknoteService service = mock(BanknoteService.class);
     private final Player player = mock(Player.class);
     private final UUID id = UUID.randomUUID();
+    private final CurrencySettings currency = new CurrencySettings("共通通貨", "G");
 
     @Test void notifiesImmediatelyWhenTheOutcomeIsUncertain() {
         var event = event(DepositResult.SAVE_FAILED);
 
-        new BanknoteUseListener(service, () -> 1).onInteract(event.event());
+        new BanknoteUseListener(service, () -> 1, currency).onInteract(event.event());
 
         String message = sentMessage();
         assertTrue(message.contains("結果が不明"), message);
@@ -36,7 +38,7 @@ class BanknoteUseListenerTest {
     @Test void swingsTheMainHandAfterADeposit() {
         var event = event(DepositResult.DEPOSITED, org.bukkit.inventory.EquipmentSlot.HAND);
 
-        new BanknoteUseListener(service, () -> 1).onInteract(event.event());
+        new BanknoteUseListener(service, () -> 1, currency).onInteract(event.event());
 
         verify(player).swingMainHand();
         verify(player, never()).swingOffHand();
@@ -45,16 +47,32 @@ class BanknoteUseListenerTest {
     @Test void swingsTheOffHandAfterADeposit() {
         var event = event(DepositResult.DEPOSITED, org.bukkit.inventory.EquipmentSlot.OFF_HAND);
 
-        new BanknoteUseListener(service, () -> 1).onInteract(event.event());
+        new BanknoteUseListener(service, () -> 1, currency).onInteract(event.event());
 
         verify(player).swingOffHand();
         verify(player, never()).swingMainHand();
     }
 
+    @Test void showsTheBalanceAfterADeposit() {
+        var event = event(DepositResult.DEPOSITED, 500);
+
+        new BanknoteUseListener(service, () -> 1, currency).onInteract(event.event());
+
+        assertEquals("所持金: 500 G", sentActionBar());
+    }
+
+    @Test void fallsBackToTheDepositedValueWhenTheBalanceIsUnknown() {
+        var event = event(DepositResult.DEPOSITED, -1);
+
+        new BanknoteUseListener(service, () -> 1, currency).onInteract(event.event());
+
+        assertEquals("入金: 100 G", sentActionBar());
+    }
+
     @Test void pendingRecoveryMentionsThePreviousBanknoteOperation() {
         var event = event(DepositResult.PENDING_RECOVERY);
 
-        new BanknoteUseListener(service, () -> 1).onInteract(event.event());
+        new BanknoteUseListener(service, () -> 1, currency).onInteract(event.event());
 
         assertEquals("前回の紙幣処理が未確定のため入金できません。運営に連絡してください。", sentMessage());
     }
@@ -62,20 +80,35 @@ class BanknoteUseListenerTest {
     private record Fixture(PlayerInteractEvent event) {}
 
     private Fixture event(DepositResult result) {
-        return event(result, org.bukkit.inventory.EquipmentSlot.HAND);
+        return event(result, org.bukkit.inventory.EquipmentSlot.HAND, -1);
+    }
+
+    private Fixture event(DepositResult result, long balance) {
+        return event(result, org.bukkit.inventory.EquipmentSlot.HAND, balance);
     }
 
     private Fixture event(DepositResult result, org.bukkit.inventory.EquipmentSlot hand) {
+        return event(result, hand, -1);
+    }
+
+    private Fixture event(DepositResult result, org.bukkit.inventory.EquipmentSlot hand, long balance) {
         ItemStack item = mock(ItemStack.class);
         when(item.getType()).thenReturn(BanknoteFactory.MATERIAL);
         when(player.getUniqueId()).thenReturn(id);
-        when(service.use(id, item, 1)).thenReturn(new BanknoteService.Use(result, 0));
+        when(service.use(id, item, 1)).thenReturn(new BanknoteService.Use(result, 100, balance));
         var event = mock(PlayerInteractEvent.class);
         when(event.getAction()).thenReturn(Action.RIGHT_CLICK_AIR);
         when(event.getItem()).thenReturn(item);
         when(event.getPlayer()).thenReturn(player);
         when(event.getHand()).thenReturn(hand);
         return new Fixture(event);
+    }
+
+    private String sentActionBar() {
+        var captor = ArgumentCaptor.forClass(Component.class);
+        verify(player).sendActionBar(captor.capture());
+        return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer
+                .plainText().serialize(captor.getValue());
     }
 
     private String sentMessage() {

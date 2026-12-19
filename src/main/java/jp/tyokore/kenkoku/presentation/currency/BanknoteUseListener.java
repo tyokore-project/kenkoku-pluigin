@@ -4,6 +4,7 @@ import java.util.function.IntSupplier;
 import jp.tyokore.kenkoku.application.currency.BanknoteService;
 import jp.tyokore.kenkoku.application.currency.BanknoteService.DepositResult;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
+import jp.tyokore.kenkoku.infrastructure.currency.CurrencySettings;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
@@ -15,14 +16,16 @@ import org.bukkit.inventory.ItemStack;
 public final class BanknoteUseListener implements Listener {
     private final BanknoteService service;
     private final IntSupplier currentTick;
+    private final CurrencySettings currency;
 
-    public BanknoteUseListener(BanknoteService service) {
-        this(service, Bukkit::getCurrentTick);
+    public BanknoteUseListener(BanknoteService service, CurrencySettings currency) {
+        this(service, Bukkit::getCurrentTick, currency);
     }
 
-    BanknoteUseListener(BanknoteService service, IntSupplier currentTick) {
+    BanknoteUseListener(BanknoteService service, IntSupplier currentTick, CurrencySettings currency) {
         this.service = service;
         this.currentTick = currentTick;
+        this.currency = currency;
     }
 
     @EventHandler
@@ -49,7 +52,9 @@ public final class BanknoteUseListener implements Listener {
         swing(event);
         item.setAmount(item.getAmount() - 1);
         service.confirm(event.getPlayer().getUniqueId());
-        event.getPlayer().sendActionBar(Component.text("入金: " + use.value()));
+        event.getPlayer().sendActionBar(Component.text(use.balance() >= 0
+                ? currency.balance(use.balance())
+                : "入金: " + currency.display(use.value())));
     }
 
     private static void swing(PlayerInteractEvent event) {

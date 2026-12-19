@@ -11,6 +11,7 @@ class CurrencySettingsTest {
         var settings = CurrencySettings.from(config);
         assertEquals("共通通貨", settings.name());
         assertEquals("42 円", settings.display(42));
+        assertEquals("所持金: 42 円", settings.balance(42));
         config.set("currency.unit", "coin");
         assertEquals("42 coin", CurrencySettings.from(config).display(42));
     }

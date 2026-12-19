@@ -18,4 +18,9 @@ public record CurrencySettings(String name, String unit) {
     public String display(long amount) {
         return AmountValidator.requireNonNegative(amount) + " " + unit;
     }
+
+    /** The one balance line shown in the action bar, shared by the wallet and banknote displays. */
+    public String balance(long amount) {
+        return "所持金: " + display(amount);
+    }
 }
