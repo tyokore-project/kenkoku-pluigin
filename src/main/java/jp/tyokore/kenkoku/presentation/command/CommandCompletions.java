@@ -4,13 +4,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 /** Shared tab-completion filtering for commands; candidates stay in the caller's order. */
 public final class CommandCompletions {
-    private static final List<String> SELECTORS = List.of("@p", "@a", "@r", "@s");
+    private static final List<String> SELECTORS = List.of("@p", "@s");
 
     private CommandCompletions() {}
 
@@ -43,15 +42,4 @@ public final class CommandCompletions {
         return names;
     }
 
-    public static List<String> playerIds(Collection<UUID> ids, String prefix) {
-        var candidates = new ArrayList<String>();
-        for (UUID id : ids) candidates.add(id.toString());
-        return filter(candidates, prefix);
-    }
-
-    public static List<String> onlinePlayerIds(String prefix) {
-        var ids = new ArrayList<UUID>();
-        for (Player player : Bukkit.getOnlinePlayers()) ids.add(player.getUniqueId());
-        return playerIds(ids, prefix);
-    }
 }

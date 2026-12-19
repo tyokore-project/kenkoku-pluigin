@@ -83,8 +83,12 @@ class CommandTabCompletionTest {
         try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
             assertEquals(List.of("get", "set", "add", "take"),
                     command.onTabComplete(permitted(), null, "kbalance", new String[] {""}));
-            assertEquals(List.of(ALICE_ID.toString()),
-                    command.onTabComplete(permitted(), null, "kbalance", new String[] {"set", "3f"}));
+            assertEquals(List.of("Alice", "@p", "@s"),
+                    command.onTabComplete(permitted(), null, "kbalance", new String[] {"set", ""}));
+            assertEquals(List.of("@p", "@s"),
+                    command.onTabComplete(permitted(), null, "kbalance", new String[] {"set", "@"}));
+            assertEquals(List.of("Alice"),
+                    command.onTabComplete(permitted(), null, "kbalance", new String[] {"set", "Al"}));
             assertEquals(List.of(),
                     command.onTabComplete(permitted(), null, "kbalance", new String[] {"set", ALICE_ID.toString(), ""}));
             assertTrue(command.onTabComplete(denied(), null, "kbalance", new String[] {""}).isEmpty());
@@ -104,8 +108,10 @@ class CommandTabCompletionTest {
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {"rename", ""}));
             assertEquals(List.of("1", "2"),
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", "add", ""}));
-            assertEquals(List.of(ALICE_ID.toString()),
-                    command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", "add", "1", "3f"}));
+            assertEquals(List.of("Alice", "@p", "@s"),
+                    command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", "add", "1", ""}));
+            assertEquals(List.of("@s"),
+                    command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", "add", "1", "@s"}));
             assertTrue(command.onTabComplete(denied(), null, "kcountry", new String[] {""}).isEmpty());
         }
     }
@@ -117,10 +123,10 @@ class CommandTabCompletionTest {
         try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
             assertEquals(List.of("set", "leave"),
                     command.onTabComplete(permitted(), null, "knationality", new String[] {""}));
-            assertEquals(List.of(ALICE_ID.toString()),
-                    command.onTabComplete(permitted(), null, "knationality", new String[] {"set", "3f"}));
+            assertEquals(List.of("Alice", "@p", "@s"),
+                    command.onTabComplete(permitted(), null, "knationality", new String[] {"set", ""}));
             assertEquals(List.of("7"),
-                    command.onTabComplete(permitted(), null, "knationality", new String[] {"set", ALICE_ID.toString(), ""}));
+                    command.onTabComplete(permitted(), null, "knationality", new String[] {"set", "Alice", ""}));
             assertTrue(command.onTabComplete(denied(), null, "knationality", new String[] {""}).isEmpty());
         }
     }
@@ -171,16 +177,23 @@ class CommandTabCompletionTest {
         var command = new RecoveryAdminCommand(trades, notes, mock(Logger.class));
         assertEquals(List.of("list", "trade", "banknote"),
                 command.onTabComplete(permitted(), null, "krecovery", new String[] {""}));
-        assertEquals(List.of(ALICE_ID.toString()),
-                command.onTabComplete(permitted(), null, "krecovery", new String[] {"trade", "3f"}));
-        assertEquals(List.of("7"),
-                command.onTabComplete(permitted(), null, "krecovery", new String[] {"trade", ALICE_ID.toString(), ""}));
-        assertEquals(List.of("DEPOSIT"),
-                command.onTabComplete(permitted(), null, "krecovery",
-                        new String[] {"banknote", ALICE_ID.toString(), ""}));
-        assertEquals(List.of("100"),
-                command.onTabComplete(permitted(), null, "krecovery",
-                        new String[] {"banknote", ALICE_ID.toString(), "DEPOSIT", ""}));
+        var alice = online("Alice", ALICE_ID);
+        try (var bukkit = onlinePlayers(alice)) {
+            bukkit.when(() -> Bukkit.getPlayerExact("Alice")).thenReturn(alice);
+            bukkit.when(() -> Bukkit.getPlayerExact(ALICE_ID.toString())).thenReturn(alice);
+            assertEquals(List.of("Alice", "@p", "@s"),
+                    command.onTabComplete(permitted(), null, "krecovery", new String[] {"trade", ""}));
+            assertEquals(List.of("7"),
+                    command.onTabComplete(permitted(), null, "krecovery", new String[] {"trade", "Alice", ""}));
+            assertEquals(List.of("7"),
+                    command.onTabComplete(permitted(), null, "krecovery", new String[] {"trade", ALICE_ID.toString(), ""}));
+            assertEquals(List.of("DEPOSIT"),
+                    command.onTabComplete(permitted(), null, "krecovery",
+                            new String[] {"banknote", ALICE_ID.toString(), ""}));
+            assertEquals(List.of("100"),
+                    command.onTabComplete(permitted(), null, "krecovery",
+                            new String[] {"banknote", ALICE_ID.toString(), "DEPOSIT", ""}));
+        }
         assertTrue(command.onTabComplete(denied(), null, "krecovery", new String[] {""}).isEmpty());
     }
 
@@ -207,7 +220,7 @@ class CommandTabCompletionTest {
         var command = new PtpCommand(points, mock(TeleportService.class));
         try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
             assertEquals(List.of("spawn"), command.onTabComplete(mock(CommandSender.class), null, "ptp", new String[] {""}));
-            assertEquals(List.of("Alice", "@p", "@a", "@r", "@s"),
+            assertEquals(List.of("Alice", "@p", "@s"),
                     command.onTabComplete(permitted(), null, "ptp", new String[] {"spawn", "0", ""}));
             assertTrue(command.onTabComplete(denied(), null, "ptp", new String[] {"spawn", "0", ""}).isEmpty());
         }
@@ -225,7 +238,7 @@ class CommandTabCompletionTest {
                         List.of(), Map.of(), List.of()))));
         var command = new OriginalItemGiveCommand(items, mock(OriginalItemFactory.class));
         try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
-            assertEquals(List.of("Alice", "@s"),
+            assertEquals(List.of("Alice", "@p", "@s"),
                     command.onTabComplete(permitted(), null, "kgive", new String[] {""}));
             assertEquals(List.of("apple_item"),
                     command.onTabComplete(permitted(), null, "kgive", new String[] {"Alice", ""}));

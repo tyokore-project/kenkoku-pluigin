@@ -10,9 +10,14 @@ import java.util.function.Supplier;
 import jp.tyokore.kenkoku.application.role.RoleService;
 import jp.tyokore.kenkoku.domain.role.RoleDefinition;
 import jp.tyokore.kenkoku.infrastructure.role.RoleRepository;
+import org.bukkit.Bukkit;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -24,6 +29,18 @@ class RoleAdminCommandTest {
     private final Player alice = mock(Player.class);
     @SuppressWarnings("unchecked")
     private final Supplier<Boolean> reload = mock(Supplier.class);
+    private MockedStatic<Bukkit> bukkit;
+
+    @BeforeEach void mockBukkit() {
+        bukkit = mockStatic(Bukkit.class);
+        bukkit.when(() -> Bukkit.getPlayerExact("Alice")).thenReturn(alice);
+        bukkit.when(() -> Bukkit.getPlayer(aliceId)).thenReturn(alice);
+        bukkit.when(() -> Bukkit.selectEntities(any(), eq("@p"))).thenReturn(List.of(alice));
+    }
+
+    @AfterEach void closeBukkit() {
+        bukkit.close();
+    }
 
     private RoleAdminCommand command() throws Exception {
         when(alice.getUniqueId()).thenReturn(aliceId);
@@ -33,9 +50,8 @@ class RoleAdminCommandTest {
         when(service.definitions()).thenReturn(new java.util.TreeMap<>(Map.of(
                 "king", new RoleDefinition("king", "国王", Set.of("kenkoku.role.king")),
                 "commoner", new RoleDefinition("commoner", "平民", Set.of()))));
-        Function<String, Player> byName = name -> "Alice".equals(name) ? alice : null;
         Supplier<Collection<Player>> online = () -> List.of(alice);
-        return new RoleAdminCommand(service, applier, byName, online, reload);
+        return new RoleAdminCommand(service, applier, online, reload);
     }
 
     @Test void assignsRemovesAndReapplies() throws Exception {
@@ -121,7 +137,7 @@ class RoleAdminCommandTest {
         when(sender.hasPermission(anyString())).thenReturn(true);
         assertEquals(List.of("list", "assign", "remove", "reload"),
                 command.onTabComplete(sender, null, "krole", new String[] {""}));
-        assertEquals(List.of("Alice"),
+        assertEquals(List.of("Alice", "@p", "@s"),
                 command.onTabComplete(sender, null, "krole", new String[] {"assign", ""}));
         assertEquals(List.of("king"),
                 command.onTabComplete(sender, null, "krole", new String[] {"assign", "Alice", "k"}));
@@ -129,5 +145,32 @@ class RoleAdminCommandTest {
                 command.onTabComplete(sender, null, "krole", new String[] {"remove", "Alice", ""}));
         when(sender.hasPermission(anyString())).thenReturn(false);
         assertTrue(command.onTabComplete(sender, null, "krole", new String[] {""}).isEmpty());
+    }
+
+    @Test void acceptsSelectorUuidAndOfflineKnownPlayer() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        var command = command();
+
+        command.onCommand(sender, null, "krole", new String[] {"assign", "@p", "king"});
+        command.onCommand(sender, null, "krole", new String[] {"assign", aliceId.toString(), "king"});
+        verify(service, times(2)).assign(aliceId, "king");
+
+        UUID carolId = UUID.randomUUID();
+        OfflinePlayer carol = mock(OfflinePlayer.class);
+        when(carol.hasPlayedBefore()).thenReturn(true);
+        when(carol.getUniqueId()).thenReturn(carolId);
+        when(carol.getName()).thenReturn("Carol");
+        bukkit.when(() -> Bukkit.getOfflinePlayer("Carol")).thenReturn(carol);
+        bukkit.when(() -> Bukkit.getPlayer(carolId)).thenReturn(null);
+        bukkit.when(() -> Bukkit.getOfflinePlayer(carolId)).thenReturn(carol);
+        command.onCommand(sender, null, "krole", new String[] {"assign", "Carol", "king"});
+        verify(service).assign(carolId, "king");
+        verify(applier, times(2)).apply(alice);
+        verify(applier, never()).apply(argThat(p -> !p.equals(alice)));
+
+        bukkit.when(() -> Bukkit.selectEntities(any(), eq("@a")))
+                .thenReturn(List.of(alice, mock(Player.class)));
+        command.onCommand(sender, null, "krole", new String[] {"assign", "@a", "king"});
+        verify(sender).sendMessage(contains("1人だけ"));
     }
 }

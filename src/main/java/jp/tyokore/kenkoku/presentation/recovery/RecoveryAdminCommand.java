@@ -11,6 +11,7 @@ import java.util.logging.Logger;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteRecovery;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery;
 import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
+import jp.tyokore.kenkoku.presentation.command.PlayerTargets;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -25,8 +26,8 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
     public static final String PERMISSION = "kenkoku.recovery.admin";
 
     private static final String USAGE = "使い方: /krecovery list"
-            + " | /krecovery trade <UUID> <取引ID>"
-            + " | /krecovery banknote <UUID> <DEPOSIT|WITHDRAWAL> <金額>";
+            + " | /krecovery trade <プレイヤー> <取引ID>"
+            + " | /krecovery banknote <プレイヤー> <DEPOSIT|WITHDRAWAL> <金額>";
 
     private final TradeRecovery trades;
     private final BanknoteRecovery notes;
@@ -44,10 +45,10 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
         try {
             return switch (args.length) {
                 case 1 -> CommandCompletions.filter(List.of("list", "trade", "banknote"), args[0]);
-                case 2 -> pendingPlayerIds(args[1]);
-                case 3 -> args[0].equals("trade") ? tradeIds(args[1], args[2])
-                        : args[0].equals("banknote") ? banknoteKinds(args[1], args[2]) : List.of();
-                case 4 -> args[0].equals("banknote") ? banknoteValues(args[1], args[2], args[3]) : List.of();
+                case 2 -> CommandCompletions.onlinePlayers(args[1]);
+                case 3 -> args[0].equals("trade") ? tradeIds(sender, args[1], args[2])
+                        : args[0].equals("banknote") ? banknoteKinds(sender, args[1], args[2]) : List.of();
+                case 4 -> args[0].equals("banknote") ? banknoteValues(sender, args[1], args[2], args[3]) : List.of();
                 default -> List.of();
             };
         } catch (IllegalArgumentException | SQLException e) {
@@ -55,15 +56,8 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
         }
     }
 
-    private List<String> pendingPlayerIds(String prefix) throws SQLException {
-        var ids = new LinkedHashSet<UUID>();
-        for (var pending : trades.pending()) ids.add(pending.player());
-        for (var pending : notes.all()) ids.add(pending.player());
-        return CommandCompletions.playerIds(ids, prefix);
-    }
-
-    private List<String> tradeIds(String playerArg, String prefix) throws SQLException {
-        UUID player = UUID.fromString(playerArg);
+    private List<String> tradeIds(CommandSender sender, String playerArg, String prefix) throws SQLException {
+        UUID player = PlayerTargets.onlineUuid(sender, playerArg);
         var ids = new ArrayList<String>();
         for (var pending : trades.pending()) {
             if (pending.player().equals(player)) ids.add(String.valueOf(pending.tradeId()));
@@ -71,8 +65,8 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
         return CommandCompletions.filter(ids, prefix);
     }
 
-    private List<String> banknoteKinds(String playerArg, String prefix) throws SQLException {
-        UUID player = UUID.fromString(playerArg);
+    private List<String> banknoteKinds(CommandSender sender, String playerArg, String prefix) throws SQLException {
+        UUID player = PlayerTargets.onlineUuid(sender, playerArg);
         var kinds = new LinkedHashSet<String>();
         for (var pending : notes.all()) {
             if (pending.player().equals(player)) kinds.add(pending.kind().name());
@@ -80,8 +74,8 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
         return CommandCompletions.filter(kinds, prefix);
     }
 
-    private List<String> banknoteValues(String playerArg, String kindArg, String prefix) throws SQLException {
-        UUID player = UUID.fromString(playerArg);
+    private List<String> banknoteValues(CommandSender sender, String playerArg, String kindArg, String prefix) throws SQLException {
+        UUID player = PlayerTargets.onlineUuid(sender, playerArg);
         var kind = BanknoteRecovery.Kind.valueOf(kindArg);
         var values = new ArrayList<String>();
         for (var pending : notes.all()) {
@@ -107,11 +101,25 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
                 }
                 case "trade" -> {
                     if (args.length != 3) throw new IllegalArgumentException();
-                    resolveTrade(sender, UUID.fromString(args[1]), Integer.parseInt(args[2]));
+                    UUID player;
+                    try {
+                        player = PlayerTargets.uuid(sender, args[1]);
+                    } catch (IllegalArgumentException e) {
+                        sender.sendMessage("§c" + e.getMessage());
+                        return true;
+                    }
+                    resolveTrade(sender, player, Integer.parseInt(args[2]));
                 }
                 case "banknote" -> {
                     if (args.length != 4) throw new IllegalArgumentException();
-                    resolveBanknote(sender, UUID.fromString(args[1]),
+                    UUID player;
+                    try {
+                        player = PlayerTargets.uuid(sender, args[1]);
+                    } catch (IllegalArgumentException e) {
+                        sender.sendMessage("§c" + e.getMessage());
+                        return true;
+                    }
+                    resolveBanknote(sender, player,
                             BanknoteRecovery.Kind.valueOf(args[2]), Long.parseLong(args[3]));
                 }
                 default -> throw new IllegalArgumentException();

@@ -12,6 +12,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
+import jp.tyokore.kenkoku.presentation.command.PlayerTargets;
 
 /** Operator management of countries and their kings. Player invitation UIs are out of the first release. */
 public final class CountryAdminCommand implements CommandExecutor, TabCompleter {
@@ -35,7 +36,7 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
                         ? CommandCompletions.filter(List.of("add", "remove"), args[1])
                         : (args[0].equals("rename") || args[0].equals("delete")) ? countryIds(args[1]) : List.of();
                 case 3 -> args[0].equals("king") ? countryIds(args[2]) : List.of();
-                case 4 -> args[0].equals("king") ? CommandCompletions.onlinePlayerIds(args[3]) : List.of();
+                case 4 -> args[0].equals("king") ? CommandCompletions.onlinePlayers(args[3]) : List.of();
                 default -> List.of();
             };
         } catch (SQLException e) {
@@ -73,7 +74,7 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
                     int id = Integer.parseInt(args[2]);
                     var country = existing(id);
                     var kings = new ArrayList<>(country.kings());
-                    UUID king = UUID.fromString(args[3]);
+                    UUID king = PlayerTargets.uuid(sender, args[3]);
                     if (args[1].equals("add")) {
                         if (kings.contains(king)) throw new IllegalArgumentException("既に国王です: " + king);
                         kings.add(king);
@@ -97,7 +98,7 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
             sender.sendMessage("§cID は整数で指定してください。");
         } catch (IllegalArgumentException e) {
             sender.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /kcountry <create|rename|delete> <ID> [名前] | /kcountry king <add|remove> <ID> <UUID>"
+                    ? "使い方: /kcountry <create|rename|delete> <ID> [名前] | /kcountry king <add|remove> <ID> <プレイヤー>"
                     : e.getMessage()));
         } catch (SQLException e) {
             sender.sendMessage("§c国の保存に失敗しました。");

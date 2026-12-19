@@ -7,6 +7,7 @@ import jp.tyokore.kenkoku.application.point.TeleportService;
 import jp.tyokore.kenkoku.domain.point.TeleportPoint;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
 import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
+import jp.tyokore.kenkoku.presentation.command.PlayerTargets;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -56,7 +57,7 @@ public final class PtpCommand implements CommandExecutor, TabCompleter {
         try {
             var parsed = TeleportArguments.parse(sender, args, points);
             Player target = player;
-            if (parsed.target() != null) target = resolveTarget(sender, parsed.target());
+            if (parsed.target() != null) target = PlayerTargets.online(sender, parsed.target());
             var point = parsed.point().point();
             sender.sendMessage(message(
                     teleports.teleport(target, point, location(point), parsed.fee()), parsed.fee()));
@@ -67,22 +68,6 @@ public final class PtpCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage("§cポイントの取得に失敗しました。");
         }
         return true;
-    }
-
-    /** Resolves a player name or a selector that matches exactly one player. */
-    static Player resolveTarget(CommandSender sender, String target) {
-        if (target.startsWith("@")) {
-            var players = Bukkit.selectEntities(sender, target).stream()
-                    .filter(Player.class::isInstance)
-                    .map(Player.class::cast)
-                    .toList();
-            if (players.isEmpty()) throw new IllegalArgumentException("対象プレイヤーがいません: " + target);
-            if (players.size() > 1) throw new IllegalArgumentException("対象は1人だけ指定してください: " + target);
-            return players.get(0);
-        }
-        Player player = Bukkit.getPlayerExact(target);
-        if (player == null) throw new IllegalArgumentException("対象プレイヤーがいません: " + target);
-        return player;
     }
 
     public static Location location(TeleportPoint point) {

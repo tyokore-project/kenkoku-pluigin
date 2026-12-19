@@ -2,7 +2,6 @@ package jp.tyokore.kenkoku.presentation.item;
 
 import java.sql.SQLException;
 import java.util.LinkedHashMap;
-import org.bukkit.Bukkit;
 import org.bukkit.NamespacedKey;
 import org.bukkit.inventory.ItemStack;
 import jp.tyokore.kenkoku.infrastructure.item.ItemDelivery;
@@ -16,6 +15,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
+import jp.tyokore.kenkoku.presentation.command.PlayerTargets;
 
 /** Gives original items by identifier, like the vanilla give command. */
 public final class OriginalItemGiveCommand implements CommandExecutor, TabCompleter {
@@ -34,8 +34,7 @@ public final class OriginalItemGiveCommand implements CommandExecutor, TabComple
         if (!sender.hasPermission(PERMISSION)) return List.of();
         try {
             return switch (args.length) {
-                // The executor accepts a player name or @s only, not other selectors.
-                case 1 -> CommandCompletions.players(CommandCompletions.onlinePlayerNames(), List.of("@s"), args[0]);
+                case 1 -> CommandCompletions.onlinePlayers(args[0]);
                 case 2 -> identifiers(args[1]);
                 default -> List.of();
             };
@@ -58,8 +57,7 @@ public final class OriginalItemGiveCommand implements CommandExecutor, TabComple
         }
         try {
             if (args.length < 2) throw new IllegalArgumentException();
-            Player target = target(sender, args[0]);
-            if (target == null) throw new IllegalArgumentException("プレイヤーがいません: " + args[0]);
+            Player target = PlayerTargets.online(sender, args[0]);
             int amount = amount(args);
             var data = data(java.util.Arrays.copyOfRange(args, Math.min(3, args.length), args.length));
             var definition = items.find(args[1]).orElseThrow(
@@ -84,12 +82,6 @@ public final class OriginalItemGiveCommand implements CommandExecutor, TabComple
             sender.sendMessage("§cアイテム定義の取得に失敗しました。");
         }
         return true;
-    }
-
-    /** A player name, or {@code @s} for the sender when the sender is a player. */
-    private static Player target(CommandSender sender, String name) {
-        if (name.equals("@s") && sender instanceof Player player) return player;
-        return Bukkit.getPlayerExact(name);
     }
 
     private static int amount(String[] args) {

@@ -8,7 +8,7 @@ softdepend: [Skript]
 commands:
   ptp:
     description: Teleport to a saved point
-    usage: /ptp <point_name> [fee] [player|@selector]
+    usage: /ptp <point_name> [fee] [player|@selector|UUID]
   pts:
     description: Save, update or remove a teleport point (operators only)
     usage: /pts <point_name> [country ID] | /pts remove <point_name>
@@ -20,7 +20,7 @@ commands:
 
   kbalance:
     description: Inspect or correct a common currency balance
-    usage: /kbalance <get|set|add|take> <UUID> [amount]
+    usage: /kbalance <get|set|add|take> <player|@selector|UUID> [amount]
     permission: kenkoku.balance.admin
 
   npcspawn:
@@ -40,7 +40,7 @@ commands:
 
   kgive:
     description: Give an original item by identifier
-    usage: /kgive <player> <identifier> [amount] [data...]
+    usage: /kgive <player|@selector|UUID> <identifier> [amount] [data...]
     permission: kenkoku.item.admin
 
   kembed:
@@ -50,7 +50,7 @@ commands:
 
   kcountry:
     description: Manage countries and their kings
-    usage: /kcountry <create|rename|delete> <ID> [name] | /kcountry king <add|remove> <ID> <UUID>
+    usage: /kcountry <create|rename|delete> <ID> [name] | /kcountry king <add|remove> <ID> <player|@selector|UUID>
     permission: kenkoku.country.admin
 
   countryupdate:
@@ -60,17 +60,17 @@ commands:
 
   knationality:
     description: Set or clear a player's country membership
-    usage: /knationality <set|leave> <UUID> [country ID]
+    usage: /knationality <set|leave> <player|@selector|UUID> [country ID]
     permission: kenkoku.country.admin
 
   krecovery:
     description: List or manually clear pending trade and banknote recoveries
-    usage: /krecovery list | /krecovery trade <UUID> <trade ID> | /krecovery banknote <UUID> <DEPOSIT|WITHDRAWAL> <value>
+    usage: /krecovery list | /krecovery trade <player|@selector|UUID> <trade ID> | /krecovery banknote <player|@selector|UUID> <DEPOSIT|WITHDRAWAL> <value>
     permission: kenkoku.recovery.admin
 
   krole:
     description: List, assign, remove or reload player roles
-    usage: /krole list | /krole assign <player> <role> | /krole remove <player> <role> | /krole reload
+    usage: /krole list | /krole assign <player|@selector|UUID> <role> | /krole remove <player|@selector|UUID> <role> | /krole reload
     permission: kenkoku.role.admin
 
 permissions:

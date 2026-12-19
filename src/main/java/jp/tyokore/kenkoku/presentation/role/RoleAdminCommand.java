@@ -4,10 +4,11 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
-import java.util.function.Function;
 import java.util.function.Supplier;
 import jp.tyokore.kenkoku.application.role.RoleService;
 import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
+import jp.tyokore.kenkoku.presentation.command.PlayerTargets;
+import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -23,16 +24,13 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
 
     private final RoleService service;
     private final RolePermissionApplier applier;
-    private final Function<String, Player> playerByName;
     private final Supplier<Collection<Player>> onlinePlayers;
     private final Supplier<Boolean> reload;
 
     public RoleAdminCommand(RoleService service, RolePermissionApplier applier,
-                             Function<String, Player> playerByName,
                              Supplier<Collection<Player>> onlinePlayers, Supplier<Boolean> reload) {
         this.service = java.util.Objects.requireNonNull(service);
         this.applier = java.util.Objects.requireNonNull(applier);
-        this.playerByName = java.util.Objects.requireNonNull(playerByName);
         this.onlinePlayers = java.util.Objects.requireNonNull(onlinePlayers);
         this.reload = java.util.Objects.requireNonNull(reload);
     }
@@ -43,7 +41,7 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
         return switch (args.length) {
             case 1 -> CommandCompletions.filter(SUBCOMMANDS, args[0]);
             case 2 -> (args[0].equals("assign") || args[0].equals("remove"))
-                    ? CommandCompletions.players(onlinePlayerNames(), List.of(), args[1]) : List.of();
+                    ? CommandCompletions.players(onlinePlayerNames(), args[1]) : List.of();
             case 3 -> (args[0].equals("assign") || args[0].equals("remove"))
                     ? CommandCompletions.filter(roleIds(), args[2]) : List.of();
             default -> List.of();
@@ -76,14 +74,14 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
                 }
                 case "assign", "remove" -> {
                     if (args.length != 3) throw new IllegalArgumentException();
-                    var target = playerByName.apply(args[1]);
-                    if (target == null) throw new IllegalArgumentException("プレイヤーがいません: " + args[1]);
-                    if (args[0].equals("assign")) service.assign(target.getUniqueId(), args[2]);
-                    else service.remove(target.getUniqueId(), args[2]);
-                    if (!applier.apply(target)) {
+                    var targetId = PlayerTargets.uuid(sender, args[1]);
+                    if (args[0].equals("assign")) service.assign(targetId, args[2]);
+                    else service.remove(targetId, args[2]);
+                    var target = Bukkit.getPlayer(targetId);
+                    if (target != null && !applier.apply(target)) {
                         sender.sendMessage("§c権限の反映に失敗しました。");
                     } else {
-                        sender.sendMessage("§a" + args[2] + " を " + target.getName() + " に"
+                        sender.sendMessage("§a" + args[2] + " を " + displayName(target, targetId) + " に"
                                 + (args[0].equals("assign") ? "付与" : "解除") + "しました。");
                     }
                 }
@@ -103,6 +101,12 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage("§c役職の保存に失敗しました。");
         }
         return true;
+    }
+
+    private static String displayName(Player online, java.util.UUID id) {
+        if (online != null) return online.getName();
+        var offline = Bukkit.getOfflinePlayer(id);
+        return offline != null && offline.getName() != null ? offline.getName() : id.toString();
     }
 
     private void list(CommandSender sender) {

@@ -17,6 +17,8 @@ import org.bukkit.inventory.PlayerInventory;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import static org.junit.jupiter.api.Assertions.*;
@@ -30,6 +32,16 @@ class OriginalItemGiveCommandTest {
     private final Player player = mock(Player.class);
     private final Definition potato = new Definition(1, "miner_potato", "minecraft:paper", "ポテト",
             List.of(), Map.of(), List.of());
+    private MockedStatic<Bukkit> bukkit;
+
+    @BeforeEach void mockBukkit() {
+        bukkit = mockStatic(Bukkit.class);
+        bukkit.when(() -> Bukkit.selectEntities(any(), eq("@s"))).thenReturn(List.of(player));
+    }
+
+    @AfterEach void closeBukkit() {
+        bukkit.close();
+    }
 
     @Test void requiresPermission() throws Exception {
         when(player.hasPermission(anyString())).thenReturn(false);
@@ -75,24 +87,36 @@ class OriginalItemGiveCommandTest {
     }
 
     @Test void consoleGivesToTheNamedPlayer() throws Exception {
-        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
-            CommandSender console = mock(CommandSender.class);
-            when(console.hasPermission(anyString())).thenReturn(true);
-            Player target = mock(Player.class);
-            when(target.getName()).thenReturn("Alice");
-            bukkit.when(() -> Bukkit.getPlayerExact("Alice")).thenReturn(target);
-            when(items.find("miner_potato")).thenReturn(Optional.of(potato));
-            ItemStack item = mock(ItemStack.class);
-            when(item.clone()).thenReturn(item);
-            when(factory.create(potato)).thenReturn(item);
-            PlayerInventory inventory = mock(PlayerInventory.class);
-            when(target.getInventory()).thenReturn(inventory);
+        CommandSender console = mock(CommandSender.class);
+        when(console.hasPermission(anyString())).thenReturn(true);
+        Player target = mock(Player.class);
+        when(target.getName()).thenReturn("Alice");
+        bukkit.when(() -> Bukkit.getPlayerExact("Alice")).thenReturn(target);
+        bukkit.when(() -> Bukkit.selectEntities(any(), eq("@p"))).thenReturn(List.of(target));
+        when(items.find("miner_potato")).thenReturn(Optional.of(potato));
+        ItemStack item = mock(ItemStack.class);
+        when(item.clone()).thenReturn(item);
+        when(factory.create(potato)).thenReturn(item);
+        PlayerInventory inventory = mock(PlayerInventory.class);
+        when(target.getInventory()).thenReturn(inventory);
 
-            command.onCommand(console, null, "kgive", new String[] {"Alice", "miner_potato"});
+        command.onCommand(console, null, "kgive", new String[] {"Alice", "miner_potato"});
+        // A single-match selector and an online UUID string resolve the same way.
+        command.onCommand(console, null, "kgive", new String[] {"@p", "miner_potato"});
 
-            verify(inventory).addItem(item);
-            verify(console).sendMessage(contains("Alice"));
-        }
+        verify(inventory, times(2)).addItem(item);
+        verify(console, times(2)).sendMessage(contains("Alice"));
+    }
+
+    @Test void rejectsSelectorMatchingSeveralPlayers() throws Exception {
+        when(player.hasPermission(anyString())).thenReturn(true);
+        Player other = mock(Player.class);
+        bukkit.when(() -> Bukkit.selectEntities(any(), eq("@a"))).thenReturn(List.of(player, other));
+
+        command.onCommand(player, null, "kgive", new String[] {"@a", "miner_potato"});
+
+        verify(factory, never()).create(any());
+        verify(player).sendMessage(contains("1人だけ"));
     }
 
     @Test void appliesCustomDataPairs() throws Exception {
