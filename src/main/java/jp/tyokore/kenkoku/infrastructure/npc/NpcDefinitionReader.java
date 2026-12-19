@@ -94,18 +94,21 @@ public final class NpcDefinitionReader {
     }
 
     private static Offer offer(Fields row) {
-        row.allow("id", "slot", "view_item_id", "title", "type", "costs", "rewards", "limit");
+        row.allow("id", "slot", "view_item_id", "view_name", "title", "type", "costs", "rewards", "limit");
         Integer id = row.integer("id", null);
         int slot = row.integer("slot");
         String viewItem = row.text("view_item_id");
-        if (row.values.keySet().equals(Set.of("id", "slot", "view_item_id"))) {
-            return new Offer(id, slot, viewItem, null);
+        String viewName = row.nullableText("view_name");
+        var keys = row.values.keySet();
+        // view_name is display-only, so a reference row may carry it in addition to the three identity keys.
+        if (keys.equals(Set.of("id", "slot", "view_item_id")) || keys.equals(Set.of("id", "slot", "view_item_id", "view_name"))) {
+            return new Offer(id, slot, viewItem, viewName, null);
         }
         var costs = row.object("costs");
         var rewards = row.object("rewards");
         var trade = new TradeFileDefinition(row.text("title"), type(TradeFileDefinition.Type.class, row.text("type")),
                 new TradeTerms(currency(costs), items(costs)), currency(rewards), items(rewards), row.integer("limit", null));
-        return new Offer(id, slot, viewItem, trade);
+        return new Offer(id, slot, viewItem, viewName, trade);
     }
 
     private static long currency(Fields terms) {
@@ -140,6 +143,15 @@ public final class NpcDefinitionReader {
         String text(String key, String defaultValue) {
             ConfigValue field = values.get(key);
             if (field == null) return defaultValue;
+            if (field.valueType() == ConfigValueType.NULL) throw invalid(key, "expected text");
+            if (field.unwrapped() instanceof String value) return value;
+            throw invalid(key, "expected text");
+        }
+
+        // Only view_name may be written as an explicit null; it then means unspecified.
+        String nullableText(String key) {
+            ConfigValue field = values.get(key);
+            if (field == null || field.valueType() == ConfigValueType.NULL) return null;
             if (field.unwrapped() instanceof String value) return value;
             throw invalid(key, "expected text");
         }

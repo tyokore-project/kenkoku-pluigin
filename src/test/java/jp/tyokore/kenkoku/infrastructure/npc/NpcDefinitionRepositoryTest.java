@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.infrastructure.npc;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.SQLException;
 import java.util.List;
@@ -25,7 +26,9 @@ class NpcDefinitionRepositoryTest {
         try (var store = JdbcStore.open(directory)) {
             var repository = new NpcDefinitionRepository(store);
             var owner = new NpcFileDefinition(1, "Owner", NpcFileDefinition.Type.TRADE, null, 2, null,
-                    List.of(new Offer(5, 0, "minecraft:emerald", quest)));
+                    List.of(new Offer(5, 0, "minecraft:emerald", "Quest", quest),
+                            new Offer(7, 1, "minecraft:stick", "表示のみ", null)));
+            repository.saveTrade(7, quest);
             repository.save(owner);
             var sharer = new NpcFileDefinition(2, "Sharer", NpcFileDefinition.Type.TRADE, "skin", 1, "farmer",
                     List.of(new Offer(5, 3, "minecraft:paper", null)));
@@ -74,6 +77,40 @@ class NpcDefinitionRepositoryTest {
             assertThrows(SQLException.class, () -> repository.save(npc));
             assertTrue(repository.npc(1).isEmpty());
             assertTrue(repository.trade(5).isEmpty());
+        }
+    }
+
+    @Test void addsViewNameColumnToAnExistingDatabaseAsNull() throws Exception {
+        Path dir = Files.createDirectories(directory.resolve("old"));
+        try (var store = JdbcStore.open(dir)) {
+            store.execute(connection -> {
+                try (var statement = connection.createStatement()) {
+                    statement.executeUpdate("CREATE TABLE npcs (id INTEGER PRIMARY KEY, name VARCHAR(255) NOT NULL UNIQUE,"
+                            + " type TEXT NOT NULL, skin TEXT, level INTEGER NOT NULL, profession TEXT)");
+                    statement.executeUpdate("CREATE TABLE trades (id INTEGER PRIMARY KEY, title TEXT NOT NULL,"
+                            + " type TEXT NOT NULL, currency_cost BIGINT NOT NULL, currency_reward BIGINT NOT NULL,"
+                            + " completion_limit INTEGER)");
+                    statement.executeUpdate("CREATE TABLE npc_offers (npc_id INTEGER NOT NULL REFERENCES npcs(id),"
+                            + " slot INTEGER NOT NULL, trade_id INTEGER NOT NULL REFERENCES trades(id),"
+                            + " view_item_id TEXT NOT NULL, inline INTEGER NOT NULL, PRIMARY KEY (npc_id, slot))");
+                    statement.executeUpdate("INSERT INTO npcs VALUES (1, 'Old', 'TRADE', NULL, 1, NULL)");
+                    statement.executeUpdate("INSERT INTO trades VALUES (5, 'Quest', 'QUEST', 10, 3, NULL)");
+                    statement.executeUpdate("INSERT INTO npc_offers VALUES (1, 0, 5, 'minecraft:emerald', 0)");
+                }
+                return null;
+            });
+            var repository = new NpcDefinitionRepository(store);
+            var stored = repository.npc(1).orElseThrow();
+            assertNull(stored.offers().getFirst().viewName());
+            var replaced = new NpcFileDefinition(1, "Old", NpcFileDefinition.Type.TRADE, null, 1, null,
+                    List.of(new Offer(5, 0, "minecraft:emerald", "Quest", null)));
+            repository.replace(replaced);
+            assertEquals(replaced, repository.npc(1).orElseThrow());
+        }
+        // Reopening an already-migrated database is a no-op.
+        try (var store = JdbcStore.open(dir)) {
+            assertEquals("Quest", new NpcDefinitionRepository(store).npc(1).orElseThrow()
+                    .offers().getFirst().viewName());
         }
     }
 }

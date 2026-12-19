@@ -78,6 +78,7 @@ public final class NpcTradeListener implements Listener {
         Player player = event.getPlayer();
         switch (settings.type()) {
             case SKRIPT -> {
+                // view_name is not reflected here: the Skript chest menu does not receive offer display names.
                 if (settings.tradeCommand().isBlank()) {
                     player.sendMessage("§c" + UNAVAILABLE);
                 } else {
@@ -144,7 +145,7 @@ public final class NpcTradeListener implements Listener {
             if (trade == null) continue;
             ItemStack item = display(offer.viewItemId());
             if (item == null) continue;
-            offers.add(new MerchantView.Offer(offer.tradeId(), order++, decorate(item, trade, currency, this::itemName)));
+            offers.add(new MerchantView.Offer(offer.tradeId(), order++, decorate(item, trade, currency, this::itemName, offer.viewName())));
         }
         return offers;
     }
@@ -152,9 +153,14 @@ public final class NpcTradeListener implements Listener {
     /** Writes the trade title and a short description onto the display item. */
     static ItemStack decorate(ItemStack item, TradeFileDefinition trade, CurrencySettings currency,
             Function<String, Component> itemNames) {
+        return decorate(item, trade, currency, itemNames, null);
+    }
+
+    static ItemStack decorate(ItemStack item, TradeFileDefinition trade, CurrencySettings currency,
+            Function<String, Component> itemNames, String viewName) {
         ItemMeta meta = item.getItemMeta();
         if (meta == null) return item;
-        meta.displayName(Component.text(trade.title()));
+        meta.displayName(Component.text(viewName != null ? viewName : trade.title()));
         var lore = new ArrayList<Component>();
         lore.add(Component.text("■ 種別: ", NamedTextColor.GRAY).append(Component.text(switch (trade.type()) {
             case QUEST -> "クエスト";

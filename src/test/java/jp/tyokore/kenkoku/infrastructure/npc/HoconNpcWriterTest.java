@@ -21,11 +21,11 @@ class HoconNpcWriterTest {
 
     @Test void writesAndReadsBackTheSameDefinition() throws Exception {
         var definition = new NpcFileDefinition(8, "商人", NpcFileDefinition.Type.TRADE, "skin", 2, "farmer", List.of(
-                new Offer(12, 1, "minecraft:emerald", new TradeFileDefinition("収集", Type.QUEST,
+                new Offer(12, 1, "minecraft:emerald", "収集", new TradeFileDefinition("収集", Type.QUEST,
                         new TradeTerms(9007199254740993L,
                                 List.of(new ItemAmount("minecraft:stone", 2), new ItemAmount("minecraft:stone", 1))),
                         15, List.of(new ItemAmount("minecraft:emerald", 1)), null)),
-                new Offer(13, 2, "minecraft:paper", null)));
+                new Offer(13, 2, "minecraft:paper", "別名表示", null), new Offer(14, 3, "minecraft:stick", null)));
         var file = Files.writeString(directory.resolve("npc.conf"), writer.write(definition));
         assertEquals(definition, reader.read(file, NpcDefinitionReader.Format.HOCON));
     }

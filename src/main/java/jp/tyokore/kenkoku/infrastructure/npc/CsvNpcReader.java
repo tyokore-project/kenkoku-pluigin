@@ -15,19 +15,23 @@ import org.apache.commons.csv.CSVRecord;
 
 public final class CsvNpcReader {
     static final List<String> HEADER = List.of("kind", "id", "slot", "name", "type", "view_item_id",
+            "skin", "level", "profession", "limit", "amount", "view_name");
+    private static final List<String> OLD_HEADER = List.of("kind", "id", "slot", "name", "type", "view_item_id",
             "skin", "level", "profession", "limit", "amount");
     private static final CSVFormat FORMAT = CSVFormat.RFC4180.builder().setHeader().get();
 
     public NpcFileDefinition read(Path file) throws IOException {
         try (var source = Files.newBufferedReader(file); var parser = FORMAT.parse(source)) {
-            if (!parser.getHeaderNames().equals(HEADER)) throw new IllegalArgumentException("Unexpected NPC CSV header");
+            var header = parser.getHeaderNames();
+            // New header only appends view_name at the end (backward compatible), but old readers reject it (forward-incompatible).
+            if (!header.equals(HEADER) && !header.equals(OLD_HEADER)) throw new IllegalArgumentException("Unexpected NPC CSV header");
             var records = parser.getRecords().iterator();
             if (!records.hasNext()) throw new IllegalArgumentException("NPC row is required");
             var first = records.next();
             if (!first.isConsistent() || !first.get("kind").equals("npc")) throw invalid(first, "expected an NPC row");
-            var npc = fields(first, "id", "name", "type", "skin", "level", "profession");
+            var npc = fields(first, header, "id", "name", "type", "skin", "level", "profession");
             var trades = new LinkedHashMap<Integer, Trade>();
-            while (records.hasNext()) readRow(records.next(), trades);
+            while (records.hasNext()) readRow(records.next(), trades, header);
             npc.put("trades", trades.values().stream().map(Trade::finish).toList());
             return NpcDefinitionReader.decode(ConfigValueFactory.fromMap(npc, file.getFileName().toString()));
         } catch (IllegalArgumentException e) {
@@ -35,14 +39,14 @@ public final class CsvNpcReader {
         }
     }
 
-    private static void readRow(CSVRecord row, Map<Integer, Trade> trades) {
+    private static void readRow(CSVRecord row, Map<Integer, Trade> trades, List<String> header) {
         if (!row.isConsistent()) throw invalid(row, "wrong column count");
         String kind = row.get("kind");
         switch (kind) {
             case "trade", "reference" -> {
                 boolean reference = kind.equals("reference");
-                var trade = reference ? fields(row, "id", "slot", "view_item_id")
-                        : fields(row, "id", "slot", "name", "type", "view_item_id", "limit");
+                var trade = reference ? fields(row, header, "id", "slot", "view_item_id", "view_name")
+                        : fields(row, header, "id", "slot", "name", "type", "view_item_id", "limit", "view_name");
                 if (!reference) {
                     trade.put("title", required(row, "name"));
                     trade.put("type", required(row, "type"));
@@ -54,7 +58,7 @@ public final class CsvNpcReader {
                 }
             }
             case "cost", "reward" -> {
-                allow(row, Set.of("id", "slot", "amount"));
+                allow(row, header, Set.of("id", "slot", "amount"));
                 int slot = Integer.parseInt(required(row, "slot"));
                 var trade = trades.get(slot);
                 if (trade == null || trade.reference) throw invalid(row, "expected a preceding full trade at slot " + slot);
@@ -65,10 +69,11 @@ public final class CsvNpcReader {
         }
     }
 
-    private static Map<String, Object> fields(CSVRecord row, String... columns) {
-        allow(row, Set.of(columns));
+    private static Map<String, Object> fields(CSVRecord row, List<String> header, String... columns) {
+        allow(row, header, Set.of(columns));
         var result = new LinkedHashMap<String, Object>();
         for (String column : columns) {
+            if (!row.isMapped(column)) continue;
             String value = row.get(column);
             if (value.isEmpty()) continue;
             switch (column) {
@@ -79,8 +84,8 @@ public final class CsvNpcReader {
         return result;
     }
 
-    private static void allow(CSVRecord row, Set<String> columns) {
-        for (String name : HEADER) {
+    private static void allow(CSVRecord row, List<String> header, Set<String> columns) {
+        for (String name : header) {
             if (!name.equals("kind") && !columns.contains(name) && !row.get(name).isEmpty()) {
                 throw invalid(row, "unexpected value in " + name);
             }

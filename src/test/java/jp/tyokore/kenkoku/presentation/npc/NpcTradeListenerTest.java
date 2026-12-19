@@ -122,6 +122,25 @@ class NpcTradeListenerTest {
                 && lore.get(3).children().get(0).color() == net.kyori.adventure.text.format.NamedTextColor.YELLOW));
     }
 
+    @Test void viewNameOverridesTheTradeTitleWhenPresent() {
+        var trade = new TradeFileDefinition("石の納品", TradeFileDefinition.Type.QUEST,
+                new TradeTerms(10, List.of(new ItemAmount("miner_potato", 2))), 15,
+                List.of(new ItemAmount("miner_potato", 1)), null);
+        ItemStack custom = mock(ItemStack.class);
+        ItemMeta customMeta = mock(ItemMeta.class);
+        when(custom.getItemMeta()).thenReturn(customMeta);
+        when(custom.setItemMeta(customMeta)).thenReturn(true);
+        NpcTradeListener.decorate(custom, trade, currency, key -> Component.text(key), "カスタム表示");
+        verify(customMeta).displayName(Component.text("カスタム表示"));
+
+        ItemStack fallback = mock(ItemStack.class);
+        ItemMeta fallbackMeta = mock(ItemMeta.class);
+        when(fallback.getItemMeta()).thenReturn(fallbackMeta);
+        when(fallback.setItemMeta(fallbackMeta)).thenReturn(true);
+        NpcTradeListener.decorate(fallback, trade, currency, key -> Component.text(key), null);
+        verify(fallbackMeta).displayName(Component.text("石の納品"));
+    }
+
     private static String flatten(Component component) {
         var text = new StringBuilder();
         if (component instanceof net.kyori.adventure.text.TextComponent plain) text.append(plain.content());

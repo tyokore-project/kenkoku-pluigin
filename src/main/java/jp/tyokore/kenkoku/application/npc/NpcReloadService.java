@@ -223,7 +223,7 @@ public final class NpcReloadService {
                 offer.definition() == null && offer.tradeId() != null
                         ? offer.tradeId()
                         : tradeIds.resolve("trade:" + npc.name() + ":" + offer.slot(), offer.tradeId()),
-                offer.slot(), offer.viewItemId(), offer.definition())).toList();
+                offer.slot(), offer.viewItemId(), offer.viewName(), offer.definition())).toList();
         return new NpcFileDefinition(npcId, npc.name(), npc.type(), npc.skin(), npc.level(), npc.profession(), offers);
     }
 }

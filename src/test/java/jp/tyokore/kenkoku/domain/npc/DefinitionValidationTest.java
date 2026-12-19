@@ -31,6 +31,11 @@ class DefinitionValidationTest {
         assertThrows(IllegalArgumentException.class,
                 () -> npc(1, List.of(reference, new Offer(null, 1, "minecraft:paper", quest))));
         assertThrows(IllegalArgumentException.class, () -> new Offer(null, 0, "minecraft:paper", null));
+        // viewName is display-only: it does not change trade identity.
+        assertThrows(IllegalArgumentException.class,
+                () -> npc(1, List.of(reference, new Offer(5, 2, "minecraft:paper", "別名", null))));
+        assertThrows(IllegalArgumentException.class, () -> new Offer(5, 0, "minecraft:paper", " ", null));
+        assertThrows(IllegalArgumentException.class, () -> new Offer(5, 0, "minecraft:paper", "", null));
     }
 
     @Test void validatesRequiredFieldsAndNumbers() {
