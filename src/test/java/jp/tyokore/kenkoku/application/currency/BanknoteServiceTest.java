@@ -31,7 +31,7 @@ class BanknoteServiceTest {
 
             var use = service.use(player, note(100, 5), 1);
 
-            assertEquals(new BanknoteService.Use(DepositResult.DEPOSITED, 100), use);
+            assertEquals(new BanknoteService.Use(DepositResult.DEPOSITED, 100, 100), use);
             assertEquals(100, balances.get(player));
         }
     }
@@ -76,6 +76,22 @@ class BanknoteServiceTest {
             assertEquals(DepositResult.SAVE_FAILED, service.use(player, note, 1).result());
             assertTrue(recovery.pending(player).isPresent());
             assertEquals(DepositResult.PENDING_RECOVERY, service.use(player, note, 2).result());
+        }
+    }
+
+    @Test void keepsTheDepositWhenTheBalanceCannotBeRead() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            var balances = mock(BalanceRepository.class);
+            when(balances.deposit(player, 100)).thenReturn(true);
+            when(balances.get(player)).thenThrow(new SQLException("lost connection"));
+            var service = new BanknoteService(balances, new BanknoteRecovery(store), logger);
+
+            var use = service.use(player, note(100, 1), 1);
+
+            assertEquals(DepositResult.DEPOSITED, use.result());
+            assertEquals(100, use.value());
+            assertEquals(-1, use.balance());
+            verify(logger).log(eq(java.util.logging.Level.WARNING), anyString(), any(SQLException.class));
         }
     }
 

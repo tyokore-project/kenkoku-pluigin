@@ -17,7 +17,8 @@ import org.bukkit.inventory.ItemStack;
 public final class BanknoteService {
     public enum DepositResult { DEPOSITED, DUPLICATE, LIMIT_REACHED, SAVE_FAILED, PENDING_RECOVERY }
 
-    public record Use(DepositResult result, long value) {}
+    /** {@code balance} is the post-deposit balance, or -1 when it could not be read. */
+    public record Use(DepositResult result, long value, long balance) {}
 
     private final BalanceRepository balances;
     private final BanknoteRecovery recovery;
@@ -34,23 +35,29 @@ public final class BanknoteService {
     public Use use(UUID player, ItemStack note, int tick) {
         Objects.requireNonNull(player);
         long value = BanknoteFactory.value(note);
-        if (Objects.equals(lastUseTick.put(player, tick), tick)) return new Use(DepositResult.DUPLICATE, 0);
+        if (Objects.equals(lastUseTick.put(player, tick), tick)) return new Use(DepositResult.DUPLICATE, 0, -1);
         try {
-            if (!recovery.begin(player, Kind.DEPOSIT, value)) return new Use(DepositResult.PENDING_RECOVERY, 0);
+            if (!recovery.begin(player, Kind.DEPOSIT, value)) return new Use(DepositResult.PENDING_RECOVERY, 0, -1);
         } catch (SQLException e) {
-            return new Use(DepositResult.SAVE_FAILED, 0);
+            return new Use(DepositResult.SAVE_FAILED, 0, -1);
         }
         try {
             if (!balances.deposit(player, value)) {
                 confirm(player);
-                return new Use(DepositResult.LIMIT_REACHED, 0);
+                return new Use(DepositResult.LIMIT_REACHED, 0, -1);
             }
         } catch (SQLException e) {
             // The deposit may or may not have committed; the pending entry blocks a retry.
             logger.log(Level.SEVERE, "Banknote deposit outcome is uncertain for " + player + " value " + value, e);
-            return new Use(DepositResult.SAVE_FAILED, 0);
+            return new Use(DepositResult.SAVE_FAILED, 0, -1);
         }
-        return new Use(DepositResult.DEPOSITED, value);
+        long balance = -1;
+        try {
+            balance = balances.get(player);
+        } catch (SQLException e) {
+            logger.log(Level.WARNING, "Could not read the balance after a banknote deposit for " + player, e);
+        }
+        return new Use(DepositResult.DEPOSITED, value, balance);
     }
 
     /** Clears the pending entry after the deposited banknote was removed from the inventory. */
