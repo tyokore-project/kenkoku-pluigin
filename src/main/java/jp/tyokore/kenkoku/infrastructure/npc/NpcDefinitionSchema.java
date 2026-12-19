@@ -2,6 +2,9 @@ package jp.tyokore.kenkoku.infrastructure.npc;
 
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Set;
 import jp.tyokore.kenkoku.infrastructure.storage.SqlDialect;
 
 final class NpcDefinitionSchema {
@@ -49,6 +52,7 @@ final class NpcDefinitionSchema {
                     slot INTEGER NOT NULL CHECK(slot >= 0),
                     trade_id INTEGER NOT NULL REFERENCES trades(id),
                     view_item_id TEXT NOT NULL,
+                    view_name TEXT,
                     inline INTEGER NOT NULL CHECK(inline IN (0, 1)),
                     PRIMARY KEY (npc_id, slot)
                 )""");
@@ -57,6 +61,65 @@ final class NpcDefinitionSchema {
                     identity VARCHAR(255) PRIMARY KEY,
                     definition_id INTEGER NOT NULL CHECK(definition_id > 0)
                 )""");
+            addViewNameColumnIfMissing(connection, statement);
         }
+    }
+
+    private static void addViewNameColumnIfMissing(Connection connection, java.sql.Statement statement) throws SQLException {
+        if (hasViewNameColumn(connection)) return;
+        try {
+            statement.executeUpdate("ALTER TABLE npc_offers ADD COLUMN view_name TEXT");
+        } catch (SQLException e) {
+            // Metadata lookup is driver-dependent and may miss the column; a duplicate-column error means it exists.
+            if (!isDuplicateColumn(e)) throw e;
+        }
+    }
+
+    private static boolean hasViewNameColumn(Connection connection) throws SQLException {
+        var metaData = connection.getMetaData();
+        String catalog = catalogOf(connection);
+        String schema = schemaOf(connection);
+        // How catalog/schema are interpreted varies by driver (MySQL catalog, PostgreSQL schema, SQLite nulls).
+        Set<String> scopes = new LinkedHashSet<>();
+        String[][] candidates = {{catalog, schema}, {catalog, null}, {null, schema}};
+        for (String table : java.util.List.of("npc_offers", "NPC_OFFERS")) {
+            for (String[] scope : candidates) {
+                if (!scopes.add(table + "\0" + scope[0] + "\0" + scope[1])) continue;
+                try (var columns = metaData.getColumns(scope[0], scope[1], table, null)) {
+                    while (columns.next()) {
+                        if ("view_name".equalsIgnoreCase(columns.getString("COLUMN_NAME"))) return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static String catalogOf(Connection connection) {
+        try {
+            return connection.getCatalog();
+        } catch (SQLException e) {
+            return null;
+        }
+    }
+
+    private static String schemaOf(Connection connection) {
+        try {
+            return connection.getSchema();
+        } catch (SQLException e) {
+            return null;
+        }
+    }
+
+    static boolean isDuplicateColumn(SQLException error) {
+        for (SQLException e = error; e != null; e = e.getNextException()) {
+            // 42S21/1060: MySQL, 42701: PostgreSQL; SQLite reports only the message.
+            if ("42S21".equals(e.getSQLState()) || "42701".equals(e.getSQLState()) || e.getErrorCode() == 1060) {
+                return true;
+            }
+            String message = e.getMessage();
+            if (message != null && message.toLowerCase(Locale.ROOT).contains("duplicate column")) return true;
+        }
+        return false;
     }
 }

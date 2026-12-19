@@ -21,7 +21,7 @@ class NpcReloadServiceTest {
                 name = "Trader"
                 type = trade
                 trades = [
-                  { id = 5, slot = 0, view_item_id = "minecraft:emerald", title = "Quest", type = quest,
+                  { id = 5, slot = 0, view_item_id = "minecraft:emerald", view_name = "表示用Quest", title = "Quest", type = quest,
                     costs = { currency = 10 }, rewards = { currency = 3 } }
                 ]
                 """);
@@ -48,6 +48,7 @@ class NpcReloadServiceTest {
             assertTrue(repository.npc(2).isEmpty());
             assertTrue(repository.trade(9).isEmpty());
             assertTrue(repository.trade(5).isPresent());
+            assertEquals("表示用Quest", repository.npc(1).orElseThrow().offers().getFirst().viewName());
         }
     }
 

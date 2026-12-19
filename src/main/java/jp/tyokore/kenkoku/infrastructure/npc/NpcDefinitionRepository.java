@@ -106,12 +106,13 @@ public final class NpcDefinitionRepository {
 
     private static void insertOffer(Connection connection, int npcId, Offer offer) throws SQLException {
         try (var statement = connection.prepareStatement(
-                "INSERT INTO npc_offers (npc_id, slot, trade_id, view_item_id, inline) VALUES (?, ?, ?, ?, ?)")) {
+                "INSERT INTO npc_offers (npc_id, slot, trade_id, view_item_id, view_name, inline) VALUES (?, ?, ?, ?, ?, ?)")) {
             statement.setInt(1, npcId);
             statement.setInt(2, offer.slot());
             statement.setInt(3, offer.tradeId());
             statement.setString(4, offer.viewItemId());
-            statement.setInt(5, offer.definition() != null ? 1 : 0);
+            statement.setString(5, offer.viewName());
+            statement.setInt(6, offer.definition() != null ? 1 : 0);
             statement.executeUpdate();
         }
     }
@@ -138,13 +139,13 @@ public final class NpcDefinitionRepository {
             }
             var offers = new ArrayList<Offer>();
             try (var statement = connection.prepareStatement(
-                    "SELECT slot, trade_id, view_item_id, inline FROM npc_offers WHERE npc_id = ? ORDER BY slot")) {
+                    "SELECT slot, trade_id, view_item_id, view_name, inline FROM npc_offers WHERE npc_id = ? ORDER BY slot")) {
                 statement.setInt(1, id);
                 try (var result = statement.executeQuery()) {
                     while (result.next()) {
                         int tradeId = result.getInt(2);
-                        offers.add(new Offer(tradeId, result.getInt(1), result.getString(3),
-                                result.getInt(4) == 1 ? trade(connection, tradeId) : null));
+                        offers.add(new Offer(tradeId, result.getInt(1), result.getString(3), result.getString(4),
+                                result.getInt(5) == 1 ? trade(connection, tradeId) : null));
                     }
                 }
             }

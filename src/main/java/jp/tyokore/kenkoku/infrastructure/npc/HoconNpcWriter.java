@@ -35,6 +35,7 @@ public final class HoconNpcWriter {
         row.put("id", offer.tradeId());
         row.put("slot", offer.slot());
         row.put("view_item_id", offer.viewItemId());
+        if (offer.viewName() != null) row.put("view_name", offer.viewName());
         if (offer.definition() == null) return row;
         TradeFileDefinition trade = offer.definition();
         row.put("title", trade.title());

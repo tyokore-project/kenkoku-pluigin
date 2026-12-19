@@ -32,14 +32,22 @@ public record NpcFileDefinition(Integer id, String name, Type type, String skin,
         }
     }
 
-    public record Offer(Integer tradeId, int slot, String viewItemId, TradeFileDefinition definition) {
+    public record Offer(Integer tradeId, int slot, String viewItemId, String viewName,
+                        TradeFileDefinition definition) {
         public Offer {
             if (tradeId != null && tradeId <= 0) throw new IllegalArgumentException("Trade ID must be positive");
             if (slot < 0) throw new IllegalArgumentException("Trade slot cannot be negative");
             TradeTerms.requireItemKey(viewItemId);
+            if (viewName != null && viewName.isBlank()) {
+                throw new IllegalArgumentException("Trade view name must be non-blank");
+            }
             if (definition == null && tradeId == null) {
                 throw new IllegalArgumentException("A trade reference requires an ID");
             }
+        }
+
+        public Offer(Integer tradeId, int slot, String viewItemId, TradeFileDefinition definition) {
+            this(tradeId, slot, viewItemId, null, definition);
         }
     }
 }

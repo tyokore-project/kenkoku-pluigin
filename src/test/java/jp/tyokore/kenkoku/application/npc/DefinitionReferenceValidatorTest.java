@@ -33,6 +33,10 @@ class DefinitionReferenceValidatorTest {
             assertEquals(List.of(), validator.validate(npc(new Offer(5, 0, "minecraft:paper", quest))));
             assertEquals(1, validator.validate(npc(new Offer(5, 0, "minecraft:paper", other))).size());
             assertEquals(1, validator.validate(npc(new Offer(8, 0, "minecraft:paper", null))).size());
+            // view_name is display-only and does not affect validation.
+            assertEquals(List.of(), validator.validate(npc(new Offer(5, 0, "minecraft:paper", "別名", null))));
+            assertEquals(List.of(), validator.validate(npc(new Offer(5, 0, "minecraft:paper", "Quest", quest))));
+            assertEquals(1, validator.validate(npc(new Offer(5, 0, "minecraft:paper", "Quest", other))).size());
         }
     }
 

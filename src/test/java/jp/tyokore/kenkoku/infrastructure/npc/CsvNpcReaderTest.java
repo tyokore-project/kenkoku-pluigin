@@ -39,6 +39,9 @@ class CsvNpcReaderTest {
         assertEquals(List.of(new ItemAmount("minecraft:paper", 4), new ItemAmount("minecraft:iron_ingot", 1)), trade.itemRewards());
         assertEquals(18, definition.offers().getLast().tradeId());
         assertNull(definition.offers().getLast().definition());
+        // The old header has no view_name column: both rows read as unspecified (null).
+        assertNull(offer.viewName());
+        assertNull(definition.offers().getLast().viewName());
     }
 
     @Test void rejectsTheWholeDefinitionWhenAnyRowIsInvalid() throws Exception {
