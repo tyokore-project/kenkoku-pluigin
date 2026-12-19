@@ -19,6 +19,7 @@ npc:
   # 空にすると一覧を表示しません
   teleport-display-command: ""
   # 取引 NPC に話しかけたときに実行するコマンド（Skript 側の GUI スクリプトが定義）
+  # NPC の文脈は一時的な引き渡し（trade context）でスクリプトへ渡されます
   # 空にすると一覧を表示しません
   trade-display-command: ""
 

@@ -193,7 +193,7 @@ GUI スクリプトを作る人向けの契約です。
 | 値 | 内容 |
 |---|---|
 | `normal` | バニラの画面。取引は村人の取引画面、テレポートは近隣ポイントを商人画面に表示する。 |
-| `skript` | Skript のチェスト GUI。`npc.teleport-display-command` と `npc.trade-display-command` を実行する。 |
+| `skript` | Skript のチェスト GUI。`npc.teleport-display-command` と `npc.trade-display-command` を実行する。取引の NPC 文脈は一時的な引き渡しでスクリプトへ渡される。 |
 | `original` | プラグイン内の Dialog GUI（Java版）。統合版はリソースパック側で対応する。 |
 
 コマンドが空の場合は「一覧は現在利用できません」と表示します。
@@ -216,6 +216,21 @@ GUI スクリプトを作る人向けの契約です。
 検索半径の初期値は V022 に合わせて10ブロックです。変更する場合はスクリプト冒頭の `radius` を編集して `/sk reload kenkoku-points` を実行します。`/kenkoku-points raw` は同じ検索結果をチャットに1行ずつ表示します。
 
 テスト環境では [points-test.sk](skript/tests/points-test.sk) も同じ scripts フォルダに置き、`/sk reload points-test` を実行します。読み込みエラーがなく、コンソールに `FAIL` が出ずに `points-test 終了` が表示されれば、表示・ページ境界・選択 ID の検査は成功です。
+
+### 取引 NPC のチェスト画面
+
+1. [kenkoku-trade.sk](skript/kenkoku-trade.sk) を `plugins/Skript/scripts/` に置きます。JAR とは別に配布します。
+2. `plugins/KenkokuPlugin/config.yml` の `npc` 節を次のように変更し、サーバーを再起動します。
+
+   ```yaml
+   npc:
+     gui: skript
+     trade-display-command: "kenkoku-trade"
+   ```
+
+3. 取引 NPC に話しかけると、取引の一覧がチェスト画面で開きます。タイトル・種別・支払い・受取・上限が表示され、クリックすると決済はプラグインの共通経路で実行されます。
+
+NPC の文脈（定義 ID とエンティティ UUID）は、話しかけた直後の1回だけ有効な引き渡しとしてスクリプトへ渡されます（`trade context of player`）。プレイヤーがコマンドを直接入力しても文脈は無いため、遠隔から取引画面を開くことはできません。
 
 ## 実機確認 TODO
 

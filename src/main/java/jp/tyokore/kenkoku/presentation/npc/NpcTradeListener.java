@@ -18,6 +18,7 @@ import jp.tyokore.kenkoku.infrastructure.npc.NpcGuiSettings;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import jp.tyokore.kenkoku.presentation.trade.MerchantTradeListener;
 import jp.tyokore.kenkoku.presentation.trade.MerchantView;
+import jp.tyokore.kenkoku.presentation.trade.TradeContext;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
@@ -82,7 +83,14 @@ public final class NpcTradeListener implements Listener {
                 if (settings.tradeCommand().isBlank()) {
                     player.sendMessage("§c" + UNAVAILABLE);
                 } else {
-                    player.performCommand(settings.tradeCommand());
+                    // Hand the NPC context over for one command; the script consumes it once.
+                    TradeContext.set(player.getUniqueId(),
+                            new TradeContext.Context(id, npc.getUniqueId()));
+                    try {
+                        player.performCommand(settings.tradeCommand());
+                    } finally {
+                        TradeContext.take(player.getUniqueId());
+                    }
                 }
                 return;
             }
