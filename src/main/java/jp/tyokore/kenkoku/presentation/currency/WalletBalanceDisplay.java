@@ -12,9 +12,9 @@ import org.bukkit.inventory.ItemStack;
 public final class WalletBalanceDisplay {
     private final Set<UUID> showing = new HashSet<>();
 
-    /** Decides whether this player's balance should be shown now: a wallet in the main hand. */
-    public boolean update(UUID player, boolean online, ItemStack mainHand) {
-        boolean show = online && WalletFactory.isWallet(mainHand);
+    /** Decides whether this player's balance should be shown now: a wallet in either hand. */
+    public boolean update(UUID player, boolean online, ItemStack mainHand, ItemStack offHand) {
+        boolean show = online && (WalletFactory.isWallet(mainHand) || WalletFactory.isWallet(offHand));
         if (show) {
             showing.add(player);
             return true;
@@ -29,7 +29,8 @@ public final class WalletBalanceDisplay {
 
     /** Sends the balance text when a wallet is held; call from a repeating task. */
     public void tick(Player player, String balanceText, long withdrawAmount) {
-        if (!update(player.getUniqueId(), player.isOnline(), player.getInventory().getItemInMainHand())) {
+        if (!update(player.getUniqueId(), player.isOnline(),
+                player.getInventory().getItemInMainHand(), player.getInventory().getItemInOffHand())) {
             return;
         }
         player.sendActionBar(Component.text(text(player.isSneaking(), balanceText, withdrawAmount)));

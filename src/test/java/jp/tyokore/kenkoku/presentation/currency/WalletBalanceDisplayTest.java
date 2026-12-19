@@ -15,25 +15,28 @@ class WalletBalanceDisplayTest {
     private final WalletBalanceDisplay display = new WalletBalanceDisplay();
     private final UUID player = UUID.randomUUID();
 
-    @Test void showsWhileTheMainHandHoldsAWallet() {
+    @Test void showsWhileEitherHandHoldsAWallet() {
         ItemStack wallet = wallet();
         ItemStack plain = mock(ItemStack.class);
 
-        assertTrue(display.update(player, true, wallet));
-        assertFalse(display.update(player, true, plain));
-        assertTrue(display.isShowing(player) == false);
+        assertTrue(display.update(player, true, wallet, plain));
+        assertTrue(display.update(player, true, plain, wallet));
+        assertTrue(display.update(player, true, wallet, wallet));
+        assertFalse(display.update(player, true, plain, plain));
+        assertFalse(display.isShowing(player));
     }
 
     @Test void stopsAfterSwitchingAwayLeavingOrLosingTheWallet() {
         ItemStack wallet = wallet();
         ItemStack plain = mock(ItemStack.class);
-        assertTrue(display.update(player, true, wallet));
+        ItemStack empty = mock(ItemStack.class);
+        assertTrue(display.update(player, true, wallet, empty));
 
-        assertFalse(display.update(player, true, plain));
+        assertFalse(display.update(player, true, plain, plain));
         assertFalse(display.isShowing(player));
 
-        assertTrue(display.update(player, true, wallet));
-        assertFalse(display.update(player, false, wallet));
+        assertTrue(display.update(player, true, wallet, empty));
+        assertFalse(display.update(player, false, wallet, empty));
         assertFalse(display.isShowing(player));
     }
 
