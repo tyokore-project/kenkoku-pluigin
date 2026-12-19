@@ -68,6 +68,11 @@ commands:
     usage: /krecovery list | /krecovery trade <UUID> <trade ID> | /krecovery banknote <UUID> <DEPOSIT|WITHDRAWAL> <value>
     permission: kenkoku.recovery.admin
 
+  krole:
+    description: List, assign, remove or reload player roles
+    usage: /krole list | /krole assign <player> <role> | /krole remove <player> <role> | /krole reload
+    permission: kenkoku.role.admin
+
 permissions:
   kenkoku.balance.admin:
     description: Inspect and correct player balances
@@ -86,4 +91,7 @@ permissions:
     default: op
   kenkoku.recovery.admin:
     description: List and clear pending trade and banknote recoveries
+    default: op
+  kenkoku.role.admin:
+    description: Manage player roles
     default: op

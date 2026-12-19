@@ -41,6 +41,7 @@ class PluginLifecycleTest {
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("countryupdate");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("ptlist");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("krecovery");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("krole");
         return plugin;
     }
 
@@ -54,8 +55,10 @@ class PluginLifecycleTest {
         verify(plugin.getCommand("kbalance")).setExecutor(any(jp.tyokore.kenkoku.presentation.currency.BalanceAdminCommand.class));
         verify(plugin.getCommand("krecovery")).setExecutor(any(jp.tyokore.kenkoku.presentation.recovery.RecoveryAdminCommand.class));
         verify(plugin.getCommand("npcspawn")).setExecutor(any(jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand.class));
+        verify(plugin.getCommand("krole")).setExecutor(any(jp.tyokore.kenkoku.presentation.role.RoleAdminCommand.class));
+        verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.presentation.role.RolePermissionApplier.class), eq(plugin));
         for (String name : java.util.List.of("ptp", "pts", "kbalance", "npcspawn", "npcupdate", "kupdate",
-                "kgive", "kembed", "kcountry", "knationality", "countryupdate", "ptlist", "krecovery")) {
+                "kgive", "kembed", "kcountry", "knationality", "countryupdate", "ptlist", "krecovery", "krole")) {
             verify(plugin.getCommand(name)).setTabCompleter(any(org.bukkit.command.TabCompleter.class));
         }
         verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener.class), eq(plugin));
@@ -202,6 +205,37 @@ class PluginLifecycleTest {
         when(event.getItem()).thenReturn(item);
         when(event.getHand()).thenReturn(hand);
         return event;
+    }
+
+    @Test void releasesRoleAttachmentsOnDisable() throws Exception {
+        var data = directory.resolve("data");
+        java.nio.file.Files.createDirectories(data.resolve("roles"));
+        java.nio.file.Files.writeString(data.resolve("roles").resolve("roles.conf"), """
+            roles {
+              king {
+                name = "国王"
+                permissions = ["kenkoku.role.king"]
+              }
+            }
+            """);
+        var playerId = java.util.UUID.randomUUID();
+        try (var store = jp.tyokore.kenkoku.infrastructure.storage.JdbcStore.open(data)) {
+            new jp.tyokore.kenkoku.infrastructure.role.RoleRepository(store).assign(playerId, "king");
+        }
+        var player = mock(org.bukkit.entity.Player.class);
+        when(player.getUniqueId()).thenReturn(playerId);
+        when(player.getName()).thenReturn("Alice");
+        var attachment = mock(org.bukkit.permissions.PermissionAttachment.class);
+        when(player.addAttachment(any())).thenReturn(attachment);
+        KenkokuPlugin plugin = plugin();
+        var server = plugin.getServer();
+        doReturn(java.util.List.of(player)).when(server).getOnlinePlayers();
+        plugin.onEnable();
+        verify(player).addAttachment(plugin);
+        plugin.onDisable();
+        verify(player).removeAttachment(attachment);
+        plugin.onDisable();
+        verify(player, times(1)).removeAttachment(any());
     }
 
     @Test void logsEffectiveAllowlistFromBundledDefaultsWhenKeyIsMissing() {

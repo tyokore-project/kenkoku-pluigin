@@ -1,0 +1,133 @@
+package jp.tyokore.kenkoku.presentation.role;
+
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import jp.tyokore.kenkoku.application.role.RoleService;
+import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.entity.Player;
+
+/** Operator management of player roles: /krole list|assign|remove|reload. */
+public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
+    public static final String PERMISSION = "kenkoku.role.admin";
+    private static final List<String> SUBCOMMANDS = List.of("list", "assign", "remove", "reload");
+    private static final String USAGE =
+            "使い方: /krole list | /krole assign <プレイヤー> <役職> | /krole remove <プレイヤー> <役職> | /krole reload";
+
+    private final RoleService service;
+    private final RolePermissionApplier applier;
+    private final Function<String, Player> playerByName;
+    private final Supplier<Collection<Player>> onlinePlayers;
+    private final Supplier<Boolean> reload;
+
+    public RoleAdminCommand(RoleService service, RolePermissionApplier applier,
+                             Function<String, Player> playerByName,
+                             Supplier<Collection<Player>> onlinePlayers, Supplier<Boolean> reload) {
+        this.service = java.util.Objects.requireNonNull(service);
+        this.applier = java.util.Objects.requireNonNull(applier);
+        this.playerByName = java.util.Objects.requireNonNull(playerByName);
+        this.onlinePlayers = java.util.Objects.requireNonNull(onlinePlayers);
+        this.reload = java.util.Objects.requireNonNull(reload);
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(PERMISSION)) return List.of();
+        return switch (args.length) {
+            case 1 -> CommandCompletions.filter(SUBCOMMANDS, args[0]);
+            case 2 -> (args[0].equals("assign") || args[0].equals("remove"))
+                    ? CommandCompletions.players(onlinePlayerNames(), List.of(), args[1]) : List.of();
+            case 3 -> (args[0].equals("assign") || args[0].equals("remove"))
+                    ? CommandCompletions.filter(roleIds(), args[2]) : List.of();
+            default -> List.of();
+        };
+    }
+
+    private List<String> roleIds() {
+        // definitions() is already sorted (TreeMap in RoleService).
+        return new ArrayList<>(service.definitions().keySet());
+    }
+
+    private List<String> onlinePlayerNames() {
+        var names = new ArrayList<String>();
+        for (Player player : onlinePlayers.get()) names.add(player.getName());
+        return names;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(PERMISSION)) {
+            sender.sendMessage("§c権限がありません。");
+            return true;
+        }
+        try {
+            if (args.length == 0) throw new IllegalArgumentException();
+            switch (args[0]) {
+                case "list" -> {
+                    if (args.length != 1) throw new IllegalArgumentException();
+                    list(sender);
+                }
+                case "assign", "remove" -> {
+                    if (args.length != 3) throw new IllegalArgumentException();
+                    var target = playerByName.apply(args[1]);
+                    if (target == null) throw new IllegalArgumentException("プレイヤーがいません: " + args[1]);
+                    if (args[0].equals("assign")) service.assign(target.getUniqueId(), args[2]);
+                    else service.remove(target.getUniqueId(), args[2]);
+                    if (!applier.apply(target)) {
+                        sender.sendMessage("§c権限の反映に失敗しました。");
+                    } else {
+                        sender.sendMessage("§a" + args[2] + " を " + target.getName() + " に"
+                                + (args[0].equals("assign") ? "付与" : "解除") + "しました。");
+                    }
+                }
+                case "reload" -> {
+                    if (args.length != 1) throw new IllegalArgumentException();
+                    if (Boolean.TRUE.equals(reload.get())) {
+                        sender.sendMessage("§a役職定義を再読込しました。");
+                    } else {
+                        sender.sendMessage("§c役職定義の再読込に失敗しました。旧定義を維持しています。");
+                    }
+                }
+                default -> throw new IllegalArgumentException();
+            }
+        } catch (IllegalArgumentException e) {
+            sender.sendMessage("§c" + (e.getMessage() == null ? USAGE : e.getMessage()));
+        } catch (SQLException e) {
+            sender.sendMessage("§c役職の保存に失敗しました。");
+        }
+        return true;
+    }
+
+    private void list(CommandSender sender) {
+        var definitions = service.definitions();
+        if (definitions.isEmpty()) {
+            sender.sendMessage("§c役職が登録されていません。");
+            return;
+        }
+        var holdersByRole = new java.util.LinkedHashMap<String, List<String>>();
+        for (String roleId : definitions.keySet()) holdersByRole.put(roleId, new ArrayList<>());
+        try {
+            for (Player player : onlinePlayers.get()) {
+                for (String roleId : service.rolesOf(player.getUniqueId())) {
+                    var holders = holdersByRole.get(roleId);
+                    if (holders != null) holders.add(player.getName());
+                }
+            }
+        } catch (SQLException e) {
+            sender.sendMessage("§c役職の読込に失敗しました。");
+            return;
+        }
+        for (var definition : definitions.values()) {
+            var holders = holdersByRole.get(definition.id());
+            sender.sendMessage("§e" + definition.id() + " (" + definition.name() + "): "
+                    + (holders.isEmpty() ? "なし" : String.join(", ", holders)));
+        }
+    }
+}
