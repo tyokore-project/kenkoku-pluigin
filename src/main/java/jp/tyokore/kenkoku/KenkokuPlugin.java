@@ -63,6 +63,10 @@ import jp.tyokore.kenkoku.application.country.CountryService;
 import jp.tyokore.kenkoku.infrastructure.country.CountryDefinitionWriter;
 import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
+import jp.tyokore.kenkoku.infrastructure.country.CountryInvitationRepository;
+import jp.tyokore.kenkoku.application.country.CountryInvitationService;
+import jp.tyokore.kenkoku.presentation.country.CountryManagementListener;
+import jp.tyokore.kenkoku.presentation.country.skript.CountrySkript;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.EmbeddedCommand;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandExecutor;
@@ -142,14 +146,6 @@ public class KenkokuPlugin extends JavaPlugin {
             var pointSelection = new PointSelection(pointListService);
             var pointMerchants = new PointMerchantListener(pointSelection::select);
             getServer().getPluginManager().registerEvents(pointMerchants, this);
-            if (KenkokuSkriptAddon.isAvailable(getServer().getPluginManager())) {
-                // Skript is optional: a failed registration must not disable the plugin.
-                try {
-                    KenkokuSkriptAddon.register(this, pointListService);
-                } catch (NoClassDefFoundError | RuntimeException e) {
-                    getLogger().log(Level.WARNING, "Skript integration is disabled", e);
-                }
-            }
             var ptsCommand = new PtsCommand(pointRepository);
             pts.setExecutor(ptsCommand);
             pts.setTabCompleter(ptsCommand);
@@ -233,6 +229,21 @@ public class KenkokuPlugin extends JavaPlugin {
             var knationalityCommand = new NationalityAdminCommand(nationalityRepository, countryRepository);
             knationality.setExecutor(knationalityCommand);
             knationality.setTabCompleter(knationalityCommand);
+            var invitationService = new CountryInvitationService(new CountryInvitationRepository(store),
+                    nationalityRepository, countryRepository);
+            boolean skriptAvailable = false;
+            if (KenkokuSkriptAddon.isAvailable(getServer().getPluginManager())) {
+                // Skript is optional: a failed registration must not disable the plugin.
+                try {
+                    KenkokuSkriptAddon.register(this, pointListService);
+                    CountrySkript.register(countryRepository, nationalityRepository, invitationService);
+                    skriptAvailable = true;
+                } catch (NoClassDefFoundError | RuntimeException e) {
+                    getLogger().log(Level.WARNING, "Skript integration is disabled", e);
+                }
+            }
+            getServer().getPluginManager().registerEvents(
+                    new CountryManagementListener(guiSettings, skriptAvailable), this);
             String definitionFormat = definitionFormat(getConfig());
             var kupdateCommand = new KUpdateCommand(npcRefresh, npcReload,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),

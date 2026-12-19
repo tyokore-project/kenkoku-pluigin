@@ -100,8 +100,10 @@ class CommandTabCompletionTest {
         when(countries.all()).thenReturn(List.of(new Country(1, "Alpha", List.of()), new Country(2, "Beta", List.of())));
         var command = new CountryAdminCommand(countries, mock(CountryService.class));
         try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
-            assertEquals(List.of("create", "rename", "delete", "king"),
+            assertEquals(List.of("create", "rename", "delete", "king", "item", "manage"),
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {""}));
+            assertEquals(List.of("Alice", "@p", "@s"),
+                    command.onTabComplete(permitted(), null, "kcountry", new String[] {"item", ""}));
             assertEquals(List.of("add", "remove"),
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", ""}));
             assertEquals(List.of("1", "2"),
