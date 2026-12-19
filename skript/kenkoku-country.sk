@@ -1,0 +1,136 @@
+# 国管理・招待の GUI。プラグインの式・効果（CountrySkript）を使う。
+# /kcountry item で得た「国管理の帳簿」を使用すると king メニューが開く。
+
+# open は旧 GUI の close を同期で起こすため、再描画中は状態を消さない。
+function showMenu(p: player, menu: inventory):
+    set {kenkoku.country::%uuid of {_p}%::redrawing} to true
+    open {_menu} to {_p}
+    delete {kenkoku.country::%uuid of {_p}%::redrawing}
+
+function countryMenu(p: player):
+    set {_u} to uuid of {_p}
+    set {_rows::*} to king countries of {_p}
+    if {_rows::*} is not set:
+        send "&cあなたはどの国の国王でもありません。" to {_p}
+        stop
+    if size of {_rows::*} > 1:
+        set {_menu} to a new chest inventory with 3 rows named "国管理 ｜ 国を選択"
+        delete {kenkoku.country::%{_u}%::select::*}
+        set {_i} to 1
+        loop {_rows::*}:
+            set {_parts::*} to loop-value split at "|"
+            set slot ({_i} - 1) of {_menu} to paper named "&b%{_parts::2}%" with lore "&7クリックで管理"
+            set {kenkoku.country::%{_u}%::select::%{_i}%} to {_parts::1} parsed as integer
+            add 1 to {_i}
+            if {_i} > 27:
+                exit loop
+        set {kenkoku.country::%{_u}%::menu} to {_menu}
+        set {kenkoku.country::%{_u}%::mode} to "select"
+        showMenu({_p}, {_menu})
+        stop
+    set {_parts::*} to {_rows::1} split at "|"
+    countryInviteMenu({_p}, {_parts::1} parsed as integer)
+
+function countryInviteMenu(p: player, country: number):
+    set {_u} to uuid of {_p}
+    set {_menu} to a new chest inventory with 6 rows named "国管理 ｜ 招待"
+    delete {kenkoku.country::%{_u}%::target::*}
+    set {_i} to 1
+    loop invitable players:
+        set slot ({_i} - 1) of {_menu} to paper named "&b%name of loop-value%" with lore "&7クリックで招待"
+        set {kenkoku.country::%{_u}%::target::%{_i}%} to loop-value
+        add 1 to {_i}
+        if {_i} > 45:
+            exit loop
+    set slot 49 of {_menu} to paper named "&7国 ID: %{_country}%"
+    set {kenkoku.country::%{_u}%::menu} to {_menu}
+    set {kenkoku.country::%{_u}%::mode} to "invite"
+    set {kenkoku.country::%{_u}%::country} to {_country}
+    showMenu({_p}, {_menu})
+
+function countryApprovalMenu(p: player):
+    set {_u} to uuid of {_p}
+    set {_rows::*} to pending invitations of {_p}
+    if {_rows::*} is not set:
+        close {_p}'s inventory
+        send "&e保留中の招待はありません。" to {_p}
+        stop
+    set {_menu} to a new chest inventory with 6 rows named "招待 ｜ 承認 / 拒否"
+    delete {kenkoku.country::%{_u}%::invite::*}
+    set {_i} to 1
+    loop {_rows::*}:
+        set {_parts::*} to loop-value split at "|"
+        set slot ({_i} - 1) of {_menu} to paper named "&b%{_parts::2}%" with lore "&7招待者: %{_parts::3}%" and "&7左クリック: 承認" and "&7右クリック: 拒否"
+        set {kenkoku.country::%{_u}%::invite::%{_i}%} to {_parts::1} parsed as integer
+        add 1 to {_i}
+        if {_i} > 45:
+            exit loop
+    set {kenkoku.country::%{_u}%::menu} to {_menu}
+    set {kenkoku.country::%{_u}%::mode} to "approval"
+    showMenu({_p}, {_menu})
+
+command /kenkoku-country [<text>]:
+    executable by: players
+    trigger:
+        if arg-1 is "king":
+            countryMenu(player)
+        else if arg-1 is "approvals":
+            countryApprovalMenu(player)
+        else:
+            send "&c使い方: /kenkoku-country <king|approvals>" to player
+
+on inventory click:
+    set {_u} to uuid of player
+    set {_menu} to {kenkoku.country::%{_u}%::menu}
+    {_menu} is set
+    player's current inventory is {_menu}
+    cancel event
+    clicked inventory is {_menu}
+    set {_key} to (index of event-slot) + 1
+    set {_mode} to {kenkoku.country::%{_u}%::mode}
+    if {_mode} is "select":
+        set {_id} to {kenkoku.country::%{_u}%::select::%{_key}%}
+        {_id} is set
+        wait 1 tick
+        {kenkoku.country::%{_u}%::mode} is "select"
+        {kenkoku.country::%{_u}%::menu} is {_menu}
+        countryInviteMenu(player, {_id})
+    else if {_mode} is "invite":
+        set {_target} to {kenkoku.country::%{_u}%::target::%{_key}%}
+        set {_country} to {kenkoku.country::%{_u}%::country}
+        {_target} is set
+        kenkoku invite {_target} to country {_country} by player
+        wait 1 tick
+        {kenkoku.country::%{_u}%::mode} is "invite"
+        {kenkoku.country::%{_u}%::menu} is {_menu}
+        countryInviteMenu(player, {_country})
+    else if {_mode} is "approval":
+        set {_id} to {kenkoku.country::%{_u}%::invite::%{_key}%}
+        {_id} is set
+        if click type is left mouse button:
+            kenkoku accept country invitation from {_id} for player
+        else if click type is right mouse button:
+            kenkoku deny country invitation from {_id} for player
+        wait 1 tick
+        {kenkoku.country::%{_u}%::mode} is "approval"
+        {kenkoku.country::%{_u}%::menu} is {_menu}
+        countryApprovalMenu(player)
+
+on inventory drag:
+    event-inventory is {kenkoku.country::%uuid of player%::menu}
+    cancel event
+
+on inventory close:
+    if {kenkoku.country::%uuid of player%::redrawing} is true:
+        stop
+    if event-inventory is {kenkoku.country::%uuid of player%::menu}:
+        delete {kenkoku.country::%uuid of player%::*}
+
+on load:
+    delete {kenkoku.country::*}
+
+on unload:
+    loop all players:
+        if {kenkoku.country::%uuid of loop-player%::menu} is set:
+            close loop-player's inventory
+    delete {kenkoku.country::*}

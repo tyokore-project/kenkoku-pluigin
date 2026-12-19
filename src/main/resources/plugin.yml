@@ -50,7 +50,7 @@ commands:
 
   kcountry:
     description: Manage countries and their kings
-    usage: /kcountry <create|rename|delete> <ID> [name] | /kcountry king <add|remove> <ID> <player|@selector|UUID>
+    usage: /kcountry <create|rename|delete> <ID> [name] | /kcountry king <add|remove> <ID> <player|@selector|UUID> | /kcountry item [player] | /kcountry manage
     permission: kenkoku.country.admin
 
   countryupdate:
