@@ -10,16 +10,16 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 | `/pts <ポイント名> [国ID]` / `/pts remove <ポイント名>` | ポイントを保存・更新・削除します | `kenkoku.point.admin` |
 | `/ptlist [半径]` | 近隣ポイントを一覧します | なし |
 | `/kenkoku-points [raw]` | 近隣ポイントのチェストを開きます。`raw` で式の戻り値を表示します | なし（下記スクリプト導入時のみ） |
-| `/kbalance <get\|set\|add\|take> <UUID> [金額]` | 共通通貨の残高を確認・補正します | `kenkoku.balance.admin` |
-| `/krecovery list` / `/krecovery trade <UUID> <取引ID>` / `/krecovery banknote <UUID> <DEPOSIT\|WITHDRAWAL> <金額>` | 保留中の取引・紙幣を一覧し、対象を完全一致で指定した場合だけ保留を解除します（決済・返金・再実行は行いません） | `kenkoku.recovery.admin` |
+| `/kbalance <get\|set\|add\|take> <プレイヤー> [金額]` | 共通通貨の残高を確認・補正します。プレイヤーは名前・セレクタ・UUID で指定できます | `kenkoku.balance.admin` |
+| `/krecovery list` / `/krecovery trade <プレイヤー> <取引ID>` / `/krecovery banknote <プレイヤー> <DEPOSIT\|WITHDRAWAL> <金額>` | 保留中の取引・紙幣を一覧し、対象を完全一致で指定した場合だけ保留を解除します（決済・返金・再実行は行いません） | `kenkoku.recovery.admin` |
 | `/npcspawn <egg\|place> <NPC ID>` | NPC のスポーンエッグを取得、または配置します | `kenkoku.npc.spawn` |
 | `/npcupdate` | 定義ファイルを再読込し、配置済み NPC を置き換えます | `kenkoku.npc.spawn` |
-| `/kgive <プレイヤー> <識別子> [個数] [データ...]` | オリジナルアイテムを付与します。`@s` は実行者自身 | `kenkoku.item.admin` |
+| `/kgive <プレイヤー> <識別子> [個数] [データ...]` | オリジナルアイテムを付与します。対象は名前・セレクタ（`@s` は実行者自身）・UUID で指定できます | `kenkoku.item.admin` |
 | `/kembed <acquire/pickup/cursor/move/use/consume/drop>[,...] [--consume/--keep] <command...>` / `/kembed clear` | 手に持ったアイテムへトリガー別のコマンドを設定・削除します。トリガーはカンマ区切りで複数指定でき、コマンド列は共通です。`--consume` は1件でもコマンドが実行された場合にアイテムを1個削除し、1件も実行されなかった場合は削除しません。実行できるコマンドは `config.yml` の `items.embedded-command-allowlist` に限定されます | `kenkoku.item.admin`（実質コンソールコマンド実行権限） |
-| `/kcountry <create\|rename\|delete> <ID> [名前]` / `/kcountry king <add\|remove> <ID> <UUID>` | 国と国王を管理します。`delete` は所属者を解除して履歴を残します | `kenkoku.country.admin` |
+| `/kcountry <create\|rename\|delete> <ID> [名前]` / `/kcountry king <add\|remove> <ID> <プレイヤー>` | 国と国王を管理します。`delete` は所属者を解除して履歴を残します | `kenkoku.country.admin` |
 | `/countryupdate [import\|export]` | 国定義ファイルを取り込み（既定）、または有効な国をファイルへ書き出します（バックアップ） | `kenkoku.country.admin` |
-| `/knationality <set\|leave> <UUID> [国ID]` | プレイヤーの所属国を設定・解除します | `kenkoku.country.admin` |
-| `/krole list` / `/krole assign <プレイヤー> <役職>` / `/krole remove <プレイヤー> <役職>` / `/krole reload` | 役職を一覧・付与・解除・再読込します。対象はオンラインプレイヤー名の完全一致です | `kenkoku.role.admin` |
+| `/knationality <set\|leave> <プレイヤー> [国ID]` | プレイヤーの所属国を設定・解除します。プレイヤーは名前・セレクタ・UUID で指定できます | `kenkoku.country.admin` |
+| `/krole list` / `/krole assign <プレイヤー> <役職>` / `/krole remove <プレイヤー> <役職>` / `/krole reload` | 役職を一覧・付与・解除・再読込します。対象は名前・セレクタ・UUID で指定でき、オフラインの既知名も受け付けます | `kenkoku.role.admin` |
 | Skript 式・エフェクト | 「Skript 連携」を参照 | Skript 導入時のみ登録 |
 
 ## パッケージ構成
@@ -56,14 +56,14 @@ sh build.sh clean
 
 `config.yml` の `currency.name` と `currency.unit` で名称・表示単位を変更できます。初期残高は0です。残高はプラグインのデータ領域の `kenkoku.db` へ保存します。再参加や設定変更では既存残高をリセットしません。
 
-運営用コマンドはUUIDを対象にします。必要な権限は `kenkoku.balance.admin`、既定は OP です。
+運営用コマンドのプレイヤーは名前・セレクタ・UUID で指定できます。必要な権限は `kenkoku.balance.admin`、既定は OP です。
 
 | コマンド | 動作 |
 |---|---|
-| `/kbalance get <UUID>` | 残高を表示します。 |
-| `/kbalance set <UUID> <金額>` | 残高を指定額へ補正します。 |
-| `/kbalance add <UUID> <金額>` | 指定額を加算します。 |
-| `/kbalance take <UUID> <金額>` | 指定額を減算します。 |
+| `/kbalance get <プレイヤー>` | 残高を表示します。 |
+| `/kbalance set <プレイヤー> <金額>` | 残高を指定額へ補正します。 |
+| `/kbalance add <プレイヤー> <金額>` | 指定額を加算します。 |
+| `/kbalance take <プレイヤー> <金額>` | 指定額を減算します。 |
 
 金額は0から `9223372036854775807` までの整数です。負値・小数・範囲外を拒否します。残高不足や加算後の上限超過では更新しません。SQLiteの保存失敗はコマンド失敗として通知します。
 
@@ -85,7 +85,7 @@ roles {
 ```
 
 - 役職 ID はキー名で `[a-z0-9_-]{1,255}` に一致します。`name` は必須・非空白、`permissions` は省略可（各要素は非空白）です。
-- 付与・解除は `/krole assign|remove <オンラインプレイヤー名> <役職ID>` で行います。定義に無い役職 ID の付与は拒否しますが、定義から消えた役職 ID の解除はできます。同じ付与の再実行は冪等です。
+- 付与・解除は `/krole assign|remove <プレイヤー> <役職ID>` で行います。プレイヤーは名前・セレクタ・UUID で指定でき、オフラインの既知名は DB へだけ保存し、オンラインの場合だけ権限を再適用します。定義に無い役職 ID の付与は拒否しますが、定義から消えた役職 ID の解除はできます。同じ付与の再実行は冪等です。
 - 権限適用は参加時・付与/解除・再読込後に対象プレイヤーへ再適用し、退出時とプラグイン無効化時に attachment を解放します。再適用時は旧 attachment を必ず外すため二重付与しません。役職の読み取りに失敗した場合は既存の権限を維持し、失敗を通知します。`roles.apply-permissions: false` の場合は何も適用しません。
 - 付与データに定義の無い役職 ID が残っている場合は警告しますが、勝手に削除しません。
 - `/krole list` は役職一覧とオンライン保持者、`/krole reload` は定義ファイルの再読込と権限の再適用を行います。
@@ -104,7 +104,7 @@ roles {
 - 取引画面の結果は表示用です。標準の取引イベントをキャンセルし、登録済みNPC・画面・取引ID・チケットを検証した要求だけを専用処理へ渡します。
 - 国・国籍は `/kcountry`・`/knationality` で管理します。国を削除すると所属者は解除され、`nationality_history` に履歴が残ります。
 - テレポートの料金・権限制御は `/ptp`・`/pts`・Skript エフェクトで共通の処理を通ります。移動成功後に課金し、未課金・課金不明はログに残します。
-- 取引と紙幣の不確定状態は DB に保留として記録し、同じ操作の再実行を拒否します。自動照合は行わず、運営は `/krecovery list` で保留を確認し、`/krecovery trade <UUID> <取引ID>` / `/krecovery banknote <UUID> <DEPOSIT\|WITHDRAWAL> <金額>` で対象を完全一致で指定して解除します。解除だけでは決済・返金・再実行を行わないため、結果を確認してから解除してください。解除時は実行者・対象・日時が INFO ログに残ります。
+- 取引と紙幣の不確定状態は DB に保留として記録し、同じ操作の再実行を拒否します。自動照合は行わず、運営は `/krecovery list` で保留を確認し、`/krecovery trade <プレイヤー> <取引ID>` / `/krecovery banknote <プレイヤー> <DEPOSIT\|WITHDRAWAL> <金額>` で対象を完全一致で指定して解除します。プレイヤーは名前・セレクタ・UUID で指定できます。解除だけでは決済・返金・再実行を行わないため、結果を確認してから解除してください。解除時は実行者・対象・日時が INFO ログに残ります。
 
 ## 取引の支払いと受渡し（P019〜P021）
 

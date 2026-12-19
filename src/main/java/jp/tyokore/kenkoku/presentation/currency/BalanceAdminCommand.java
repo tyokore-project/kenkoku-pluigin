@@ -10,6 +10,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
+import jp.tyokore.kenkoku.presentation.command.PlayerTargets;
 import jp.tyokore.kenkoku.domain.currency.AmountValidator;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
 import jp.tyokore.kenkoku.application.currency.BalanceService;
@@ -31,10 +32,9 @@ public final class BalanceAdminCommand implements CommandExecutor, TabCompleter 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("kenkoku.balance.admin")) return List.of();
-        // The executor parses a UUID, so player names/selectors would not run.
         return switch (args.length) {
             case 1 -> CommandCompletions.filter(List.of("get", "set", "add", "take"), args[0]);
-            case 2 -> CommandCompletions.onlinePlayerIds(args[1]);
+            case 2 -> CommandCompletions.onlinePlayers(args[1]);
             default -> List.of();
         };
     }
@@ -47,7 +47,13 @@ public final class BalanceAdminCommand implements CommandExecutor, TabCompleter 
         }
         try {
             if (args.length < 2) throw new IllegalArgumentException();
-            UUID player = UUID.fromString(args[1]);
+            UUID player;
+            try {
+                player = PlayerTargets.uuid(sender, args[1]);
+            } catch (IllegalArgumentException e) {
+                sender.sendMessage("§c" + e.getMessage());
+                return true;
+            }
             if (args[0].equals("get")) {
                 if (args.length != 2) throw new IllegalArgumentException();
                 sender.sendMessage(player + ": " + currency.display(balances.get(player)));
@@ -64,7 +70,7 @@ public final class BalanceAdminCommand implements CommandExecutor, TabCompleter 
             }
             sender.sendMessage(updated ? "§a残高を更新しました。" : "§c残高不足または残高上限のため更新できません。");
         } catch (IllegalArgumentException e) {
-            sender.sendMessage("§c使い方: /kbalance <get|set|add|take> <UUID> [金額]");
+            sender.sendMessage("§c使い方: /kbalance <get|set|add|take> <プレイヤー> [金額]");
         } catch (SQLException e) {
             logger.log(Level.SEVERE, "Balance administration failed", e);
             sender.sendMessage("§c残高の保存・取得に失敗しました。");

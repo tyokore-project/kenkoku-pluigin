@@ -6,7 +6,10 @@ import java.util.logging.Logger;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteRecovery;
 import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery;
+import java.util.List;
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
@@ -104,15 +107,48 @@ class RecoveryAdminCommandTest {
             verify(sender).sendMessage(contains("権限"));
 
             when(sender.hasPermission(RecoveryAdminCommand.PERMISSION)).thenReturn(true);
-            for (String[] args : new String[][]{{}, {"unknown"}, {"list", "extra"},
-                    {"trade", player.toString()}, {"trade", player.toString(), "abc"},
-                    {"trade", "bad-uuid", "7"}, {"banknote", player.toString(), "DEPOSIT"},
-                    {"banknote", player.toString(), "OTHER", "1"},
-                    {"banknote", player.toString(), "DEPOSIT", "abc"}}) {
-                assertTrue(command.onCommand(sender, null, "krecovery", args));
+            try (var bukkit = mockStatic(Bukkit.class)) {
+                for (String[] args : new String[][]{{}, {"unknown"}, {"list", "extra"},
+                        {"trade", player.toString()}, {"trade", player.toString(), "abc"},
+                        {"trade", "bad-uuid", "7"}, {"banknote", player.toString(), "DEPOSIT"},
+                        {"banknote", player.toString(), "OTHER", "1"},
+                        {"banknote", player.toString(), "DEPOSIT", "abc"}}) {
+                    assertTrue(command.onCommand(sender, null, "krecovery", args));
+                }
             }
             assertTrue(trades.isPending(player, 7));
             verify(sender, atLeast(8)).sendMessage(contains("/krecovery"));
+            verify(sender).sendMessage(contains("見つかりません"));
+        }
+    }
+
+    @Test void acceptsNameAndSingleSelectorButRejectsMultiple() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            var trades = new TradeRecovery(store);
+            var command = new RecoveryAdminCommand(trades, new BanknoteRecovery(store), logger);
+            when(sender.hasPermission(RecoveryAdminCommand.PERMISSION)).thenReturn(true);
+            when(sender.getName()).thenReturn("Admin");
+            Player alice = mock(Player.class);
+            when(alice.getUniqueId()).thenReturn(player);
+            Player bob = mock(Player.class);
+            trades.markPending(player, 7, "PROCESSING");
+            try (var bukkit = mockStatic(Bukkit.class)) {
+                bukkit.when(() -> Bukkit.getPlayerExact("Alice")).thenReturn(alice);
+                bukkit.when(() -> Bukkit.selectEntities(sender, "@a")).thenReturn(List.of(alice, bob));
+
+                command.onCommand(sender, null, "krecovery", new String[] {"trade", "@a", "7"});
+                assertTrue(trades.isPending(player, 7));
+                verify(sender).sendMessage(contains("1人だけ"));
+
+                command.onCommand(sender, null, "krecovery", new String[] {"trade", "Alice", "7"});
+                assertFalse(trades.isPending(player, 7));
+            }
+            trades.markPending(player, 8, "PROCESSING");
+            try (var bukkit = mockStatic(Bukkit.class)) {
+                bukkit.when(() -> Bukkit.selectEntities(sender, "@p")).thenReturn(List.of(alice));
+                command.onCommand(sender, null, "krecovery", new String[] {"trade", "@p", "8"});
+                assertFalse(trades.isPending(player, 8));
+            }
         }
     }
 }

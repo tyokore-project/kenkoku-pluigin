@@ -6,7 +6,9 @@ import java.util.UUID;
 import jp.tyokore.kenkoku.application.country.CountryService;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
+import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -78,5 +80,30 @@ class CountryAdminCommandTest {
         verify(sender).sendMessage(contains("国王ではありません"));
         verify(sender).sendMessage(contains("存在しない国"));
         verify(sender).sendMessage(contains("保存に失敗"));
+    }
+
+    @Test void kingAcceptsNameAndSingleSelectorButRejectsMultiple() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        UUID kingId = UUID.randomUUID();
+        when(countries.find(1)).thenReturn(Optional.of(new Country(1, "建国", List.of())));
+        Player alice = mock(Player.class);
+        when(alice.getUniqueId()).thenReturn(kingId);
+        Player bob = mock(Player.class);
+        try (var bukkit = mockStatic(Bukkit.class)) {
+            bukkit.when(() -> Bukkit.getPlayerExact("Alice")).thenReturn(alice);
+            bukkit.when(() -> Bukkit.selectEntities(sender, "@a")).thenReturn(List.of(alice, bob));
+
+            command.onCommand(sender, null, "kcountry", new String[] {"king", "add", "1", "@a"});
+            command.onCommand(sender, null, "kcountry", new String[] {"king", "add", "1", "Alice"});
+        }
+        verify(countries, times(1)).save(new Country(1, "建国", List.of(kingId)));
+        verify(sender).sendMessage(contains("1人だけ"));
+
+        when(countries.find(1)).thenReturn(Optional.of(new Country(1, "建国", List.of(kingId))));
+        try (var bukkit = mockStatic(Bukkit.class)) {
+            bukkit.when(() -> Bukkit.selectEntities(sender, "@p")).thenReturn(List.of(alice));
+            command.onCommand(sender, null, "kcountry", new String[] {"king", "remove", "1", "@p"});
+        }
+        verify(countries).save(new Country(1, "建国", List.of()));
     }
 }

@@ -261,7 +261,6 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(roleApplier, this);
             getServer().getOnlinePlayers().forEach(roleApplier::apply);
             var kroleCommand = new RoleAdminCommand(roleService, roleApplier,
-                    name -> getServer().getPlayerExact(name),
                     () -> List.copyOf(getServer().getOnlinePlayers()),
                     () -> {
                         boolean reloaded;

@@ -7,6 +7,7 @@ import java.util.UUID;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
+import jp.tyokore.kenkoku.presentation.command.PlayerTargets;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -29,11 +30,10 @@ public final class NationalityAdminCommand implements CommandExecutor, TabComple
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(CountryAdminCommand.PERMISSION)) return List.of();
-        // Arg 1 is parsed as a UUID by the executor, so complete online player UUIDs.
         try {
             return switch (args.length) {
                 case 1 -> CommandCompletions.filter(List.of("set", "leave"), args[0]);
-                case 2 -> CommandCompletions.onlinePlayerIds(args[1]);
+                case 2 -> CommandCompletions.onlinePlayers(args[1]);
                 case 3 -> args[0].equals("set") && countries != null ? countryIds(args[2]) : List.of();
                 default -> List.of();
             };
@@ -56,7 +56,7 @@ public final class NationalityAdminCommand implements CommandExecutor, TabComple
         }
         try {
             if (args.length < 2) throw new IllegalArgumentException();
-            UUID player = UUID.fromString(args[1]);
+            UUID player = PlayerTargets.uuid(sender, args[1]);
             switch (args[0]) {
                 case "set" -> {
                     if (args.length != 3) throw new IllegalArgumentException();
@@ -71,7 +71,7 @@ public final class NationalityAdminCommand implements CommandExecutor, TabComple
             sender.sendMessage("§a所属を更新しました。");
         } catch (IllegalArgumentException e) {
             sender.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /knationality <set|leave> <UUID> [国 ID]"
+                    ? "使い方: /knationality <set|leave> <プレイヤー> [国 ID]"
                     : e.getMessage()));
         } catch (SQLException e) {
             sender.sendMessage("§c所属の保存に失敗しました。");
