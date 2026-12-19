@@ -58,3 +58,11 @@ countries:
   # 国データの import / export に使うディレクトリ（/countryupdate）
   # 国籍は変動データなので DB で管理します。国王は kings を書いたファイルだけ置き換えます
   directory: countries
+
+roles:
+  # 役職定義ファイル（マスターデータ、プラグインのデータフォルダ基準、HOCON）
+  # 形式: roles { king { name = "国王", permissions = ["kenkoku.role.king"] } }（同一行ではカンマが必要）
+  # ファイルが無い場合は警告を出して0件で起動します
+  file: roles/roles.conf
+  # true の場合だけ、付与済み役職の権限を PermissionAttachment で適用します（LuckPerms 連携は将来対応）
+  apply-permissions: true

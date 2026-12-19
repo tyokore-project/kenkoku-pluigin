@@ -1,6 +1,7 @@
 package jp.tyokore.kenkoku;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.io.IOException;
@@ -78,6 +79,12 @@ import jp.tyokore.kenkoku.infrastructure.npc.NpcGuiSettings;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcPlacementRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
+import jp.tyokore.kenkoku.application.role.RoleService;
+import jp.tyokore.kenkoku.infrastructure.role.RoleDefinitionReader;
+import jp.tyokore.kenkoku.infrastructure.role.RoleRepository;
+import jp.tyokore.kenkoku.infrastructure.role.RoleSettings;
+import jp.tyokore.kenkoku.presentation.role.RoleAdminCommand;
+import jp.tyokore.kenkoku.presentation.role.RolePermissionApplier;
 
 public class KenkokuPlugin extends JavaPlugin {
     private JdbcStore store;
@@ -87,6 +94,7 @@ public class KenkokuPlugin extends JavaPlugin {
     private BalanceRepository balances;
     private BalanceService balanceService;
     private CurrencySettings currencySettings;
+    private RolePermissionApplier roleApplier;
 
     @Override
     public void onEnable() {
@@ -104,6 +112,7 @@ public class KenkokuPlugin extends JavaPlugin {
             PluginCommand countryupdate = Objects.requireNonNull(getCommand("countryupdate"), "Missing command in plugin.yml: countryupdate");
             PluginCommand ptlist = Objects.requireNonNull(getCommand("ptlist"), "Missing command in plugin.yml: ptlist");
             PluginCommand krecovery = Objects.requireNonNull(getCommand("krecovery"), "Missing command in plugin.yml: krecovery");
+            PluginCommand krole = Objects.requireNonNull(getCommand("krole"), "Missing command in plugin.yml: krole");
             saveDefaultConfig();
             // Definition files are edited on disk, so their folders and examples exist before the first command.
             DefinitionFolders.create(getDataFolder().toPath());
@@ -244,6 +253,29 @@ public class KenkokuPlugin extends JavaPlugin {
                     definitionFormat);
             countryupdate.setExecutor(countryupdateCommand);
             countryupdate.setTabCompleter(countryupdateCommand);
+            var roleSettings = RoleSettings.from(getConfig(), getDataFolder().toPath());
+            var roleReader = new RoleDefinitionReader();
+            var roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());
+            roleService.reloadFrom(roleReader.load(roleSettings.file()));
+            roleApplier = new RolePermissionApplier(this, roleService, roleSettings.applyPermissions(), getLogger());
+            getServer().getPluginManager().registerEvents(roleApplier, this);
+            getServer().getOnlinePlayers().forEach(roleApplier::apply);
+            var kroleCommand = new RoleAdminCommand(roleService, roleApplier,
+                    name -> getServer().getPlayerExact(name),
+                    () -> List.copyOf(getServer().getOnlinePlayers()),
+                    () -> {
+                        boolean reloaded;
+                        try {
+                            reloaded = roleService.reloadFrom(roleReader.load(roleSettings.file()));
+                        } catch (SQLException e) {
+                            getLogger().log(Level.WARNING, "役職定義の再読込に失敗しました", e);
+                            return false;
+                        }
+                        if (reloaded) roleApplier.refreshAll(List.copyOf(getServer().getOnlinePlayers()));
+                        return reloaded;
+                    });
+            krole.setExecutor(kroleCommand);
+            krole.setTabCompleter(kroleCommand);
             getLogger().info("KenkokuPlugin enabled");
         } catch (IOException | SQLException | RuntimeException e) {
             closeStorage();
@@ -254,6 +286,7 @@ public class KenkokuPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (roleApplier != null) roleApplier.detachAll();
         closeStorage();
         getLogger().info("KenkokuPlugin disabled");
     }

@@ -19,6 +19,7 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 | `/kcountry <create\|rename\|delete> <ID> [名前]` / `/kcountry king <add\|remove> <ID> <UUID>` | 国と国王を管理します。`delete` は所属者を解除して履歴を残します | `kenkoku.country.admin` |
 | `/countryupdate [import\|export]` | 国定義ファイルを取り込み（既定）、または有効な国をファイルへ書き出します（バックアップ） | `kenkoku.country.admin` |
 | `/knationality <set\|leave> <UUID> [国ID]` | プレイヤーの所属国を設定・解除します | `kenkoku.country.admin` |
+| `/krole list` / `/krole assign <プレイヤー> <役職>` / `/krole remove <プレイヤー> <役職>` / `/krole reload` | 役職を一覧・付与・解除・再読込します。対象はオンラインプレイヤー名の完全一致です | `kenkoku.role.admin` |
 | Skript 式・エフェクト | 「Skript 連携」を参照 | Skript 導入時のみ登録 |
 
 ## パッケージ構成
@@ -67,6 +68,27 @@ sh build.sh clean
 金額は0から `9223372036854775807` までの整数です。負値・小数・範囲外を拒否します。残高不足や加算後の上限超過では更新しません。SQLiteの保存失敗はコマンド失敗として通知します。
 
 残高更新は同期処理で、更新ごとに保存を確定します。競合する接続の待機上限は5秒です。実サーバーの負荷条件での性能は未検証です。異常終了時のアイテム受渡しとの整合性は後続タスクで扱います。
+
+## 役職システム
+
+役職定義はマスターデータ（HOCON ファイル）、プレイヤーへの付与は変動データ（DB の `player_roles` テーブル）、権限の適用は Bukkit の `PermissionAttachment` で行います。詳細なゲーム内システムは Skript 側に残します。LuckPerms 連携は将来対応です（今回は対象外）。
+
+定義ファイルは `config.yml` の `roles.file`（既定 `roles/roles.conf`、プラグインのデータフォルダ基準）です。ファイルが無い場合は警告ログを出して0件で起動します。不正な役職は他の役職を止めず、エラーとして報告します。再読込時にファイルが無い・構文エラー・`roles` が無い場合は旧定義を維持し、失敗を通知します（個別役職の不正は従来どおりその役職だけ除外します）。
+
+```hocon
+roles {
+  king {
+    name = "国王"
+    permissions = ["kenkoku.role.king", "kenkoku.country.admin"]
+  }
+}
+```
+
+- 役職 ID はキー名で `[a-z0-9_-]{1,255}` に一致します。`name` は必須・非空白、`permissions` は省略可（各要素は非空白）です。
+- 付与・解除は `/krole assign|remove <オンラインプレイヤー名> <役職ID>` で行います。定義に無い役職 ID の付与は拒否しますが、定義から消えた役職 ID の解除はできます。同じ付与の再実行は冪等です。
+- 権限適用は参加時・付与/解除・再読込後に対象プレイヤーへ再適用し、退出時とプラグイン無効化時に attachment を解放します。再適用時は旧 attachment を必ず外すため二重付与しません。役職の読み取りに失敗した場合は既存の権限を維持し、失敗を通知します。`roles.apply-permissions: false` の場合は何も適用しません。
+- 付与データに定義の無い役職 ID が残っている場合は警告しますが、勝手に削除しません。
+- `/krole list` は役職一覧とオンライン保持者、`/krole reload` は定義ファイルの再読込と権限の再適用を行います。
 
 ## 埋め込みコマンド（/kembed）
 
