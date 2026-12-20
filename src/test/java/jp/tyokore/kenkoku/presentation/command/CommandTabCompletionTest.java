@@ -163,7 +163,7 @@ class CommandTabCompletionTest {
     @Test void updateCommandsHaveNoArgumentCompletionButRespectPermissionShape() {
         var npcUpdate = new NpcUpdateCommand(mock(NpcRefreshService.class), Path.of("."), Path.of("."), "hocon");
         var kUpdate = new KUpdateCommand(mock(NpcRefreshService.class), mock(NpcReloadService.class),
-                Path.of("."), Path.of("."), Path.of("."), "hocon");
+                Path.of("."), Path.of("."), Path.of("."), "hocon", Path.of("."));
         assertTrue(npcUpdate.onTabComplete(permitted(), null, "npcupdate", new String[] {""}).isEmpty());
         assertTrue(npcUpdate.onTabComplete(denied(), null, "npcupdate", new String[] {""}).isEmpty());
         assertTrue(kUpdate.onTabComplete(permitted(), null, "kupdate", new String[] {""}).isEmpty());

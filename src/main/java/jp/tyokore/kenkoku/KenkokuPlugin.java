@@ -264,7 +264,7 @@ public class KenkokuPlugin extends JavaPlugin {
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
                     getDataFolder().toPath().resolve(getConfig().getString("items.directory", "items")),
-                    definitionFormat);
+                    definitionFormat, getDataFolder().toPath().resolve("items/system-items"));
             kupdate.setExecutor(kupdateCommand);
             kupdate.setTabCompleter(kupdateCommand);
             var npcupdateCommand = new NpcUpdateCommand(npcRefresh,
