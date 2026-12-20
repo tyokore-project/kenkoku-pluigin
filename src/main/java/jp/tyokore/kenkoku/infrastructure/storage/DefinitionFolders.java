@@ -20,7 +20,9 @@ public final class DefinitionFolders {
             new Template("trades", "_example.conf"),
             new Template("items", "_example.conf"),
             new Template("countries", "_example.conf"),
-            new Template("roles", "_example.conf"));
+            new Template("roles", "_example.conf"),
+            // The file the plugin actually reads, so a fresh server starts without a warning.
+            new Template("roles", "roles.conf"));
 
     private DefinitionFolders() {}
 
@@ -29,7 +31,7 @@ public final class DefinitionFolders {
         var folders = new ArrayList<Path>();
         for (Template template : TEMPLATES) {
             Path folder = Files.createDirectories(dataFolder.resolve(template.folder()));
-            folders.add(folder);
+            if (!folders.contains(folder)) folders.add(folder);
             Path file = folder.resolve(template.file());
             if (Files.exists(file)) continue;
             try (InputStream source = DefinitionFolders.class.getResourceAsStream(
