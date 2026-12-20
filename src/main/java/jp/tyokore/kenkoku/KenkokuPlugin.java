@@ -125,7 +125,8 @@ public class KenkokuPlugin extends JavaPlugin {
             saveDefaultConfig();
             // Definition files are edited on disk, so their folders and examples exist before the first command.
             DefinitionFolders.create(getDataFolder().toPath());
-            jp.tyokore.kenkoku.infrastructure.item.SystemItems.load(getDataFolder().toPath().resolve("system-items"));
+            jp.tyokore.kenkoku.infrastructure.item.SystemItems.load(
+                    getDataFolder().toPath().resolve("items/system-items"));
             currencySettings = CurrencySettings.from(getConfig());
             var guiSettings = NpcGuiSettings.from(getConfig());
             store = JdbcStore.open(DatabaseSettings.from(getConfig(), getDataFolder().toPath()));

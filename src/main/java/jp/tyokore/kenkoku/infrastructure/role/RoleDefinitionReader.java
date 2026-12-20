@@ -36,7 +36,8 @@ public final class RoleDefinitionReader {
             return new LoadResult(Map.of(), errors, false);
         }
         List<Path> files;
-        try (var stream = Files.list(directory)) {
+        // Includes the system roles under roles/system.
+        try (var stream = Files.walk(directory)) {
             files = stream.filter(Files::isRegularFile)
                     .filter(file -> !file.getFileName().toString().startsWith("_"))
                     .sorted()
