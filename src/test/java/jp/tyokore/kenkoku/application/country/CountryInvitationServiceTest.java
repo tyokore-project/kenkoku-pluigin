@@ -99,6 +99,20 @@ class CountryInvitationServiceTest {
         }
     }
 
+    @Test void purgesExpiredInvitations() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            var countries = new CountryRepository(store);
+            countries.save(new Country(1, "建国", List.of()));
+            var invitations = new CountryInvitationRepository(store);
+            var invitee = UUID.randomUUID();
+            invitations.save(new CountryInvitation(1, invitee, UUID.randomUUID(), 100, 200));
+            var service = new CountryInvitationService(invitations, new NationalityRepository(store), countries);
+
+            assertEquals(1, service.purgeExpired(200));
+            assertTrue(invitations.find(1, invitee).isEmpty());
+        }
+    }
+
     @Test void invitationsUseTheDefaultTtl() throws Exception {
         try (var store = JdbcStore.open(directory)) {
             var countries = new CountryRepository(store);

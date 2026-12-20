@@ -252,6 +252,15 @@ public class KenkokuPlugin extends JavaPlugin {
             knationality.setTabCompleter(knationalityCommand);
             var invitationService = new CountryInvitationService(new CountryInvitationRepository(store),
                     nationalityRepository, countryRepository);
+            invitationService.purgeExpired(System.currentTimeMillis());
+            getServer().getScheduler().runTaskTimer(this, () -> {
+                try {
+                    int removed = invitationService.purgeExpired(System.currentTimeMillis());
+                    if (removed > 0) getLogger().info("Removed " + removed + " expired country invitations");
+                } catch (SQLException e) {
+                    getLogger().log(Level.WARNING, "Failed to purge expired country invitations", e);
+                }
+            }, 20L * 60 * 60 * 6, 20L * 60 * 60 * 6);
             boolean skriptAvailable = false;
             if (KenkokuSkriptAddon.isAvailable(getServer().getPluginManager())) {
                 // Skript is optional: a failed registration must not disable the plugin.
