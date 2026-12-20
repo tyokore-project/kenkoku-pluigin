@@ -28,11 +28,19 @@ public record TeleportPricing(long base, long perBlock, long minimum, long maxim
     }
 
     public long fee(Location from, Location to) {
-        if (from == null || to == null || from.getWorld() == null || to.getWorld() == null
+        return fee(from, to, true);
+    }
+
+    /** {@code distance = false} charges the flat base fee. */
+    public long fee(Location from, Location to, boolean distance) {
+        if (!distance || from == null || to == null || from.getWorld() == null || to.getWorld() == null
                 || !from.getWorld().equals(to.getWorld())) {
             return clamp(base);
         }
-        return clamp(base + Math.round(from.distance(to) * perBlock));
+        double raw = from.distance(to) * perBlock;
+        // Check before rounding so a huge rate cannot overflow long.
+        if (raw > maximum) return maximum;
+        return clamp(base + Math.round(raw));
     }
 
     private long clamp(long fee) {
