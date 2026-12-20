@@ -82,4 +82,9 @@ public final class CountryInvitationService {
     public List<CountryInvitation> pendingForCountry(int countryId, long now) throws SQLException {
         return invitations.forCountry(countryId).stream().filter(invitation -> !invitation.expired(now)).toList();
     }
+
+    /** Deletes expired invitations; called at startup and periodically. */
+    public int purgeExpired(long now) throws SQLException {
+        return invitations.purgeExpired(now);
+    }
 }
