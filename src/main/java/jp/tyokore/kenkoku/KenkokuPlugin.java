@@ -104,6 +104,7 @@ public class KenkokuPlugin extends JavaPlugin {
     private BalanceService balanceService;
     private CurrencySettings currencySettings;
     private RolePermissionApplier roleApplier;
+    private RoleService roleService;
 
     @Override
     public void onEnable() {
@@ -269,7 +270,7 @@ public class KenkokuPlugin extends JavaPlugin {
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
                     getDataFolder().toPath().resolve(getConfig().getString("items.directory", "items")),
-                    definitionFormat, getDataFolder().toPath().resolve("items/system-items"));
+                    definitionFormat, getDataFolder().toPath().resolve("items/system-items"), this::reloadRoles);
             kupdate.setExecutor(kupdateCommand);
             kupdate.setTabCompleter(kupdateCommand);
             var npcupdateCommand = new NpcUpdateCommand(npcRefresh,
@@ -286,24 +287,13 @@ public class KenkokuPlugin extends JavaPlugin {
             countryupdate.setTabCompleter(countryupdateCommand);
             var roleSettings = RoleSettings.from(getConfig(), getDataFolder().toPath());
             var roleReader = new RoleDefinitionReader();
-            var roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());
+            roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());
             roleService.reloadFrom(roleReader.load(roleSettings.directory()));
             roleApplier = new RolePermissionApplier(this, roleService, roleSettings.applyPermissions(), getLogger());
             getServer().getPluginManager().registerEvents(roleApplier, this);
             getServer().getOnlinePlayers().forEach(roleApplier::apply);
             var kroleCommand = new RoleAdminCommand(roleService, roleApplier,
-                    () -> List.copyOf(getServer().getOnlinePlayers()),
-                    () -> {
-                        boolean reloaded;
-                        try {
-                            reloaded = roleService.reloadFrom(roleReader.load(roleSettings.directory()));
-                        } catch (SQLException e) {
-                            getLogger().log(Level.WARNING, "役職定義の再読込に失敗しました", e);
-                            return false;
-                        }
-                        if (reloaded) roleApplier.refreshAll(List.copyOf(getServer().getOnlinePlayers()));
-                        return reloaded;
-                    });
+                    () -> List.copyOf(getServer().getOnlinePlayers()), this::reloadRoles);
             krole.setExecutor(kroleCommand);
             krole.setTabCompleter(kroleCommand);
             migrateIfConfigured();
@@ -312,6 +302,19 @@ public class KenkokuPlugin extends JavaPlugin {
             closeStorage();
             getLogger().log(Level.SEVERE, "KenkokuPlugin initialization failed", e);
             getServer().getPluginManager().disablePlugin(this);
+        }
+    }
+
+    /** Reloads the role definitions and reapplies permissions; shared by /krole and /kupdate. */
+    private boolean reloadRoles() {
+        try {
+            var settings = RoleSettings.from(getConfig(), getDataFolder().toPath());
+            boolean reloaded = roleService.reloadFrom(new RoleDefinitionReader().load(settings.directory()));
+            if (reloaded) roleApplier.refreshAll(List.copyOf(getServer().getOnlinePlayers()));
+            return reloaded;
+        } catch (SQLException e) {
+            getLogger().log(Level.WARNING, "役職定義の再読込に失敗しました", e);
+            return false;
         }
     }
 
