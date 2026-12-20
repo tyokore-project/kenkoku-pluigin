@@ -280,7 +280,7 @@ public class KenkokuPlugin extends JavaPlugin {
             var roleSettings = RoleSettings.from(getConfig(), getDataFolder().toPath());
             var roleReader = new RoleDefinitionReader();
             var roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());
-            roleService.reloadFrom(roleReader.load(roleSettings.file()));
+            roleService.reloadFrom(roleReader.load(roleSettings.directory()));
             roleApplier = new RolePermissionApplier(this, roleService, roleSettings.applyPermissions(), getLogger());
             getServer().getPluginManager().registerEvents(roleApplier, this);
             getServer().getOnlinePlayers().forEach(roleApplier::apply);
@@ -289,7 +289,7 @@ public class KenkokuPlugin extends JavaPlugin {
                     () -> {
                         boolean reloaded;
                         try {
-                            reloaded = roleService.reloadFrom(roleReader.load(roleSettings.file()));
+                            reloaded = roleService.reloadFrom(roleReader.load(roleSettings.directory()));
                         } catch (SQLException e) {
                             getLogger().log(Level.WARNING, "役職定義の再読込に失敗しました", e);
                             return false;

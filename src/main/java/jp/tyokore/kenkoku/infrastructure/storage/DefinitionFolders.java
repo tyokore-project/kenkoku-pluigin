@@ -20,9 +20,7 @@ public final class DefinitionFolders {
             new Template("trades", "_example.conf"),
             new Template("items", "_example.conf"),
             new Template("countries", "_example.conf"),
-            new Template("roles", "_example.conf"),
-            // The file the plugin actually reads, so a fresh server starts without a warning.
-            new Template("roles", "roles.conf"));
+            new Template("roles", "_example.conf"));
 
     private DefinitionFolders() {}
 

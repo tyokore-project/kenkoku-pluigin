@@ -210,13 +210,10 @@ class PluginLifecycleTest {
     @Test void releasesRoleAttachmentsOnDisable() throws Exception {
         var data = directory.resolve("data");
         java.nio.file.Files.createDirectories(data.resolve("roles"));
-        java.nio.file.Files.writeString(data.resolve("roles").resolve("roles.conf"), """
-            roles {
-              king {
-                name = "国王"
-                permissions = ["kenkoku.role.king"]
-              }
-            }
+        java.nio.file.Files.writeString(data.resolve("roles").resolve("king.conf"), """
+            id = "king"
+            name = "国王"
+            permissions = ["kenkoku.role.king"]
             """);
         var playerId = java.util.UUID.randomUUID();
         try (var store = jp.tyokore.kenkoku.infrastructure.storage.JdbcStore.open(data)) {
