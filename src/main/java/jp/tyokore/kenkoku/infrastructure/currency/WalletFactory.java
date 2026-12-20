@@ -1,6 +1,7 @@
 package jp.tyokore.kenkoku.infrastructure.currency;
 
 import jp.tyokore.kenkoku.infrastructure.item.ItemIdentity;
+import jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory;
 import jp.tyokore.kenkoku.infrastructure.item.SystemItems;
 import net.kyori.adventure.text.Component;
 import org.bukkit.inventory.ItemStack;
@@ -23,7 +24,8 @@ public final class WalletFactory {
         if (meta == null) throw new IllegalArgumentException("Item does not support metadata");
         meta.displayName(Component.text(definition.name()));
         if (!definition.lore().isEmpty()) {
-            meta.lore(definition.lore().stream().map(Component::text).toList());
+            // Same white, non-italic style as the other system items.
+            meta.lore(definition.lore().stream().map(OriginalItemFactory::loreLine).toList());
         }
         if (!wallet.setItemMeta(meta)) throw new IllegalArgumentException("Item rejected metadata");
         ItemIdentity.set(wallet, IDENTIFIER);
