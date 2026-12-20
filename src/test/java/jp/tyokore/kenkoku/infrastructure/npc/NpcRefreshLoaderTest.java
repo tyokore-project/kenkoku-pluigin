@@ -2,10 +2,8 @@ package jp.tyokore.kenkoku.infrastructure.npc;
 
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcPlacementRepository.Placement;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcRefreshLoader.Status;
-import org.bukkit.Chunk;
 import org.bukkit.World;
 import org.bukkit.entity.Entity;
 import org.junit.jupiter.api.Test;
@@ -21,8 +19,7 @@ class NpcRefreshLoaderTest {
         var ready = placement("world", 3, 5);
         var missing = placement("world", 20, 5);
         var unknownWorld = placement("nether", 0, 0);
-        Chunk chunk = mock(Chunk.class);
-        when(world.getChunkAtAsync(anyInt(), anyInt(), eq(false))).thenReturn(CompletableFuture.completedFuture(chunk));
+        when(world.isChunkLoaded(anyInt(), anyInt())).thenReturn(true);
         Entity entity = mock(Entity.class);
         when(world.getEntity(ready.entity())).thenReturn(entity);
 
@@ -32,33 +29,27 @@ class NpcRefreshLoaderTest {
         assertSame(entity, results.get(0).entity());
         assertEquals(Status.MISSING, results.get(1).status());
         assertEquals(Status.FAILED, results.get(2).status());
-        verify(world, never()).getChunkAtAsync(anyInt(), anyInt(), eq(true));
     }
 
-    @Test void staysPendingUntilTheChunkLoadFinishes() {
-        var pending = new CompletableFuture<Chunk>();
-        when(world.getChunkAtAsync(anyInt(), anyInt(), eq(false))).thenReturn(pending);
+    @Test void loadsAnUnloadedChunkSynchronously() {
+        when(world.isChunkLoaded(anyInt(), anyInt())).thenReturn(false);
 
-        var future = loader.load(List.of(placement("world", 0, 0)));
+        loader.load(List.of(placement("world", 0, 0))).join();
 
-        assertFalse(future.isDone());
-        pending.complete(mock(Chunk.class));
-        assertEquals(Status.MISSING, future.join().getFirst().status());
+        verify(world).getChunkAt(0, 0);
     }
 
-    @Test void processesMultipleRegionsOneChunkAtATime() {
-        Chunk chunk = mock(Chunk.class);
-        when(world.getChunkAtAsync(anyInt(), anyInt(), eq(false))).thenReturn(CompletableFuture.completedFuture(chunk));
+    @Test void doesNotLoadAnAlreadyLoadedChunk() {
+        when(world.isChunkLoaded(anyInt(), anyInt())).thenReturn(true);
 
-        loader.load(List.of(placement("world", 0, 0), placement("world", -1, -9))).join();
+        loader.load(List.of(placement("world", 0, 0))).join();
 
-        verify(world).getChunkAtAsync(0, 0, false);
-        verify(world).getChunkAtAsync(-1, -1, false);
+        verify(world, never()).getChunkAt(anyInt(), anyInt());
     }
 
     @Test void reportsFailedLoads() {
-        when(world.getChunkAtAsync(anyInt(), anyInt(), eq(false)))
-                .thenReturn(CompletableFuture.failedFuture(new IllegalStateException("boom")));
+        when(world.isChunkLoaded(anyInt(), anyInt())).thenReturn(false);
+        when(world.getChunkAt(anyInt(), anyInt())).thenThrow(new IllegalStateException("boom"));
 
         assertEquals(Status.FAILED, loader.load(List.of(placement("world", 0, 0))).join().getFirst().status());
     }
