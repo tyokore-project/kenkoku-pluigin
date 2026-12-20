@@ -35,6 +35,7 @@ class PluginLifecycleTest {
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("npcupdate");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kupdate");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kgive");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("ksystemitem");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kembed");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kcountry");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("knationality");
@@ -58,7 +59,8 @@ class PluginLifecycleTest {
         verify(plugin.getCommand("krole")).setExecutor(any(jp.tyokore.kenkoku.presentation.role.RoleAdminCommand.class));
         verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.presentation.role.RolePermissionApplier.class), eq(plugin));
         for (String name : java.util.List.of("ptp", "pts", "kbalance", "npcspawn", "npcupdate", "kupdate",
-                "kgive", "kembed", "kcountry", "knationality", "countryupdate", "ptlist", "krecovery", "krole")) {
+                "kgive", "ksystemitem", "kembed", "kcountry", "knationality", "countryupdate", "ptlist",
+                "krecovery", "krole")) {
             verify(plugin.getCommand(name)).setTabCompleter(any(org.bukkit.command.TabCompleter.class));
         }
         verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener.class), eq(plugin));

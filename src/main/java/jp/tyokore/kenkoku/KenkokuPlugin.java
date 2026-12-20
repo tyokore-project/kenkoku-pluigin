@@ -199,6 +199,11 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(new NpcInteractionListener(TradeTicket::create), this);
             getServer().getPluginManager().registerEvents(new TradeTicketListener(), this);
             var banknoteFactory = new BanknoteFactory(currencySettings);
+            PluginCommand ksystemitem = Objects.requireNonNull(getCommand("ksystemitem"),
+                    "Missing command in plugin.yml: ksystemitem");
+            var systemItemCommand = new jp.tyokore.kenkoku.presentation.item.SystemItemCommand(banknoteFactory);
+            ksystemitem.setExecutor(systemItemCommand);
+            ksystemitem.setTabCompleter(systemItemCommand);
             var walletUse = new WalletUseListener(new WalletService(balances, banknoteFactory, banknoteRecovery, getLogger()));
             getServer().getPluginManager().registerEvents(walletUse, this);
             getServer().getPluginManager().registerEvents(
