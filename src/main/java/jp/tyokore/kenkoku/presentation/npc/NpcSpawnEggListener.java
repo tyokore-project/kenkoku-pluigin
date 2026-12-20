@@ -35,12 +35,14 @@ public final class NpcSpawnEggListener implements Listener {
 
     public static ItemStack egg(int npcId) {
         if (npcId <= 0) throw new IllegalArgumentException("NPC ID must be positive");
-        ItemStack egg = new ItemStack(Material.VILLAGER_SPAWN_EGG);
+        var definition = jp.tyokore.kenkoku.infrastructure.item.SystemItems.spawnEgg();
+        ItemStack egg = new ItemStack(definition.material());
         ItemMeta meta = egg.getItemMeta();
         if (meta == null) throw new IllegalStateException("Spawn egg does not support metadata");
-        meta.displayName(Component.text("NPC スポーンエッグ #" + npcId));
-        meta.lore(java.util.List.of(
-                jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory.loreLine("右クリック / タップで配置")));
+        var values = java.util.Map.of("id", String.valueOf(npcId));
+        meta.displayName(Component.text(definition.renderName(values)));
+        meta.lore(definition.renderLore(values).stream()
+                .map(jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory::loreLine).toList());
         meta.getPersistentDataContainer().set(NPC_ID_KEY, PersistentDataType.INTEGER, npcId);
         egg.setItemMeta(meta);
         return egg;

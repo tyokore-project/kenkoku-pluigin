@@ -1,0 +1,89 @@
+package jp.tyokore.kenkoku.infrastructure.item;
+
+import com.typesafe.config.Config;
+import com.typesafe.config.ConfigFactory;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import org.bukkit.Material;
+
+/**
+ * The items the plugin needs for its own systems (wallet, banknote, spawn egg).
+ * Their definitions are generated on first startup and read here. Missing
+ * files keep the defaults, so the plugin always has usable items.
+ */
+public final class SystemItems {
+    public record Definition(Material material, String name, List<String> lore) {
+        public Definition {
+            if (material == null) throw new IllegalArgumentException("material is required");
+            if (name == null || name.isBlank()) throw new IllegalArgumentException("name is required");
+            lore = List.copyOf(lore);
+        }
+
+        /** Replaces {@code %key%} placeholders in the name and lore. */
+        public String renderName(Map<String, String> values) {
+            return render(name, values);
+        }
+
+        public List<String> renderLore(Map<String, String> values) {
+            return lore.stream().map(line -> render(line, values)).toList();
+        }
+    }
+
+    private static final Definition DEFAULT_WALLET =
+            new Definition(Material.LEATHER_HORSE_ARMOR, "お財布", List.of());
+    private static final Definition DEFAULT_BANKNOTE =
+            new Definition(Material.PAPER, "%currency%:%value% %unit%", List.of("右クリック / タップで入金"));
+    private static final Definition DEFAULT_SPAWN_EGG =
+            new Definition(Material.VILLAGER_SPAWN_EGG, "NPC スポーンエッグ #%id%", List.of("右クリック / タップで配置"));
+
+    private static Definition wallet = DEFAULT_WALLET;
+    private static Definition banknote = DEFAULT_BANKNOTE;
+    private static Definition spawnEgg = DEFAULT_SPAWN_EGG;
+
+    private SystemItems() {}
+
+    public static void load(Path directory) throws IOException {
+        wallet = read(directory.resolve("wallet.conf"), DEFAULT_WALLET);
+        banknote = read(directory.resolve("banknote.conf"), DEFAULT_BANKNOTE);
+        spawnEgg = read(directory.resolve("npc_spawn_egg.conf"), DEFAULT_SPAWN_EGG);
+    }
+
+    static Definition read(Path file, Definition fallback) throws IOException {
+        if (!Files.isRegularFile(file)) return fallback;
+        Config config = ConfigFactory.parseFile(file.toFile()).resolve();
+        String materialKey = config.getString("material");
+        Material material = Material.matchMaterial(materialKey);
+        if (material == null) {
+            throw new IllegalArgumentException("Unknown material in " + file.getFileName() + ": " + materialKey);
+        }
+        return new Definition(material, config.getString("name"), config.getStringList("lore"));
+    }
+
+    public static Definition wallet() {
+        return wallet;
+    }
+
+    public static Definition banknote() {
+        return banknote;
+    }
+
+    public static Definition spawnEgg() {
+        return spawnEgg;
+    }
+
+    /** Restores the defaults. Tests call this because the holder is static. */
+    static void reset() {
+        wallet = DEFAULT_WALLET;
+        banknote = DEFAULT_BANKNOTE;
+        spawnEgg = DEFAULT_SPAWN_EGG;
+    }
+
+    private static String render(String text, Map<String, String> values) {
+        String result = text;
+        for (var entry : values.entrySet()) result = result.replace("%" + entry.getKey() + "%", entry.getValue());
+        return result;
+    }
+}

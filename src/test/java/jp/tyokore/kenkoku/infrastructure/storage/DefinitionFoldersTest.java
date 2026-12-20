@@ -14,11 +14,16 @@ class DefinitionFoldersTest {
         var folders = DefinitionFolders.create(directory);
 
         assertEquals(List.of(directory.resolve("npcs"), directory.resolve("trades"), directory.resolve("items"),
-                directory.resolve("countries"), directory.resolve("roles")), folders);
+                directory.resolve("countries"), directory.resolve("roles"), directory.resolve("system-items")), folders);
         for (String folder : List.of("npcs", "trades", "items", "countries", "roles")) {
             Path template = directory.resolve(folder).resolve("_example.conf");
             assertTrue(Files.isRegularFile(template), folder);
             assertFalse(Files.readString(template).isBlank(), folder);
+        }
+        for (String file : List.of("wallet.conf", "banknote.conf", "npc_spawn_egg.conf")) {
+            Path template = directory.resolve("system-items").resolve(file);
+            assertTrue(Files.isRegularFile(template), file);
+            assertFalse(Files.readString(template).isBlank(), file);
         }
 
         Path edited = directory.resolve("npcs").resolve("_example.conf");
