@@ -15,6 +15,7 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 | `/npcspawn <egg\|place> <NPC ID>` | NPC のスポーンエッグを取得、または配置します | `kenkoku.npc.spawn` |
 | `/npcupdate` | 定義ファイルを再読込し、配置済み NPC を置き換えます | `kenkoku.npc.spawn` |
 | `/kgive <プレイヤー> <識別子> [個数] [データ...]` | オリジナルアイテムを付与します。対象は名前・セレクタ（`@s` は実行者自身）・UUID で指定できます | `kenkoku.item.admin` |
+| `/ksystemitem <wallet\|banknote\|spawn_egg> [値] [プレイヤー]` | プラグイン自身が使うアイテムを付与します。紙幣は値を、スポーンエッグは NPC ID を指定します | `kenkoku.item.admin` |
 | `/kembed <acquire/pickup/cursor/move/use/consume/drop>[,...] [--consume/--keep] <command...>` / `/kembed clear` | 手に持ったアイテムへトリガー別のコマンドを設定・削除します。トリガーはカンマ区切りで複数指定でき、コマンド列は共通です。`--consume` は1件でもコマンドが実行された場合にアイテムを1個削除し、1件も実行されなかった場合は削除しません。実行できるコマンドは `config.yml` の `items.embedded-command-allowlist` に限定されます | `kenkoku.item.admin`（実質コンソールコマンド実行権限） |
 | `/kcountry <create\|rename\|delete> <ID> [名前]` / `/kcountry king <add\|remove> <ID> <プレイヤー>` | 国と国王を管理します。`delete` は所属者を解除して履歴を残します | `kenkoku.country.admin` |
 | `/countryupdate [import\|export]` | 国定義ファイルを取り込み（既定）、または有効な国をファイルへ書き出します（バックアップ） | `kenkoku.country.admin` |

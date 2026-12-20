@@ -43,6 +43,11 @@ commands:
     usage: /kgive <player|@selector|UUID> <identifier> [amount] [data...]
     permission: kenkoku.item.admin
 
+  ksystemitem:
+    description: Give the plugin's own items (wallet, banknote, NPC spawn egg)
+    usage: /ksystemitem <wallet|banknote|spawn_egg> [value] [player|@selector|UUID]
+    permission: kenkoku.item.admin
+
   kembed:
     description: Embed operator commands into the held item
     usage: /kembed <acquire> <command...> | /kembed clear
