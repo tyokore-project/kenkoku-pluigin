@@ -21,9 +21,10 @@ public final class DefinitionFolders {
             new Template("items", "_example.conf"),
             new Template("countries", "_example.conf"),
             new Template("roles", "_example.conf"),
-            new Template("system-items", "wallet.conf"),
-            new Template("system-items", "banknote.conf"),
-            new Template("system-items", "npc_spawn_egg.conf"));
+            new Template("roles/system", "king.conf"),
+            new Template("items/system-items", "wallet.conf"),
+            new Template("items/system-items", "banknote.conf"),
+            new Template("items/system-items", "npc_spawn_egg.conf"));
 
     private DefinitionFolders() {}
 
