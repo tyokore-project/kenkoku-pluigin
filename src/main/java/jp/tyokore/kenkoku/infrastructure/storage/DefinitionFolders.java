@@ -19,7 +19,8 @@ public final class DefinitionFolders {
             new Template("npcs", "_example.conf"),
             new Template("trades", "_example.conf"),
             new Template("items", "_example.conf"),
-            new Template("countries", "_example.conf"));
+            new Template("countries", "_example.conf"),
+            new Template("roles", "_example.conf"));
 
     private DefinitionFolders() {}
 
