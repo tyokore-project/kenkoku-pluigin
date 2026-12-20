@@ -31,16 +31,23 @@ public final class PointListService {
         this.pricing = Objects.requireNonNull(pricing);
     }
 
-    /** Points near the player in the same world and dimension, with the default fee. */
+    /** Points near the player in the same world and dimension; a negative radius means no limit. */
     public List<Entry> list(Player player, double radius) throws SQLException {
+        return list(player, radius, true);
+    }
+
+    public List<Entry> list(Player player, double radius, boolean distancePricing) throws SQLException {
         Location location = player.getLocation();
-        return nearby.nearby(location.getWorld().getName(), location.getWorld().getKey().toString(),
-                        location.getX(), location.getY(), location.getZ(), radius)
-                .stream()
-                .map(stored -> new Entry(stored.id(), stored.point().name(),
-                        stored.point().x(), stored.point().y(), stored.point().z(),
+        var stored = radius < 0
+                ? nearby.allInWorld(location.getWorld().getName(), location.getWorld().getKey().toString(),
+                        location.getX(), location.getY(), location.getZ())
+                : nearby.nearby(location.getWorld().getName(), location.getWorld().getKey().toString(),
+                        location.getX(), location.getY(), location.getZ(), radius);
+        return stored.stream()
+                .map(point -> new Entry(point.id(), point.point().name(),
+                        point.point().x(), point.point().y(), point.point().z(),
                         pricing.fee(location, new Location(location.getWorld(),
-                                stored.point().x(), stored.point().y(), stored.point().z()))))
+                                point.point().x(), point.point().y(), point.point().z()), distancePricing)))
                 .toList();
     }
 
@@ -52,13 +59,17 @@ public final class PointListService {
     public record Selection(TeleportService.Result result, long fee) {}
 
     public Selection select(Player player, int id) throws SQLException {
+        return select(player, id, true);
+    }
+
+    public Selection select(Player player, int id, boolean distancePricing) throws SQLException {
         var stored = points.find(id).orElseThrow(
                 () -> new IllegalArgumentException("そのポイントは見つかりませんでした: " + id));
         var point = stored.point();
         World world = worlds.apply(point.world());
         if (world == null) return new Selection(TeleportService.Result.WORLD_NOT_LOADED, 0);
         Location destination = new Location(world, point.x(), point.y(), point.z(), point.yaw(), point.pitch());
-        long fee = pricing.fee(player.getLocation(), destination);
+        long fee = pricing.fee(player.getLocation(), destination, distancePricing);
         return new Selection(teleports.teleport(player, point, destination, fee), fee);
     }
 }

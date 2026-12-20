@@ -19,7 +19,9 @@ final class NpcDefinitionSchema {
                     type TEXT NOT NULL,
                     skin TEXT,
                     level INTEGER NOT NULL CHECK(level BETWEEN 1 AND 5),
-                    profession TEXT
+                    profession TEXT,
+                    point_radius DOUBLE PRECISION,
+                    distance_pricing INTEGER CHECK(distance_pricing IN (0, 1))
                 )""");
             statement.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS trades (
@@ -61,33 +63,36 @@ final class NpcDefinitionSchema {
                     identity VARCHAR(255) PRIMARY KEY,
                     definition_id INTEGER NOT NULL CHECK(definition_id > 0)
                 )""");
-            addViewNameColumnIfMissing(connection, statement);
+            addColumnIfMissing(connection, statement, "npc_offers", "view_name", "TEXT");
+            addColumnIfMissing(connection, statement, "npcs", "point_radius", "DOUBLE PRECISION");
+            addColumnIfMissing(connection, statement, "npcs", "distance_pricing", "INTEGER");
         }
     }
 
-    private static void addViewNameColumnIfMissing(Connection connection, java.sql.Statement statement) throws SQLException {
-        if (hasViewNameColumn(connection)) return;
+    private static void addColumnIfMissing(Connection connection, java.sql.Statement statement, String table,
+            String column, String definition) throws SQLException {
+        if (hasColumn(connection, table, column)) return;
         try {
-            statement.executeUpdate("ALTER TABLE npc_offers ADD COLUMN view_name TEXT");
+            statement.executeUpdate("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition);
         } catch (SQLException e) {
             // Metadata lookup is driver-dependent and may miss the column; a duplicate-column error means it exists.
             if (!isDuplicateColumn(e)) throw e;
         }
     }
 
-    private static boolean hasViewNameColumn(Connection connection) throws SQLException {
+    private static boolean hasColumn(Connection connection, String table, String column) throws SQLException {
         var metaData = connection.getMetaData();
         String catalog = catalogOf(connection);
         String schema = schemaOf(connection);
         // How catalog/schema are interpreted varies by driver (MySQL catalog, PostgreSQL schema, SQLite nulls).
         Set<String> scopes = new LinkedHashSet<>();
         String[][] candidates = {{catalog, schema}, {catalog, null}, {null, schema}};
-        for (String table : java.util.List.of("npc_offers", "NPC_OFFERS")) {
+        for (String tableName : java.util.List.of(table, table.toUpperCase(Locale.ROOT))) {
             for (String[] scope : candidates) {
-                if (!scopes.add(table + "\0" + scope[0] + "\0" + scope[1])) continue;
-                try (var columns = metaData.getColumns(scope[0], scope[1], table, null)) {
+                if (!scopes.add(tableName + "\0" + scope[0] + "\0" + scope[1])) continue;
+                try (var columns = metaData.getColumns(scope[0], scope[1], tableName, null)) {
                     while (columns.next()) {
-                        if ("view_name".equalsIgnoreCase(columns.getString("COLUMN_NAME"))) return true;
+                        if (column.equalsIgnoreCase(columns.getString("COLUMN_NAME"))) return true;
                     }
                 }
             }

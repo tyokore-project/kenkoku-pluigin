@@ -36,6 +36,18 @@ class TeleportPricingTest {
         assertEquals(1000, pricing.fee(new Location(world, 0, 0, 0), new Location(other, 100, 0, 0)));
     }
 
+    @Test void chargesTheBaseWhenDistancePricingIsOff() {
+        var pricing = new TeleportPricing(1000, 5, 0, 1_000_000);
+
+        assertEquals(1000, pricing.fee(new Location(world, 0, 0, 0), new Location(world, 100, 0, 0), false));
+    }
+
+    @Test void capsBeforeRoundingCanOverflow() {
+        var pricing = new TeleportPricing(1000, Long.MAX_VALUE, 0, 5000);
+
+        assertEquals(5000, pricing.fee(new Location(world, 0, 0, 0), new Location(world, 100, 0, 0)));
+    }
+
     @Test void rejectsInvalidBounds() {
         assertThrows(IllegalArgumentException.class, () -> new TeleportPricing(-1, 0, 0, 10));
         assertThrows(IllegalArgumentException.class, () -> new TeleportPricing(0, 0, 10, 5));

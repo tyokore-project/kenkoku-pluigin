@@ -35,6 +35,20 @@ public final class NearbyPointQuery {
                 .toList();
     }
 
+    /** Every point in the same world and dimension, ordered by distance (no radius limit). */
+    public List<StoredPoint> allInWorld(String world, String dimension, double x, double y, double z)
+            throws SQLException {
+        if (!Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) {
+            throw new IllegalArgumentException("Position must be finite");
+        }
+        return points.all().stream()
+                .filter(stored -> stored.point().in(world, dimension))
+                .map(stored -> new Distant(stored, distanceSquared(stored, x, y, z)))
+                .sorted(Comparator.comparingDouble(Distant::squared))
+                .map(Distant::point)
+                .toList();
+    }
+
     private record Distant(StoredPoint point, double squared) {}
 
     private static double distanceSquared(StoredPoint stored, double x, double y, double z) {

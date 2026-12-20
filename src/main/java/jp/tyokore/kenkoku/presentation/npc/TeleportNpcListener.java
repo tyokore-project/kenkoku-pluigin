@@ -68,7 +68,7 @@ public final class TeleportNpcListener implements Listener {
         Player player = event.getPlayer();
         switch (settings.type()) {
             case SKRIPT -> command(player, settings.teleportCommand());
-            case NORMAL -> openMerchant(player, npc);
+            case NORMAL -> openMerchant(player, npc, stored);
             case ORIGINAL -> openDialog(player);
         }
     }
@@ -81,8 +81,8 @@ public final class TeleportNpcListener implements Listener {
         player.performCommand(command);
     }
 
-    private void openMerchant(Player player, Villager npc) {
-        List<PointListService.Entry> entries = nearby(player);
+    private void openMerchant(Player player, Villager npc, NpcFileDefinition stored) {
+        List<PointListService.Entry> entries = nearby(player, stored);
         if (entries == null) return;
         if (entries.isEmpty()) {
             player.sendMessage("§e近くにポイントはありません");
@@ -107,7 +107,7 @@ public final class TeleportNpcListener implements Listener {
     }
 
     private void openDialog(Player player) {
-        List<PointListService.Entry> entries = nearby(player);
+        List<PointListService.Entry> entries = nearby(player, null);
         if (entries == null) return;
         if (entries.isEmpty()) {
             player.sendMessage("§e近くにポイントはありません");
@@ -121,9 +121,12 @@ public final class TeleportNpcListener implements Listener {
                 .toList());
     }
 
-    private List<PointListService.Entry> nearby(Player player) {
+    private List<PointListService.Entry> nearby(Player player, NpcFileDefinition stored) {
+        double radius = stored == null
+                ? NpcFileDefinition.Option.DEFAULT_POINT_RADIUS : stored.option().effectivePointRadius();
+        boolean distancePricing = stored == null || stored.option().effectiveDistancePricing();
         try {
-            return points.list(player, PointListCommand.DEFAULT_RADIUS);
+            return points.list(player, radius, distancePricing);
         } catch (SQLException e) {
             player.sendMessage("§cポイントの取得に失敗しました。");
             return null;
