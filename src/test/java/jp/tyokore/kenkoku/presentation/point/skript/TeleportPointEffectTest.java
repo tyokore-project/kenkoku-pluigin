@@ -13,8 +13,10 @@ class TeleportPointEffectTest {
     private final Player player = mock(Player.class);
 
     @Test void reportsSuccessRejectionAndErrors() throws Exception {
-        when(service.select(player, 1)).thenReturn(TeleportService.Result.TELEPORTED);
-        when(service.select(player, 2)).thenReturn(TeleportService.Result.INSUFFICIENT_BALANCE);
+        when(service.select(player, 1))
+                .thenReturn(new PointListService.Selection(TeleportService.Result.TELEPORTED, 100));
+        when(service.select(player, 2))
+                .thenReturn(new PointListService.Selection(TeleportService.Result.INSUFFICIENT_BALANCE, 100));
         when(service.select(player, 3)).thenThrow(new IllegalArgumentException("gone"));
         when(service.select(player, 4)).thenThrow(new SQLException("db"));
 

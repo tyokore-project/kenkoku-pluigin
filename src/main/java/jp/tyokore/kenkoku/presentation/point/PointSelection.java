@@ -3,7 +3,6 @@ package jp.tyokore.kenkoku.presentation.point;
 import java.sql.SQLException;
 import java.util.Objects;
 import jp.tyokore.kenkoku.application.point.PointListService;
-import jp.tyokore.kenkoku.application.point.TeleportService;
 import org.bukkit.entity.Player;
 
 /** Runs one selected point through the shared teleport path and reports the outcome. */
@@ -16,7 +15,8 @@ public final class PointSelection {
 
     public void select(Player player, int pointId) {
         try {
-            player.sendMessage(PtpCommand.message(points.select(player, pointId), TeleportService.DEFAULT_FEE));
+            var selection = points.select(player, pointId);
+            player.sendMessage(PtpCommand.message(selection.result(), selection.fee()));
         } catch (SQLException e) {
             player.sendMessage("§cポイントの取得に失敗しました。");
         } catch (IllegalArgumentException e) {

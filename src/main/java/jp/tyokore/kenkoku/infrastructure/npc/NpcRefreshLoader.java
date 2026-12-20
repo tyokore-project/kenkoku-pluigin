@@ -40,7 +40,13 @@ public final class NpcRefreshLoader {
         int chunkX = Math.floorDiv((int) Math.floor(placement.x()), 16);
         int chunkZ = Math.floorDiv((int) Math.floor(placement.z()), 16);
         try {
-            if (!world.isChunkLoaded(chunkX, chunkZ)) world.getChunkAt(chunkX, chunkZ);
+            if (!world.isChunkLoaded(chunkX, chunkZ)) {
+                // Never generate terrain: a placement in an ungenerated chunk is missing.
+                if (!world.isChunkGenerated(chunkX, chunkZ)) {
+                    return new Result(placement, Status.MISSING, null, null);
+                }
+                world.getChunkAt(chunkX, chunkZ);
+            }
         } catch (RuntimeException e) {
             return new Result(placement, Status.FAILED, null, e);
         }

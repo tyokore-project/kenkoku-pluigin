@@ -46,20 +46,26 @@ public final class SystemItems {
     private SystemItems() {}
 
     public static void load(Path directory) throws IOException {
-        wallet = read(directory.resolve("wallet.conf"), DEFAULT_WALLET);
-        banknote = read(directory.resolve("banknote.conf"), DEFAULT_BANKNOTE);
-        spawnEgg = read(directory.resolve("npc_spawn_egg.conf"), DEFAULT_SPAWN_EGG);
+        // Read everything first so one bad file does not leave a mixed set.
+        Definition walletDefinition = read(directory.resolve("wallet.conf"), DEFAULT_WALLET);
+        Definition banknoteDefinition = read(directory.resolve("banknote.conf"), DEFAULT_BANKNOTE);
+        Definition spawnEggDefinition = read(directory.resolve("npc_spawn_egg.conf"), DEFAULT_SPAWN_EGG);
+        wallet = walletDefinition;
+        banknote = banknoteDefinition;
+        spawnEgg = spawnEggDefinition;
     }
 
     static Definition read(Path file, Definition fallback) throws IOException {
         if (!Files.isRegularFile(file)) return fallback;
-        Config config = ConfigFactory.parseFile(file.toFile()).resolve();
-        String materialKey = config.getString("material");
-        Material material = Material.matchMaterial(materialKey);
-        if (material == null) {
-            throw new IllegalArgumentException("Unknown material in " + file.getFileName() + ": " + materialKey);
+        try {
+            Config config = ConfigFactory.parseFile(file.toFile()).resolve();
+            String materialKey = config.getString("material");
+            Material material = Material.matchMaterial(materialKey);
+            if (material == null) throw new IllegalArgumentException("Unknown material: " + materialKey);
+            return new Definition(material, config.getString("name"), config.getStringList("lore"));
+        } catch (com.typesafe.config.ConfigException e) {
+            throw new IllegalArgumentException(file.getFileName() + ": " + e.getMessage(), e);
         }
-        return new Definition(material, config.getString("name"), config.getStringList("lore"));
     }
 
     public static Definition wallet() {

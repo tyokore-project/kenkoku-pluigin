@@ -332,7 +332,7 @@ public class KenkokuPlugin extends JavaPlugin {
      * then clears the setting. It waits for an empty server so startup writes do
      * not collide with the copy.
      */
-    private void migrateIfConfigured() throws SQLException, IOException {
+    private void migrateIfConfigured() {
         String source = getConfig().getString("migration.source-file", "");
         if (source == null || source.isBlank()) return;
         if (!getServer().getOnlinePlayers().isEmpty()) {
@@ -345,13 +345,23 @@ public class KenkokuPlugin extends JavaPlugin {
             getLogger().severe("Migration source does not exist: " + file);
             return;
         }
-        var settings = new DatabaseSettings(DatabaseSettings.Driver.SQLITE, "jdbc:sqlite:" + file, null, null);
-        try (var sourceStore = JdbcStore.open(settings)) {
-            var report = DatabaseMigrator.copy(sourceStore, store);
-            getLogger().info("Database migration finished: " + report.tables() + " tables, " + report.rows() + " rows");
+        try {
+            var settings = new DatabaseSettings(DatabaseSettings.Driver.SQLITE, "jdbc:sqlite:" + file, null, null);
+            try (var sourceStore = JdbcStore.open(settings)) {
+                var report = DatabaseMigrator.copy(sourceStore, store);
+                getLogger().info("Database migration finished: " + report.tables() + " tables, "
+                        + report.rows() + " rows");
+                if (!report.skippedTables().isEmpty()) {
+                    getLogger().warning("Tables missing in the target were skipped: " + report.skippedTables());
+                }
+            }
+            getConfig().set("migration.source-file", "");
+            saveConfig();
+        } catch (IOException | SQLException | RuntimeException e) {
+            // Keep the setting so the admin can fix the cause; never disable the whole plugin.
+            getLogger().log(Level.SEVERE,
+                    "Database migration failed; migration.source-file is kept for a retry", e);
         }
-        getConfig().set("migration.source-file", "");
-        saveConfig();
     }
 
     @Override

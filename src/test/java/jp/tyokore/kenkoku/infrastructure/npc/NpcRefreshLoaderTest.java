@@ -33,10 +33,21 @@ class NpcRefreshLoaderTest {
 
     @Test void loadsAnUnloadedChunkSynchronously() {
         when(world.isChunkLoaded(anyInt(), anyInt())).thenReturn(false);
+        when(world.isChunkGenerated(anyInt(), anyInt())).thenReturn(true);
 
         loader.load(List.of(placement("world", 0, 0))).join();
 
         verify(world).getChunkAt(0, 0);
+    }
+
+    @Test void doesNotGenerateAnUngeneratedChunk() {
+        when(world.isChunkLoaded(anyInt(), anyInt())).thenReturn(false);
+        when(world.isChunkGenerated(anyInt(), anyInt())).thenReturn(false);
+
+        var results = loader.load(List.of(placement("world", 0, 0))).join();
+
+        assertEquals(Status.MISSING, results.getFirst().status());
+        verify(world, never()).getChunkAt(anyInt(), anyInt());
     }
 
     @Test void doesNotLoadAnAlreadyLoadedChunk() {
@@ -49,6 +60,7 @@ class NpcRefreshLoaderTest {
 
     @Test void reportsFailedLoads() {
         when(world.isChunkLoaded(anyInt(), anyInt())).thenReturn(false);
+        when(world.isChunkGenerated(anyInt(), anyInt())).thenReturn(true);
         when(world.getChunkAt(anyInt(), anyInt())).thenThrow(new IllegalStateException("boom"));
 
         assertEquals(Status.FAILED, loader.load(List.of(placement("world", 0, 0))).join().getFirst().status());

@@ -50,10 +50,10 @@ class PointListServiceTest {
                     name -> name.equals("world") ? world : null,
                     new TeleportPricing(TeleportService.DEFAULT_FEE, 0, 0, 1_000_000));
 
-            assertEquals(TeleportService.Result.TELEPORTED, service.select(player, 1));
+            assertEquals(TeleportService.Result.TELEPORTED, service.select(player, 1).result());
 
             points.save(1, new TeleportPoint("near", "gone", "minecraft:overworld", 0, 64, 0, 0, 0, null));
-            assertEquals(TeleportService.Result.WORLD_NOT_LOADED, service.select(player, 1),
+            assertEquals(TeleportService.Result.WORLD_NOT_LOADED, service.select(player, 1).result(),
                     () -> "moved world must be validated again");
 
             points.delete(1);
