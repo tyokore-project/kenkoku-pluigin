@@ -14,7 +14,7 @@ import static org.mockito.Mockito.*;
 
 class WalletFactoryTest {
     @Test void createsLeatherHorseArmorWithOnlyTheWalletIdentifier() {
-        assertEquals(Material.LEATHER_HORSE_ARMOR, WalletFactory.MATERIAL);
+        assertEquals(Material.LEATHER_HORSE_ARMOR, jp.tyokore.kenkoku.infrastructure.item.SystemItems.wallet().material());
         ItemStack item = mock(ItemStack.class);
         ItemMeta meta = mock(ItemMeta.class);
         PersistentDataContainer data = mock(PersistentDataContainer.class);
