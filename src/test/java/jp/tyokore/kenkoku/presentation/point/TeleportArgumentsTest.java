@@ -22,7 +22,8 @@ class TeleportArgumentsTest {
         when(player.hasPermission(anyString())).thenReturn(false);
         when(points.find("spawn")).thenReturn(Optional.of(stored));
 
-        assertEquals(new Parsed(stored, TeleportService.DEFAULT_FEE, null),
+        // No explicit fee: the distance pricing decides.
+        assertEquals(new Parsed(stored, null, null),
                 TeleportArguments.parse(player, new String[] {"spawn"}, points));
     }
 
@@ -39,7 +40,7 @@ class TeleportArgumentsTest {
         when(player.hasPermission(anyString())).thenReturn(true);
         when(points.find("spawn")).thenReturn(Optional.of(stored));
 
-        assertEquals(new Parsed(stored, 0, "Bob"),
+        assertEquals(new Parsed(stored, 0L, "Bob"),
                 TeleportArguments.parse(player, new String[] {"spawn", "0", "Bob"}, points));
     }
 

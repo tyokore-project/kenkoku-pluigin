@@ -36,7 +36,9 @@ class PtpCommandTest {
         when(teleports.teleport(any(), any(), any(), anyLong())).thenReturn(TeleportService.Result.TELEPORTED);
         var sender = mock(Player.class);
         when(sender.hasPermission(TeleportArguments.PERMISSION)).thenReturn(true);
-        return new Fixture(new PtpCommand(points, teleports), points, teleports, sender);
+        return new Fixture(new PtpCommand(points, teleports,
+                new jp.tyokore.kenkoku.application.point.TeleportPricing(TeleportService.DEFAULT_FEE, 0, 0, 1_000_000)),
+                points, teleports, sender);
     }
 
     @Test void teleportsNamedSelectorAndUuidTargets() throws Exception {
