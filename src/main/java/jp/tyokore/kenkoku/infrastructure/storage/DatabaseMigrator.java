@@ -13,13 +13,18 @@ import java.util.List;
 public final class DatabaseMigrator {
     private DatabaseMigrator() {}
 
-    public record Report(int tables, long rows) {}
+    public record Report(int tables, long rows, List<String> skippedTables) {
+        public Report {
+            skippedTables = List.copyOf(skippedTables);
+        }
+    }
 
     public static Report copy(JdbcStore source, JdbcStore target) throws SQLException {
         return source.execute(sourceConnection -> target.transaction(targetConnection -> {
-            var tables = tables(sourceConnection);
-            for (String table : tables) {
-                if (!exists(targetConnection, table)) continue;
+            var sourceTables = tables(sourceConnection);
+            var targetTables = tables(targetConnection);
+            // Any existing row in the target means this is not a fresh migration.
+            for (String table : targetTables) {
                 long rows = count(targetConnection, table);
                 if (rows > 0) {
                     throw new IllegalStateException("移行先の " + table + " に既にデータがあります（"
@@ -28,12 +33,16 @@ public final class DatabaseMigrator {
             }
             int copiedTables = 0;
             long copiedRows = 0;
-            for (String table : tables) {
-                if (!exists(targetConnection, table)) continue;
+            var skipped = new ArrayList<String>();
+            for (String table : sourceTables) {
+                if (!targetTables.contains(table)) {
+                    skipped.add(table);
+                    continue;
+                }
                 copiedRows += copyTable(sourceConnection, targetConnection, table);
                 copiedTables++;
             }
-            return new Report(copiedTables, copiedRows);
+            return new Report(copiedTables, copiedRows, skipped);
         }));
     }
 
@@ -47,13 +56,6 @@ public final class DatabaseMigrator {
             }
         }
         return tables;
-    }
-
-    private static boolean exists(Connection connection, String table) throws SQLException {
-        try (var result = connection.getMetaData().getTables(connection.getCatalog(), null, table,
-                new String[] {"TABLE"})) {
-            return result.next();
-        }
     }
 
     private static long count(Connection connection, String table) throws SQLException {

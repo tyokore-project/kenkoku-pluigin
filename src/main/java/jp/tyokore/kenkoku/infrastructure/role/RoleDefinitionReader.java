@@ -35,13 +35,11 @@ public final class RoleDefinitionReader {
             errors.add("role directory not found: " + directory);
             return new LoadResult(Map.of(), errors, false);
         }
-        List<Path> files;
-        // Includes the system roles under roles/system.
-        try (var stream = Files.walk(directory)) {
-            files = stream.filter(Files::isRegularFile)
-                    .filter(file -> !file.getFileName().toString().startsWith("_"))
-                    .sorted()
-                    .toList();
+        List<Path> files = new ArrayList<>();
+        try {
+            // Only role files: the directory itself and the system roles under roles/system.
+            files.addAll(list(directory));
+            files.addAll(list(directory.resolve("system")));
         } catch (IOException e) {
             errors.add(directory.getFileName() + ": " + e.getMessage());
             return new LoadResult(Map.of(), errors, false);
@@ -60,6 +58,17 @@ public final class RoleDefinitionReader {
             }
         }
         return new LoadResult(definitions, errors, true);
+    }
+
+    private static List<Path> list(Path folder) throws IOException {
+        if (!Files.isDirectory(folder)) return List.of();
+        try (var stream = Files.list(folder)) {
+            return stream.filter(Files::isRegularFile)
+                    .filter(file -> file.getFileName().toString().endsWith(".conf"))
+                    .filter(file -> !file.getFileName().toString().startsWith("_"))
+                    .sorted()
+                    .toList();
+        }
     }
 
     private static RoleDefinition read(Path file) throws IOException {

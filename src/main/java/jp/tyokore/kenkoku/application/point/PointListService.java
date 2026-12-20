@@ -48,13 +48,17 @@ public final class PointListService {
      * Teleports to a selected point through the shared path. The point is read
      * again, so a change between listing and selecting is validated anew.
      */
-    public TeleportService.Result select(Player player, int id) throws SQLException {
+    /** The outcome and the fee that was actually charged (0 when nothing was charged). */
+    public record Selection(TeleportService.Result result, long fee) {}
+
+    public Selection select(Player player, int id) throws SQLException {
         var stored = points.find(id).orElseThrow(
                 () -> new IllegalArgumentException("そのポイントは見つかりませんでした: " + id));
         var point = stored.point();
         World world = worlds.apply(point.world());
-        if (world == null) return TeleportService.Result.WORLD_NOT_LOADED;
+        if (world == null) return new Selection(TeleportService.Result.WORLD_NOT_LOADED, 0);
         Location destination = new Location(world, point.x(), point.y(), point.z(), point.yaw(), point.pitch());
-        return teleports.teleport(player, point, destination, pricing.fee(player.getLocation(), destination));
+        long fee = pricing.fee(player.getLocation(), destination);
+        return new Selection(teleports.teleport(player, point, destination, fee), fee);
     }
 }

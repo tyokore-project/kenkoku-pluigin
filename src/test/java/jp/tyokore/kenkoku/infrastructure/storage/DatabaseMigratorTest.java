@@ -1,6 +1,7 @@
 package jp.tyokore.kenkoku.infrastructure.storage;
 
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
@@ -18,7 +19,7 @@ class DatabaseMigratorTest {
 
             var report = DatabaseMigrator.copy(source, target);
 
-            assertEquals(new DatabaseMigrator.Report(1, 2), report);
+            assertEquals(new DatabaseMigrator.Report(1, 2, List.of()), report);
             assertEquals(2, count(target, "sample"));
         }
     }
@@ -36,6 +37,18 @@ class DatabaseMigratorTest {
         }
     }
 
+    @Test void refusesATargetOnlyTableWithRows() throws Exception {
+        try (var source = JdbcStore.open(directory.resolve("source"));
+                var target = JdbcStore.open(directory.resolve("target"))) {
+            create(source, "sample");
+            create(target, "sample");
+            create(target, "extra");
+            insert(target, "extra", 1, "one");
+
+            assertThrows(IllegalStateException.class, () -> DatabaseMigrator.copy(source, target));
+        }
+    }
+
     @Test void skipsTablesTheTargetDoesNotHave() throws Exception {
         try (var source = JdbcStore.open(directory.resolve("source"));
                 var target = JdbcStore.open(directory.resolve("target"))) {
@@ -45,7 +58,8 @@ class DatabaseMigratorTest {
             insert(source, "unknown", 1, "one");
             create(target, "known");
 
-            assertEquals(new DatabaseMigrator.Report(1, 1), DatabaseMigrator.copy(source, target));
+            assertEquals(new DatabaseMigrator.Report(1, 1, List.of("unknown")),
+                    DatabaseMigrator.copy(source, target));
         }
     }
 
