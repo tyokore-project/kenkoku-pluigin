@@ -32,5 +32,11 @@ class DefinitionFoldersTest {
         Files.writeString(edited, "# own notes");
         DefinitionFolders.create(directory);
         assertEquals("# own notes", Files.readString(edited));
+
+        // Plugin-owned system item files are refreshed, not kept.
+        Path wallet = directory.resolve("items/system-items").resolve("wallet.conf");
+        Files.writeString(wallet, "# own wallet");
+        DefinitionFolders.create(directory);
+        assertNotEquals("# own wallet", Files.readString(wallet));
     }
 }
