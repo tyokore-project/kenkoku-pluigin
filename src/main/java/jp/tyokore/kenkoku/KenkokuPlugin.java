@@ -6,6 +6,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import jp.tyokore.kenkoku.infrastructure.storage.DatabaseMigrator;
 import jp.tyokore.kenkoku.infrastructure.storage.DatabaseSettings;
 import jp.tyokore.kenkoku.infrastructure.storage.DefinitionFolders;
 import jp.tyokore.kenkoku.infrastructure.storage.StorageShutdown;
@@ -27,6 +30,7 @@ import jp.tyokore.kenkoku.presentation.point.PointListCommand;
 import jp.tyokore.kenkoku.application.point.NearbyPointQuery;
 import jp.tyokore.kenkoku.application.point.PointListService;
 import jp.tyokore.kenkoku.application.point.TeleportService;
+import jp.tyokore.kenkoku.application.point.TeleportPricing;
 import jp.tyokore.kenkoku.application.point.TeleportValidator;
 import jp.tyokore.kenkoku.presentation.point.skript.KenkokuSkriptAddon;
 import jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand;
@@ -136,11 +140,12 @@ public class KenkokuPlugin extends JavaPlugin {
             var pointRepository = new TeleportPointRepository(store);
             var teleportService = new TeleportService(balances,
                     new TeleportValidator(balances, getServer()::getWorld), getLogger());
-            var ptpCommand = new PtpCommand(pointRepository, teleportService);
+            var teleportPricing = TeleportPricing.from(getConfig());
+            var ptpCommand = new PtpCommand(pointRepository, teleportService, teleportPricing);
             ptp.setExecutor(ptpCommand);
             ptp.setTabCompleter(ptpCommand);
             var pointListService = new PointListService(new NearbyPointQuery(pointRepository), pointRepository,
-                    teleportService, getServer()::getWorld);
+                    teleportService, getServer()::getWorld, teleportPricing);
             var ptlistCommand = new PointListCommand(pointListService);
             ptlist.setExecutor(ptlistCommand);
             ptlist.setTabCompleter(ptlistCommand);
@@ -294,12 +299,40 @@ public class KenkokuPlugin extends JavaPlugin {
                     });
             krole.setExecutor(kroleCommand);
             krole.setTabCompleter(kroleCommand);
+            migrateIfConfigured();
             getLogger().info("KenkokuPlugin enabled");
         } catch (IOException | SQLException | RuntimeException e) {
             closeStorage();
             getLogger().log(Level.SEVERE, "KenkokuPlugin initialization failed", e);
             getServer().getPluginManager().disablePlugin(this);
         }
+    }
+
+    /**
+     * Runs the one-shot migration from an old SQLite file into the current store,
+     * then clears the setting. It waits for an empty server so startup writes do
+     * not collide with the copy.
+     */
+    private void migrateIfConfigured() throws SQLException, IOException {
+        String source = getConfig().getString("migration.source-file", "");
+        if (source == null || source.isBlank()) return;
+        if (!getServer().getOnlinePlayers().isEmpty()) {
+            getLogger().warning("Database migration is waiting for an empty server; no player may be online.");
+            return;
+        }
+        Path file = Path.of(source);
+        if (!file.isAbsolute()) file = getDataFolder().toPath().resolve(file);
+        if (!Files.isRegularFile(file)) {
+            getLogger().severe("Migration source does not exist: " + file);
+            return;
+        }
+        var settings = new DatabaseSettings(DatabaseSettings.Driver.SQLITE, "jdbc:sqlite:" + file, null, null);
+        try (var sourceStore = JdbcStore.open(settings)) {
+            var report = DatabaseMigrator.copy(sourceStore, store);
+            getLogger().info("Database migration finished: " + report.tables() + " tables, " + report.rows() + " rows");
+        }
+        getConfig().set("migration.source-file", "");
+        saveConfig();
     }
 
     @Override

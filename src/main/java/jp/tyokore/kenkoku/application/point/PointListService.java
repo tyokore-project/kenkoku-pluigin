@@ -20,13 +20,15 @@ public final class PointListService {
     private final TeleportPointRepository points;
     private final TeleportService teleports;
     private final Function<String, World> worlds;
+    private final TeleportPricing pricing;
 
     public PointListService(NearbyPointQuery nearby, TeleportPointRepository points,
-            TeleportService teleports, Function<String, World> worlds) {
+            TeleportService teleports, Function<String, World> worlds, TeleportPricing pricing) {
         this.nearby = Objects.requireNonNull(nearby);
         this.points = Objects.requireNonNull(points);
         this.teleports = Objects.requireNonNull(teleports);
         this.worlds = Objects.requireNonNull(worlds);
+        this.pricing = Objects.requireNonNull(pricing);
     }
 
     /** Points near the player in the same world and dimension, with the default fee. */
@@ -36,7 +38,9 @@ public final class PointListService {
                         location.getX(), location.getY(), location.getZ(), radius)
                 .stream()
                 .map(stored -> new Entry(stored.id(), stored.point().name(),
-                        stored.point().x(), stored.point().y(), stored.point().z(), TeleportService.DEFAULT_FEE))
+                        stored.point().x(), stored.point().y(), stored.point().z(),
+                        pricing.fee(location, new Location(location.getWorld(),
+                                stored.point().x(), stored.point().y(), stored.point().z()))))
                 .toList();
     }
 
@@ -50,8 +54,7 @@ public final class PointListService {
         var point = stored.point();
         World world = worlds.apply(point.world());
         if (world == null) return TeleportService.Result.WORLD_NOT_LOADED;
-        return teleports.teleport(player, point,
-                new Location(world, point.x(), point.y(), point.z(), point.yaw(), point.pitch()),
-                TeleportService.DEFAULT_FEE);
+        Location destination = new Location(world, point.x(), point.y(), point.z(), point.yaw(), point.pitch());
+        return teleports.teleport(player, point, destination, pricing.fee(player.getLocation(), destination));
     }
 }

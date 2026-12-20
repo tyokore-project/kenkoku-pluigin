@@ -21,10 +21,13 @@ public final class PtpCommand implements CommandExecutor, TabCompleter {
 
     private final TeleportPointRepository points;
     private final TeleportService teleports;
+    private final jp.tyokore.kenkoku.application.point.TeleportPricing pricing;
 
-    public PtpCommand(TeleportPointRepository points, TeleportService teleports) {
+    public PtpCommand(TeleportPointRepository points, TeleportService teleports,
+            jp.tyokore.kenkoku.application.point.TeleportPricing pricing) {
         this.points = points;
         this.teleports = teleports;
+        this.pricing = pricing;
     }
 
     @Override
@@ -59,8 +62,10 @@ public final class PtpCommand implements CommandExecutor, TabCompleter {
             Player target = player;
             if (parsed.target() != null) target = PlayerTargets.online(sender, parsed.target());
             var point = parsed.point().point();
-            sender.sendMessage(message(
-                    teleports.teleport(target, point, location(point), parsed.fee()), parsed.fee()));
+            Location destination = location(point);
+            // An operator-specified fee overrides the distance pricing.
+            long fee = parsed.fee() != null ? parsed.fee() : pricing.fee(target.getLocation(), destination);
+            sender.sendMessage(message(teleports.teleport(target, point, destination, fee), fee));
         } catch (IllegalArgumentException e) {
             sender.sendMessage("§c" + (e.getMessage() == null
                     ? "使い方: /ptp <ポイント名> [料金] [プレイヤー]" : e.getMessage()));

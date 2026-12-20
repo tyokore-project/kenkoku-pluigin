@@ -31,7 +31,8 @@ class PointListServiceTest {
             var points = new TeleportPointRepository(store);
             points.save(1, new TeleportPoint("near", "world", "minecraft:overworld", 3, 64, 4, 0, 0, null));
             points.save(2, new TeleportPoint("far", "world", "minecraft:overworld", 100, 64, 0, 0, 0, null));
-            var service = new PointListService(new NearbyPointQuery(points), points, teleports, name -> world);
+            var service = new PointListService(new NearbyPointQuery(points), points, teleports, name -> world,
+                    new TeleportPricing(TeleportService.DEFAULT_FEE, 0, 0, 1_000_000));
 
             assertEquals(List.of(new Entry(1, "near", 3, 64, 4, TeleportService.DEFAULT_FEE)),
                     service.list(player, 10));
@@ -46,7 +47,8 @@ class PointListServiceTest {
             when(teleports.teleport(eq(player), any(TeleportPoint.class), any(Location.class),
                     eq(TeleportService.DEFAULT_FEE))).thenReturn(TeleportService.Result.TELEPORTED);
             var service = new PointListService(new NearbyPointQuery(points), points, teleports,
-                    name -> name.equals("world") ? world : null);
+                    name -> name.equals("world") ? world : null,
+                    new TeleportPricing(TeleportService.DEFAULT_FEE, 0, 0, 1_000_000));
 
             assertEquals(TeleportService.Result.TELEPORTED, service.select(player, 1));
 
