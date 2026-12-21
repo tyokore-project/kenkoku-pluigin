@@ -4,6 +4,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import jp.tyokore.kenkoku.domain.point.TeleportPoint;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository.StoredPoint;
 import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
@@ -19,9 +20,11 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
     public static final String PERMISSION = "kenkoku.point.admin";
 
     private final TeleportPointRepository points;
+    private final CountryRepository countries;
 
-    public PtsCommand(TeleportPointRepository points) {
+    public PtsCommand(TeleportPointRepository points, CountryRepository countries) {
         this.points = points;
+        this.countries = countries;
     }
 
     @Override
@@ -34,8 +37,10 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
                     candidates.add(0, "remove");
                     yield CommandCompletions.filter(candidates, args[0]);
                 }
-                // Arg 2 is a free-text new point name, or a numeric country ID: no completion.
+                // Arg 2 is a fee (free text) or the point name after remove.
                 case 2 -> args[0].equals("remove") ? CommandCompletions.filter(pointNames(), args[1]) : List.of();
+                // Arg 3 is a country name.
+                case 3 -> args[0].equals("remove") ? List.of() : countryNames(args[2]);
                 default -> List.of();
             };
         } catch (SQLException e) {
@@ -47,6 +52,12 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
         var names = new ArrayList<String>();
         for (var stored : points.all()) names.add(stored.point().name());
         return names;
+    }
+
+    private List<String> countryNames(String prefix) throws SQLException {
+        var names = new ArrayList<String>();
+        for (var country : countries.all()) names.add(country.name());
+        return CommandCompletions.filter(names, prefix);
     }
 
     @Override
@@ -69,13 +80,17 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
                 player.sendMessage("§aポイント '" + args[1] + "' を削除しました");
                 return true;
             }
+            if (args.length < 2) throw new IllegalArgumentException();
             var existing = points.find(args[0]);
-            // "-" clears the country; omitted arguments keep the saved values.
-            Integer countryId = args.length >= 2
-                    ? (args[1].equals("-") ? null : Integer.parseInt(args[1]))
-                    : existing.map(stored -> stored.point().countryId()).orElse(null);
-            long fee = args.length >= 3 ? Long.parseLong(args[2])
-                    : existing.map(stored -> stored.point().fee()).orElse(0L);
+            // "-" keeps the saved fee; an omitted country keeps the saved country.
+            long fee = args[1].equals("-") ? existing.map(stored -> stored.point().fee()).orElse(0L)
+                    : Long.parseLong(args[1]);
+            Integer countryId;
+            if (args.length == 3) {
+                countryId = args[2].equals("-") ? null : resolveCountryId(args[2]);
+            } else {
+                countryId = existing.map(stored -> stored.point().countryId()).orElse(null);
+            }
             Location location = player.getLocation();
             var point = new TeleportPoint(args[0], location.getWorld().getName(),
                     location.getWorld().getKey().toString(), location.getX(), location.getY(), location.getZ(),
@@ -83,12 +98,21 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
             int id = existing.isPresent() ? existing.get().id() : points.nextId();
             points.save(id, point);
             player.sendMessage("§aポイント '" + args[0] + "' を保存しました (ID " + id + ", 料金 " + fee + ")");
+        } catch (NumberFormatException e) {
+            player.sendMessage("§c料金と国は数値または名前で指定してください。");
         } catch (IllegalArgumentException e) {
             player.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /pts <ポイント名> [国ID|-] [料金] | /pts remove <ポイント名>" : e.getMessage()));
+                    ? "使い方: /pts <ポイント名> <料金|-> [国名|-] | /pts remove <ポイント名>" : e.getMessage()));
         } catch (SQLException e) {
             player.sendMessage("§cポイントの保存に失敗しました。");
         }
         return true;
+    }
+
+    private Integer resolveCountryId(String name) throws SQLException {
+        for (var country : countries.all()) {
+            if (country.name().equals(name)) return country.id();
+        }
+        throw new IllegalArgumentException("国が見つかりません: " + name);
     }
 }

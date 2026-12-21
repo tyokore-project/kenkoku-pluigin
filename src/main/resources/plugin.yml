@@ -11,7 +11,7 @@ commands:
     usage: /ptp <point_name> [fee] [player|@selector|UUID]
   pts:
     description: Save, update or remove a teleport point (operators only)
-    usage: /pts <point_name> [country ID] | /pts remove <point_name>
+    usage: /pts <point_name> <fee|-> [country_name|-] | /pts remove <point_name>
     permission: kenkoku.point.admin
 
   ptlist:

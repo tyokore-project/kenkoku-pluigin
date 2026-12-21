@@ -153,9 +153,6 @@ public class KenkokuPlugin extends JavaPlugin {
             var pointSelection = new PointSelection(pointListService);
             var pointMerchants = new PointMerchantListener(pointSelection::select);
             getServer().getPluginManager().registerEvents(pointMerchants, this);
-            var ptsCommand = new PtsCommand(pointRepository);
-            pts.setExecutor(ptsCommand);
-            pts.setTabCompleter(ptsCommand);
             var balanceCommand = new BalanceAdminCommand(balances, balanceService, currencySettings, getLogger());
             kbalance.setExecutor(balanceCommand);
             kbalance.setTabCompleter(balanceCommand);
@@ -240,6 +237,9 @@ public class KenkokuPlugin extends JavaPlugin {
                     new AcquisitionTracker(getServer()::getCurrentTick));
             getServer().getPluginManager().registerEvents(itemTriggers, this);
             var countryRepository = new CountryRepository(store);
+            var ptsCommand = new PtsCommand(pointRepository, countryRepository);
+            pts.setExecutor(ptsCommand);
+            pts.setTabCompleter(ptsCommand);
             var nationalityRepository = new NationalityRepository(store);
             var countryService = new CountryService(countryRepository);
             var kcountryCommand = new CountryAdminCommand(countryRepository, countryService);
