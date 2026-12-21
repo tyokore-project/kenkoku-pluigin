@@ -77,7 +77,7 @@ public final class TeleportNpcListener implements Listener {
                 }
             }
             case NORMAL -> openMerchant(player, npc, stored);
-            case ORIGINAL -> openDialog(player);
+            case ORIGINAL -> openDialog(player, stored);
         }
     }
 
@@ -114,8 +114,8 @@ public final class TeleportNpcListener implements Listener {
         ItemDelivery.give(player, tickets.get());
     }
 
-    private void openDialog(Player player) {
-        List<PointListService.Entry> entries = nearby(player, null);
+    private void openDialog(Player player, NpcFileDefinition stored) {
+        List<PointListService.Entry> entries = nearby(player, stored);
         if (entries == null) return;
         if (entries.isEmpty()) {
             player.sendMessage("§e近くにポイントはありません");

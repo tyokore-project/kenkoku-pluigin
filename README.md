@@ -89,6 +89,14 @@ permissions = ["kenkoku.role.king", "kenkoku.country.admin"]
 - 付与データに定義の無い役職 ID が残っている場合は警告しますが、勝手に削除しません。
 - `/krole list` は役職一覧とオンライン保持者、`/krole reload` は `roles.directory` の再読込と権限の再適用を行います。
 
+### 旧形式（`roles.file`）からの移行
+
+以前の `roles.file`（1ファイルに `roles { king { ... } }` をまとめた HOCON）も読み込めます。`roles.directory` が未設定の場合は `roles.file` の親ディレクトリを役職ディレクトリとして扱います。旧ファイルは各エントリを個別の役職として展開し、エントリのキーを役職 ID とします。不正なエントリはその役職だけエラーとして隔離し、他の役職は読み込みます。
+
+1. `config.yml` の `roles.file` を `roles.directory` に置き換えます（旧ファイルが `roles/roles.conf` なら `directory: roles`）。
+2. 旧ファイルをそのまま役職ディレクトリに置くか、`roles/king.conf` のように 1ファイル=1役職へ分割します。
+3. `/krole list` で役職と保持者が変わっていないことを確認し、不要になった旧ファイルを削除します。
+
 ## 埋め込みコマンド（/kembed）
 
 `/kembed` で設定したコマンドはコンソール権限で実行されます。`kenkoku.item.admin` は実質的にコンソールコマンド実行権限になるため、付与先を限定してください。

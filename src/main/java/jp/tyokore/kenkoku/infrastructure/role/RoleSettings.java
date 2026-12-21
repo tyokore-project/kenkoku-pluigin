@@ -14,8 +14,20 @@ public record RoleSettings(Path directory, boolean applyPermissions) {
     public static RoleSettings from(ConfigurationSection config, Path dataFolder) {
         Objects.requireNonNull(config);
         Objects.requireNonNull(dataFolder);
-        String directory = config.getString("roles.directory", "roles");
-        if (directory == null || directory.isBlank()) {
+        // Ignore the default from the bundled config.yml: an old file only sets roles.file.
+        String directory = config.contains("roles.directory", true)
+                ? config.getString("roles.directory") : null;
+        if (directory == null) {
+            // Backward compatibility: the old single-file setting names a file inside the role directory.
+            String file = config.getString("roles.file");
+            if (file == null || file.isBlank()) {
+                directory = "roles";
+            } else {
+                Path parent = Path.of(file).getParent();
+                directory = parent == null ? "." : parent.toString();
+            }
+        }
+        if (directory.isBlank()) {
             throw new IllegalArgumentException("roles.directory must be non-blank");
         }
         return new RoleSettings(dataFolder.resolve(directory), config.getBoolean("roles.apply-permissions", true));

@@ -47,12 +47,13 @@ public final class RoleDefinitionReader {
         var definitions = new LinkedHashMap<String, RoleDefinition>();
         for (Path file : files) {
             try {
-                var role = read(file);
-                if (definitions.containsKey(role.id())) {
-                    errors.add(file.getFileName() + ": duplicate role id: " + role.id());
-                    continue;
+                for (RoleDefinition role : read(file, errors)) {
+                    if (definitions.containsKey(role.id())) {
+                        errors.add(file.getFileName() + ": duplicate role id: " + role.id());
+                        continue;
+                    }
+                    definitions.put(role.id(), role);
                 }
-                definitions.put(role.id(), role);
             } catch (IOException | IllegalArgumentException e) {
                 errors.add(file.getFileName() + ": " + e.getMessage());
             }
@@ -71,17 +72,42 @@ public final class RoleDefinitionReader {
         }
     }
 
-    private static RoleDefinition read(Path file) throws IOException {
+    private static List<RoleDefinition> read(Path file, List<String> errors) throws IOException {
         ConfigObject root = NpcDefinitionReader.parse(file, NpcDefinitionReader.Format.HOCON);
-        for (String field : root.keySet()) {
-            if (!field.equals("id") && !field.equals("name") && !field.equals("permissions")) {
+        if (root.get("roles") instanceof ConfigObject roles) {
+            return legacy(file, roles, errors);
+        }
+        return List.of(role(text(root, "id"), root, true));
+    }
+
+    /**
+     * The old single-file format {@code roles { king { name = ... } }} where the
+     * entry key is the role ID. Each invalid entry is reported and skipped.
+     */
+    private static List<RoleDefinition> legacy(Path file, ConfigObject roles, List<String> errors) {
+        var definitions = new ArrayList<RoleDefinition>();
+        for (Map.Entry<String, ConfigValue> entry : roles.entrySet()) {
+            try {
+                if (!(entry.getValue() instanceof ConfigObject role)) {
+                    throw new IllegalArgumentException("must be an object");
+                }
+                definitions.add(role(entry.getKey(), role, false));
+            } catch (IllegalArgumentException e) {
+                errors.add(file.getFileName() + ": roles." + entry.getKey() + ": " + e.getMessage());
+            }
+        }
+        return definitions;
+    }
+
+    private static RoleDefinition role(String id, ConfigObject fields, boolean hasId) {
+        for (String field : fields.keySet()) {
+            if (!field.equals("name") && !field.equals("permissions") && !(hasId && field.equals("id"))) {
                 throw new IllegalArgumentException("unknown field: " + field);
             }
         }
-        String id = text(root, "id");
-        String name = text(root, "name");
+        String name = text(fields, "name");
         var permissions = new LinkedHashSet<String>();
-        ConfigValue permissionsValue = root.get("permissions");
+        ConfigValue permissionsValue = fields.get("permissions");
         if (permissionsValue != null) {
             if (!(permissionsValue instanceof ConfigList list)) {
                 throw new IllegalArgumentException("permissions must be a list");
