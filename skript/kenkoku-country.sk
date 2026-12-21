@@ -42,6 +42,8 @@ function countryInviteMenu(p: player, country: number):
         add 1 to {_i}
         if {_i} > 45:
             exit loop
+    if size of king countries of {_p} > 1:
+        set slot 45 of {_menu} to arrow named "&e国選択に戻る"
     set slot 49 of {_menu} to paper named "&7国 ID: %{_country}%"
     set {kenkoku.country::%{_u}%::menu} to {_menu}
     set {kenkoku.country::%{_u}%::mode} to "invite"
@@ -109,6 +111,13 @@ on inventory click:
         {kenkoku.country::%{_u}%::menu} is {_menu}
         countryInviteMenu(player, {_id})
     else if {_mode} is "invite":
+        if {_key} is 46:
+            slot 45 of {_menu} is not air
+            wait 1 tick
+            {kenkoku.country::%{_u}%::mode} is "invite"
+            {kenkoku.country::%{_u}%::menu} is {_menu}
+            countryMenu(player)
+            stop
         set {_target} to {kenkoku.country::%{_u}%::target::%{_key}%}
         set {_country} to {kenkoku.country::%{_u}%::country}
         {_target} is set
