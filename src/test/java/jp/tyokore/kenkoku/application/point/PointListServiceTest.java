@@ -21,6 +21,10 @@ class PointListServiceTest {
 
     private final World world = mock(World.class);
     private final Player player = mock(Player.class);
+
+    @org.junit.jupiter.api.BeforeEach void giveThePlayerAnId() {
+        when(player.getUniqueId()).thenReturn(java.util.UUID.randomUUID());
+    }
     private final TeleportService teleports = mock(TeleportService.class);
 
     @Test void listsNearbyPointsWithTheFeeForEveryone() throws Exception {
@@ -31,10 +35,10 @@ class PointListServiceTest {
             var points = new TeleportPointRepository(store);
             points.save(1, new TeleportPoint("near", "world", "minecraft:overworld", 3, 64, 4, 0, 0, null));
             points.save(2, new TeleportPoint("far", "world", "minecraft:overworld", 100, 64, 0, 0, 0, null));
-            var service = new PointListService(new NearbyPointQuery(points), points, teleports, name -> world,
-                    new TeleportPricing(TeleportService.DEFAULT_FEE, 0, 0, 1_000_000));
+            var service = new PointListService(new NearbyPointQuery(points), points, teleports, name -> world);
 
-            assertEquals(List.of(new Entry(1, "near", 3, 64, 4, TeleportService.DEFAULT_FEE)),
+            // Defaults: base 100 + round(5 blocks * 0.5) = 103 for rank 1.
+            assertEquals(List.of(new Entry(1, "near", 3, 64, 4, 103)),
                     service.list(player, 10));
             assertEquals(List.of(), service.list(player, 1));
         }
@@ -45,10 +49,9 @@ class PointListServiceTest {
             var points = new TeleportPointRepository(store);
             points.save(1, new TeleportPoint("near", "world", "minecraft:overworld", 0, 64, 0, 0, 0, null));
             when(teleports.teleport(eq(player), any(TeleportPoint.class), any(Location.class),
-                    eq(TeleportService.DEFAULT_FEE))).thenReturn(TeleportService.Result.TELEPORTED);
+                    eq(100L))).thenReturn(TeleportService.Result.TELEPORTED);
             var service = new PointListService(new NearbyPointQuery(points), points, teleports,
-                    name -> name.equals("world") ? world : null,
-                    new TeleportPricing(TeleportService.DEFAULT_FEE, 0, 0, 1_000_000));
+                    name -> name.equals("world") ? world : null);
 
             assertEquals(TeleportService.Result.TELEPORTED, service.select(player, 1).result());
 

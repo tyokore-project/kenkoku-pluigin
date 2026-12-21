@@ -5,18 +5,17 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
 
 /**
  * Hand-off from the teleport NPC to the Skript point GUI. The listener clears
  * it after the command, so a player typing the command has no context.
  */
 public final class TeleportContext {
-    public record Context(int npcId, double radius, boolean distancePricing) {
+    public record Context(int npcId, NpcFileDefinition.Option option) {
         public Context {
             if (npcId <= 0) throw new IllegalArgumentException("NPC ID must be positive");
-            if (Double.isNaN(radius) || radius < -1) {
-                throw new IllegalArgumentException("Radius must be -1 or non-negative");
-            }
+            Objects.requireNonNull(option);
         }
     }
 

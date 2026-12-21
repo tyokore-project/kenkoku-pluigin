@@ -60,7 +60,7 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         try {
-            if (args.length < 1 || args.length > 3) throw new IllegalArgumentException();
+            if (args.length < 1 || args.length > 4) throw new IllegalArgumentException();
             if (args[0].equals("remove")) {
                 if (args.length != 2) throw new IllegalArgumentException();
                 StoredPoint stored = points.find(args[1]).orElseThrow(
@@ -69,18 +69,21 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
                 player.sendMessage("§aポイント '" + args[1] + "' を削除しました");
                 return true;
             }
-            Integer countryId = args.length == 2 ? Integer.parseInt(args[1]) : null;
+            var existing = points.find(args[0]);
+            // "-" leaves the country unset; an omitted fee keeps the saved one.
+            Integer countryId = args.length >= 2 && !args[1].equals("-") ? Integer.parseInt(args[1]) : null;
+            long fee = args.length >= 3 ? Long.parseLong(args[2])
+                    : existing.map(stored -> stored.point().fee()).orElse(0L);
             Location location = player.getLocation();
             var point = new TeleportPoint(args[0], location.getWorld().getName(),
                     location.getWorld().getKey().toString(), location.getX(), location.getY(), location.getZ(),
-                    location.getYaw(), location.getPitch(), countryId);
-            var existing = points.find(args[0]);
+                    location.getYaw(), location.getPitch(), countryId, fee);
             int id = existing.isPresent() ? existing.get().id() : points.nextId();
             points.save(id, point);
-            player.sendMessage("§aポイント '" + args[0] + "' を保存しました (ID " + id + ")");
+            player.sendMessage("§aポイント '" + args[0] + "' を保存しました (ID " + id + ", 料金 " + fee + ")");
         } catch (IllegalArgumentException e) {
             player.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /pts <ポイント名> [国ID] | /pts remove <ポイント名>" : e.getMessage()));
+                    ? "使い方: /pts <ポイント名> [国ID|-] [料金] | /pts remove <ポイント名>" : e.getMessage()));
         } catch (SQLException e) {
             player.sendMessage("§cポイントの保存に失敗しました。");
         }

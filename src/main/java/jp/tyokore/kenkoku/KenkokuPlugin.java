@@ -30,7 +30,6 @@ import jp.tyokore.kenkoku.presentation.point.PointListCommand;
 import jp.tyokore.kenkoku.application.point.NearbyPointQuery;
 import jp.tyokore.kenkoku.application.point.PointListService;
 import jp.tyokore.kenkoku.application.point.TeleportService;
-import jp.tyokore.kenkoku.application.point.TeleportPricing;
 import jp.tyokore.kenkoku.application.point.TeleportValidator;
 import jp.tyokore.kenkoku.presentation.point.skript.KenkokuSkriptAddon;
 import jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand;
@@ -143,12 +142,11 @@ public class KenkokuPlugin extends JavaPlugin {
             var pointRepository = new TeleportPointRepository(store);
             var teleportService = new TeleportService(balances,
                     new TeleportValidator(balances, getServer()::getWorld), getLogger());
-            var teleportPricing = TeleportPricing.from(getConfig());
-            var ptpCommand = new PtpCommand(pointRepository, teleportService, teleportPricing);
+            var ptpCommand = new PtpCommand(pointRepository, teleportService);
             ptp.setExecutor(ptpCommand);
             ptp.setTabCompleter(ptpCommand);
             var pointListService = new PointListService(new NearbyPointQuery(pointRepository), pointRepository,
-                    teleportService, getServer()::getWorld, teleportPricing);
+                    teleportService, getServer()::getWorld);
             var ptlistCommand = new PointListCommand(pointListService);
             ptlist.setExecutor(ptlistCommand);
             ptlist.setTabCompleter(ptlistCommand);

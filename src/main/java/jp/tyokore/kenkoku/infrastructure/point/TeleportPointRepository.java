@@ -17,7 +17,7 @@ public final class TeleportPointRepository {
         }
     }
 
-    private static final String COLUMNS = "id, name, world, dimension, x, y, z, yaw, pitch, country_id";
+    private static final String COLUMNS = "id, name, world, dimension, x, y, z, yaw, pitch, country_id, fee";
 
     private final JdbcStore store;
 
@@ -34,10 +34,11 @@ public final class TeleportPointRepository {
         Objects.requireNonNull(point);
         store.execute(connection -> {
             try (var statement = connection.prepareStatement(
-                    "INSERT INTO teleport_points (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                    "INSERT INTO teleport_points (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                             + store.dialect().upsert("id", "name = excluded.name, world = excluded.world, "
                             + "dimension = excluded.dimension, x = excluded.x, y = excluded.y, z = excluded.z, "
-                            + "yaw = excluded.yaw, pitch = excluded.pitch, country_id = excluded.country_id"))) {
+                            + "yaw = excluded.yaw, pitch = excluded.pitch, country_id = excluded.country_id, "
+                            + "fee = excluded.fee"))) {
                 statement.setInt(1, id);
                 statement.setString(2, point.name());
                 statement.setString(3, point.world());
@@ -48,6 +49,7 @@ public final class TeleportPointRepository {
                 statement.setFloat(8, point.yaw());
                 statement.setFloat(9, point.pitch());
                 statement.setObject(10, point.countryId());
+                statement.setLong(11, point.fee());
                 statement.executeUpdate();
             }
             return null;
@@ -116,6 +118,6 @@ public final class TeleportPointRepository {
         Integer countryId = result.wasNull() ? null : country;
         return new StoredPoint(result.getInt(1), new TeleportPoint(result.getString(2), result.getString(3),
                 result.getString(4), result.getDouble(5), result.getDouble(6), result.getDouble(7),
-                (float) result.getDouble(8), (float) result.getDouble(9), countryId));
+                (float) result.getDouble(8), (float) result.getDouble(9), countryId, result.getLong(11)));
     }
 }

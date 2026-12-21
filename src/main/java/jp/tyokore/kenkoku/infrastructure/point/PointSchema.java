@@ -19,9 +19,15 @@ final class PointSchema {
                     z REAL NOT NULL,
                     yaw REAL NOT NULL,
                     pitch REAL NOT NULL,
-                    country_id INTEGER CHECK(country_id > 0)
+                    country_id INTEGER CHECK(country_id > 0),
+                    fee BIGINT NOT NULL DEFAULT 0
                 )
                 """);
+            try {
+                statement.executeUpdate("ALTER TABLE teleport_points ADD COLUMN fee BIGINT NOT NULL DEFAULT 0");
+            } catch (SQLException e) {
+                if (!jp.tyokore.kenkoku.infrastructure.storage.SqlErrors.isDuplicateColumn(e)) throw e;
+            }
         }
     }
 }

@@ -24,7 +24,11 @@ public final class TeleportContextExpression extends SimpleExpression<String> {
         Player target = player.getSingle(event);
         if (target == null) return new String[0];
         return TeleportContext.peek(target.getUniqueId())
-                .map(context -> new String[] {context.radius() + "|" + context.distancePricing()})
+                .map(context -> {
+                    var option = context.option();
+                    return new String[] {option.effectivePointRadius() + "|" + option.effectiveBaseFee()
+                            + "|" + option.effectivePerBlock() + "|" + option.effectiveRankStep()};
+                })
                 .orElse(new String[0]);
     }
 

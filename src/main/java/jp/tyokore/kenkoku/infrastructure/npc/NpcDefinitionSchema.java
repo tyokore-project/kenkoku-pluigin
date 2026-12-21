@@ -21,7 +21,10 @@ final class NpcDefinitionSchema {
                     level INTEGER NOT NULL CHECK(level BETWEEN 1 AND 5),
                     profession TEXT,
                     point_radius DOUBLE PRECISION,
-                    distance_pricing INTEGER CHECK(distance_pricing IN (0, 1))
+                    distance_pricing INTEGER CHECK(distance_pricing IN (0, 1)),
+                    base_fee BIGINT CHECK(base_fee >= 0),
+                    per_block DOUBLE PRECISION CHECK(per_block >= 0),
+                    rank_step BIGINT CHECK(rank_step >= 0)
                 )""");
             statement.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS trades (
@@ -66,6 +69,9 @@ final class NpcDefinitionSchema {
             addColumnIfMissing(connection, statement, "npc_offers", "view_name", "TEXT");
             addColumnIfMissing(connection, statement, "npcs", "point_radius", "DOUBLE PRECISION");
             addColumnIfMissing(connection, statement, "npcs", "distance_pricing", "INTEGER");
+            addColumnIfMissing(connection, statement, "npcs", "base_fee", "BIGINT");
+            addColumnIfMissing(connection, statement, "npcs", "per_block", "DOUBLE PRECISION");
+            addColumnIfMissing(connection, statement, "npcs", "rank_step", "BIGINT");
         }
     }
 
@@ -117,14 +123,6 @@ final class NpcDefinitionSchema {
     }
 
     static boolean isDuplicateColumn(SQLException error) {
-        for (SQLException e = error; e != null; e = e.getNextException()) {
-            // 42S21/1060: MySQL, 42701: PostgreSQL; SQLite reports only the message.
-            if ("42S21".equals(e.getSQLState()) || "42701".equals(e.getSQLState()) || e.getErrorCode() == 1060) {
-                return true;
-            }
-            String message = e.getMessage();
-            if (message != null && message.toLowerCase(Locale.ROOT).contains("duplicate column")) return true;
-        }
-        return false;
+        return jp.tyokore.kenkoku.infrastructure.storage.SqlErrors.isDuplicateColumn(error);
     }
 }

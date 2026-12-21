@@ -1,55 +1,34 @@
 package jp.tyokore.kenkoku.application.point;
 
-import org.bukkit.Location;
-import org.bukkit.World;
+import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.Mockito.*;
 
 class TeleportPricingTest {
-    private final World world = mock(World.class);
+    @Test void addsBasePointDistanceAndRank() {
+        var pricing = new TeleportPricing(100, 0.5, 20);
 
-    @Test void addsThePerBlockRateToTheBase() {
-        var pricing = new TeleportPricing(1000, 1, 0, 1_000_000);
-
-        assertEquals(1005, pricing.fee(new Location(world, 0, 0, 0), new Location(world, 3, 4, 0)));
+        // 100 + 500 + round(100 * 0.5) + (3 - 1) * 20 = 690
+        assertEquals(690, pricing.fee(100, 3, 500));
     }
 
-    @Test void keepsAFlatFeeWhenTheRateIsZero() {
-        var pricing = new TeleportPricing(1000, 0, 0, 1_000_000);
-
-        assertEquals(1000, pricing.fee(new Location(world, 0, 0, 0), new Location(world, 100, 0, 0)));
+    @Test void rejectsInvalidInput() {
+        var pricing = new TeleportPricing(100, 0.5, 20);
+        assertThrows(IllegalArgumentException.class, () -> pricing.fee(-1, 1, 0));
+        assertThrows(IllegalArgumentException.class, () -> pricing.fee(1, 0, 0));
+        assertThrows(IllegalArgumentException.class, () -> pricing.fee(1, 1, -1));
+        assertThrows(IllegalArgumentException.class, () -> new TeleportPricing(-1, 0, 0));
     }
 
-    @Test void clampsToTheBounds() {
-        assertEquals(1002, new TeleportPricing(1000, 1, 0, 1002)
-                .fee(new Location(world, 0, 0, 0), new Location(world, 100, 0, 0)));
-        assertEquals(2000, new TeleportPricing(1000, 1, 2000, 1_000_000)
-                .fee(new Location(world, 0, 0, 0), new Location(world, 1, 0, 0)));
+    @Test void doesNotOverflow() {
+        assertEquals(Long.MAX_VALUE, new TeleportPricing(100, Double.MAX_VALUE, 20).fee(1000, 1, 0));
     }
 
-    @Test void usesTheBaseWithoutAMeaningfulDistance() {
-        var pricing = new TeleportPricing(1000, 5, 0, 1_000_000);
-        var other = mock(World.class);
+    @Test void takesTheNpcOption() {
+        var pricing = TeleportPricing.from(new NpcFileDefinition.Option(null, false, 300L, 1.0, 5L));
 
-        assertEquals(1000, pricing.fee(null, new Location(world, 0, 0, 0)));
-        assertEquals(1000, pricing.fee(new Location(world, 0, 0, 0), new Location(other, 100, 0, 0)));
-    }
-
-    @Test void chargesTheBaseWhenDistancePricingIsOff() {
-        var pricing = new TeleportPricing(1000, 5, 0, 1_000_000);
-
-        assertEquals(1000, pricing.fee(new Location(world, 0, 0, 0), new Location(world, 100, 0, 0), false));
-    }
-
-    @Test void capsBeforeRoundingCanOverflow() {
-        var pricing = new TeleportPricing(1000, Long.MAX_VALUE, 0, 5000);
-
-        assertEquals(5000, pricing.fee(new Location(world, 0, 0, 0), new Location(world, 100, 0, 0)));
-    }
-
-    @Test void rejectsInvalidBounds() {
-        assertThrows(IllegalArgumentException.class, () -> new TeleportPricing(-1, 0, 0, 10));
-        assertThrows(IllegalArgumentException.class, () -> new TeleportPricing(0, 0, 10, 5));
+        assertEquals(300, pricing.baseFee());
+        assertEquals(0, pricing.perBlock());
+        assertEquals(5, pricing.rankStep());
     }
 }

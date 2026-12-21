@@ -11,17 +11,28 @@ public record NpcFileDefinition(Integer id, String name, Type type, String skin,
     public enum Type { TRADE, TELEPORT }
 
     /** Optional per-NPC settings read from the {@code option} object. */
-    public record Option(Double pointRadius, Boolean distancePricing) {
+    public record Option(Double pointRadius, Boolean distancePricing, Long baseFee, Double perBlock,
+            Long rankStep) {
         /** Default search radius of a teleport NPC when the definition does not set one. */
         public static final double DEFAULT_POINT_RADIUS = 50;
         /** A radius meaning "no distance limit inside the same world and dimension". */
         public static final double UNLIMITED_POINT_RADIUS = -1;
-        public static final Option EMPTY = new Option(null, null);
+        public static final long DEFAULT_BASE_FEE = 100;
+        public static final double DEFAULT_PER_BLOCK = 0.5;
+        public static final long DEFAULT_RANK_STEP = 20;
+        public static final Option EMPTY = new Option(null, null, null, null, null);
 
         public Option {
             if (pointRadius != null && pointRadius != UNLIMITED_POINT_RADIUS && pointRadius < 0) {
                 throw new IllegalArgumentException("Point radius must be -1 or non-negative");
             }
+            if (baseFee != null && baseFee < 0) throw new IllegalArgumentException("Base fee must be non-negative");
+            if (perBlock != null && perBlock < 0) throw new IllegalArgumentException("Per-block rate must be non-negative");
+            if (rankStep != null && rankStep < 0) throw new IllegalArgumentException("Rank step must be non-negative");
+        }
+
+        public Option(Double pointRadius, Boolean distancePricing) {
+            this(pointRadius, distancePricing, null, null, null);
         }
 
         /** The effective radius: the definition value or the default. */
@@ -32,6 +43,18 @@ public record NpcFileDefinition(Integer id, String name, Type type, String skin,
         /** Whether distance pricing applies; unset follows the global pricing. */
         public boolean effectiveDistancePricing() {
             return distancePricing == null || distancePricing;
+        }
+
+        public long effectiveBaseFee() {
+            return baseFee == null ? DEFAULT_BASE_FEE : baseFee;
+        }
+
+        public double effectivePerBlock() {
+            return perBlock == null ? DEFAULT_PER_BLOCK : perBlock;
+        }
+
+        public long effectiveRankStep() {
+            return rankStep == null ? DEFAULT_RANK_STEP : rankStep;
         }
     }
 

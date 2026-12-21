@@ -69,7 +69,7 @@ class TeleportNpcListenerTest {
 
     @Test void normalUsesTheMerchantScreenAndReportsAnEmptyList() throws Exception {
         try (var store = JdbcStore.open(directory)) {
-            when(points.list(eq(player), anyDouble(), anyBoolean())).thenReturn(List.of());
+            when(points.list(eq(player), anyDouble(), any(NpcFileDefinition.Option.class))).thenReturn(List.of());
             var listener = listener(repository(store), new NpcGuiSettings(NpcGuiType.NORMAL, "", ""));
 
             listener.onInteract(event(managed(2)));
@@ -83,7 +83,7 @@ class TeleportNpcListenerTest {
     @Test void originalShowsADialogWhoseEntryRunsTheSharedTeleport() throws Exception {
         try (var store = JdbcStore.open(directory)) {
             var entry = new PointListService.Entry(2, "tests", -64, 63, 7, 1000);
-            when(points.list(eq(player), anyDouble(), anyBoolean())).thenReturn(List.of(entry));
+            when(points.list(eq(player), anyDouble(), any(NpcFileDefinition.Option.class))).thenReturn(List.of(entry));
             var listener = listener(repository(store), new NpcGuiSettings(NpcGuiType.ORIGINAL, "", ""));
 
             listener.onInteract(event(managed(2)));
