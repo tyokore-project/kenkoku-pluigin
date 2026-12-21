@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.function.Supplier;
 import jp.tyokore.kenkoku.application.role.RoleService;
@@ -131,18 +132,19 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
     private static String displayName(Player online, UUID id) {
         if (online != null) return online.getName();
         var offline = Bukkit.getOfflinePlayer(id);
-        return offline != null && offline.getName() != null ? offline.getName() : id.toString();
+        var name = offline == null ? null : offline.getName();
+        return name != null ? name : id.toString();
     }
 
-    /** All stored assignments (offline holders included), optionally limited to one country name. */
+    /**
+     * All stored assignments (offline holders included), optionally limited to one country name.
+     * Roles that no longer have a definition are still listed, marked as undefined.
+     */
     private void list(CommandSender sender, String countryFilter) {
         var definitions = service.definitions();
-        if (definitions.isEmpty()) {
-            sender.sendMessage("§c役職が登録されていません。");
-            return;
-        }
         var holdersByRole = new LinkedHashMap<String, List<String>>();
         for (String roleId : definitions.keySet()) holdersByRole.put(roleId, new ArrayList<>());
+        boolean hasAssignments = false;
         try {
             var countryNames = new HashMap<Integer, String>();
             for (var country : countries.all()) countryNames.put(country.id(), country.name());
@@ -151,24 +153,38 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
                 return;
             }
             var names = new HashMap<UUID, String>();
+            var countryIds = new HashMap<UUID, OptionalInt>();
             for (var assignment : service.allAssignments()) {
-                var holders = holdersByRole.get(assignment.roleId());
-                if (holders == null) continue; // role without definition: kept in DB, not listed
-                var countryId = nationalities.countryOf(assignment.player());
+                hasAssignments = true;
+                var countryId = countryIds.get(assignment.player());
+                if (countryId == null) {
+                    countryId = nationalities.countryOf(assignment.player());
+                    countryIds.put(assignment.player(), countryId);
+                }
                 String countryName = countryId.isPresent() ? countryNames.get(countryId.getAsInt()) : null;
                 if (countryFilter != null && !countryFilter.equals(countryName)) continue;
                 String nationality = countryId.isEmpty() ? "無所属"
                         : countryName != null ? countryName : "国#" + countryId.getAsInt();
-                holders.add(playerName(assignment.player(), names) + " (" + nationality + ")");
+                holdersByRole.computeIfAbsent(assignment.roleId(), key -> new ArrayList<>())
+                        .add(playerName(assignment.player(), names) + " (" + nationality + ")");
             }
         } catch (SQLException e) {
             sender.sendMessage("§c役職の読込に失敗しました。");
+            return;
+        }
+        if (definitions.isEmpty() && !hasAssignments) {
+            sender.sendMessage("§c役職が登録されていません。");
             return;
         }
         for (var definition : definitions.values()) {
             var holders = holdersByRole.get(definition.id());
             sender.sendMessage("§e" + definition.id() + " (" + definition.name() + "): "
                     + (holders.isEmpty() ? "なし" : String.join(", ", holders)));
+        }
+        var undefinedIds = new java.util.TreeSet<>(holdersByRole.keySet());
+        undefinedIds.removeAll(definitions.keySet());
+        for (String roleId : undefinedIds) {
+            sender.sendMessage("§e" + roleId + " (定義なし): " + String.join(", ", holdersByRole.get(roleId)));
         }
     }
 

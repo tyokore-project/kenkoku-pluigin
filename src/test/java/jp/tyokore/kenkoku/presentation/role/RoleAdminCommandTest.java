@@ -103,6 +103,37 @@ class RoleAdminCommandTest {
         command.onCommand(sender, null, "krole", new String[] {"list"});
         verify(sender, times(2)).sendMessage(contains("Carol (無所属)"));
         bukkit.verify(() -> Bukkit.getOfflinePlayer(carolId), times(1));
+        verify(carol, times(1)).getName();
+        verify(nationalities, times(1)).countryOf(carolId);
+    }
+
+    @Test void listsAssignmentsForRolesWithoutDefinition() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        when(service.allAssignments()).thenReturn(List.of(new RoleRepository.Assignment(aliceId, "former_king")));
+        when(nationalities.countryOf(aliceId)).thenReturn(OptionalInt.of(2));
+        var command = command();
+        command.onCommand(sender, null, "krole", new String[] {"list"});
+        verify(sender).sendMessage(contains("former_king (定義なし): Alice (秋津)"));
+    }
+
+    @Test void listsStoredAssignmentsEvenWithoutDefinitions() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        when(service.allAssignments()).thenReturn(List.of(new RoleRepository.Assignment(aliceId, "king")));
+        when(nationalities.countryOf(aliceId)).thenReturn(OptionalInt.of(1));
+        var command = command();
+        when(service.definitions()).thenReturn(Map.of());
+        command.onCommand(sender, null, "krole", new String[] {"list"});
+        verify(sender).sendMessage(contains("king (定義なし): Alice (建国)"));
+        verify(sender, never()).sendMessage(contains("役職が登録されていません"));
+    }
+
+    @Test void reportsNoRolesOnlyWhenDefinitionsAndAssignmentsAreEmpty() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        when(service.allAssignments()).thenReturn(List.of());
+        var command = command();
+        when(service.definitions()).thenReturn(Map.of());
+        command.onCommand(sender, null, "krole", new String[] {"list"});
+        verify(sender).sendMessage(contains("役職が登録されていません"));
     }
 
     @Test void filtersListByExactCountryName() throws Exception {
