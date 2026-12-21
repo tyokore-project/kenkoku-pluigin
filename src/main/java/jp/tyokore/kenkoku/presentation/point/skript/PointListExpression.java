@@ -30,15 +30,24 @@ public final class PointListExpression extends SimpleExpression<String> {
         Player target = player.getSingle(event);
         Number range = radius.getSingle(event);
         if (target == null || range == null) return new String[0];
+        // The NPC's option decides whether the displayed fee uses distance pricing.
+        boolean distancePricing = jp.tyokore.kenkoku.presentation.point.TeleportContext.peek(target.getUniqueId())
+                .map(jp.tyokore.kenkoku.presentation.point.TeleportContext.Context::distancePricing)
+                .orElse(true);
         try {
-            return entries(KenkokuSkriptAddon.service(), target, range.doubleValue());
+            return entries(KenkokuSkriptAddon.service(), target, range.doubleValue(), distancePricing);
         } catch (SQLException e) {
             return new String[0];
         }
     }
 
     static String[] entries(PointListService service, Player player, double radius) throws SQLException {
-        return service.list(player, radius).stream()
+        return entries(service, player, radius, true);
+    }
+
+    static String[] entries(PointListService service, Player player, double radius, boolean distancePricing)
+            throws SQLException {
+        return service.list(player, radius, distancePricing).stream()
                 .map(entry -> entry.id() + "|" + entry.name() + "|" + entry.x() + "|" + entry.y() + "|"
                         + entry.z() + "|" + entry.fee())
                 .toArray(String[]::new);

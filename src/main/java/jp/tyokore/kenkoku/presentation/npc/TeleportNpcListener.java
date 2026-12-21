@@ -13,6 +13,7 @@ import jp.tyokore.kenkoku.infrastructure.npc.NpcGuiSettings;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import jp.tyokore.kenkoku.presentation.point.PointListCommand;
 import jp.tyokore.kenkoku.presentation.point.PointMerchantListener;
+import jp.tyokore.kenkoku.presentation.point.TeleportContext;
 import jp.tyokore.kenkoku.presentation.point.PointMerchantView;
 import jp.tyokore.kenkoku.presentation.point.PointSelection;
 import net.kyori.adventure.text.Component;
@@ -67,7 +68,15 @@ public final class TeleportNpcListener implements Listener {
         event.setCancelled(true);
         Player player = event.getPlayer();
         switch (settings.type()) {
-            case SKRIPT -> command(player, settings.teleportCommand());
+            case SKRIPT -> {
+                TeleportContext.set(player.getUniqueId(), new TeleportContext.Context(id,
+                        stored.option().effectivePointRadius(), stored.option().effectiveDistancePricing()));
+                try {
+                    command(player, settings.teleportCommand());
+                } finally {
+                    TeleportContext.take(player.getUniqueId());
+                }
+            }
             case NORMAL -> openMerchant(player, npc, stored);
             case ORIGINAL -> openDialog(player);
         }

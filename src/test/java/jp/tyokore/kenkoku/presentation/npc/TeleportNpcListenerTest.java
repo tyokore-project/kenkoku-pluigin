@@ -35,6 +35,10 @@ class TeleportNpcListenerTest {
     private final PointSelection selection = mock(PointSelection.class);
     private final NpcDialog.Presenter dialogs = mock(NpcDialog.Presenter.class);
 
+    @org.junit.jupiter.api.BeforeEach void giveThePlayerAnId() {
+        when(player.getUniqueId()).thenReturn(java.util.UUID.randomUUID());
+    }
+
     @Test void skriptRunsTheConfiguredCommandOnlyForTeleportNpcs() throws Exception {
         try (var store = JdbcStore.open(directory)) {
             var repository = repository(store);
