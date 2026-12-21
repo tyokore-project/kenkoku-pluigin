@@ -5,13 +5,22 @@ import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.util.Kleenean;
 import java.sql.SQLException;
+import java.util.LinkedHashSet;
+import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import jp.tyokore.kenkoku.application.country.CountryInvitationService;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
+import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 
 /** Accepts one pending invitation for a player. */
 public final class AcceptInvitationEffect extends Effect {
+    private static final Logger LOGGER = Logger.getLogger(AcceptInvitationEffect.class.getName());
+
     private Expression<Number> countryId;
     private Expression<Player> player;
 
@@ -28,14 +37,15 @@ public final class AcceptInvitationEffect extends Effect {
         Player target = player.getSingle(event);
         Number id = countryId.getSingle(event);
         if (target == null || id == null) return;
-        target.sendMessage(Component.text(accept(CountrySkript.invitations(), target, id.intValue(),
-                System.currentTimeMillis())));
+        target.sendMessage(Component.text(accept(CountrySkript.invitations(), CountrySkript.countries(),
+                CountrySkript.nationalities(), target, id.intValue(), System.currentTimeMillis())));
     }
 
-    static String accept(CountryInvitationService invitations, Player player, int countryId, long now) {
+    static String accept(CountryInvitationService invitations, CountryRepository countries,
+            NationalityRepository nationalities, Player player, int countryId, long now) {
         try {
             return switch (invitations.accept(player.getUniqueId(), countryId, now)) {
-                case ACCEPTED -> "国に参加しました。";
+                case ACCEPTED -> accepted(countries, nationalities, player, countryId);
                 case NOT_FOUND -> "招待が見つかりません。";
                 case EXPIRED -> "招待の期限が切れています。";
                 case COUNTRY_NOT_FOUND -> "国が見つかりません。";
@@ -43,6 +53,29 @@ public final class AcceptInvitationEffect extends Effect {
             };
         } catch (SQLException e) {
             return "参加に失敗しました。";
+        }
+    }
+
+    /** Announces the new member; a notification failure must not turn the accepted join into an error. */
+    private static String accepted(CountryRepository countries, NationalityRepository nationalities,
+            Player player, int countryId) {
+        try {
+            var country = countries.find(countryId);
+            String name = country.map(CountryRepository.Country::name).orElse("国#" + countryId);
+            var recipients = new LinkedHashSet<UUID>();
+            country.ifPresent(found -> recipients.addAll(found.kings()));
+            recipients.addAll(nationalities.members(countryId));
+            recipients.remove(player.getUniqueId());
+            for (UUID recipient : recipients) {
+                Player online = Bukkit.getPlayer(recipient);
+                if (online != null) {
+                    online.sendMessage(Component.text(player.getName() + " が " + name + " に参加しました。"));
+                }
+            }
+            return name + " に参加しました。";
+        } catch (SQLException e) {
+            LOGGER.log(Level.WARNING, "Failed to notify the members of country " + countryId, e);
+            return "国に参加しました。";
         }
     }
 
