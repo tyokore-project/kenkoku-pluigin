@@ -3,12 +3,15 @@ package jp.tyokore.kenkoku.presentation.role;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import jp.tyokore.kenkoku.application.role.RoleService;
 import jp.tyokore.kenkoku.domain.role.RoleDefinition;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
+import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import jp.tyokore.kenkoku.infrastructure.role.RoleRepository;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -24,6 +27,8 @@ import static org.mockito.Mockito.*;
 class RoleAdminCommandTest {
     private final RoleService service = mock(RoleService.class);
     private final RolePermissionApplier applier = mock(RolePermissionApplier.class);
+    private final NationalityRepository nationalities = mock(NationalityRepository.class);
+    private final CountryRepository countries = mock(CountryRepository.class);
     private final CommandSender sender = mock(CommandSender.class);
     private final UUID aliceId = UUID.randomUUID();
     private final Player alice = mock(Player.class);
@@ -50,8 +55,11 @@ class RoleAdminCommandTest {
         when(service.definitions()).thenReturn(new java.util.TreeMap<>(Map.of(
                 "king", new RoleDefinition("king", "国王", Set.of("kenkoku.role.king")),
                 "commoner", new RoleDefinition("commoner", "平民", Set.of()))));
+        when(countries.all()).thenReturn(List.of(
+                new CountryRepository.Country(1, "建国", List.of()),
+                new CountryRepository.Country(2, "秋津", List.of())));
         Supplier<Collection<Player>> online = () -> List.of(alice);
-        return new RoleAdminCommand(service, applier, online, reload);
+        return new RoleAdminCommand(service, applier, online, reload, nationalities, countries);
     }
 
     @Test void assignsRemovesAndReapplies() throws Exception {
@@ -66,17 +74,60 @@ class RoleAdminCommandTest {
         verify(sender, times(2)).sendMessage(contains("king"));
     }
 
-    @Test void listsRolesWithOnlineHoldersAndReloads() throws Exception {
+    @Test void listsStoredHoldersWithCountryAndReloads() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
-        when(service.rolesOf(aliceId)).thenReturn(List.of("king"));
+        when(service.allAssignments()).thenReturn(List.of(new RoleRepository.Assignment(aliceId, "king")));
+        when(nationalities.countryOf(aliceId)).thenReturn(OptionalInt.of(1));
         var command = command();
         command.onCommand(sender, null, "krole", new String[] {"list"});
         verify(sender).sendMessage(contains("king"));
-        verify(sender).sendMessage(contains("Alice"));
-        verify(service, times(1)).rolesOf(aliceId);
+        verify(sender).sendMessage(contains("Alice (建国)"));
+        verify(service, times(1)).allAssignments();
         command.onCommand(sender, null, "krole", new String[] {"reload"});
         verify(reload).get();
         verify(sender).sendMessage(contains("再読込しました"));
+    }
+
+    @Test void listsOfflineHoldersAndResolvesEachNameOnce() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        UUID carolId = UUID.randomUUID();
+        OfflinePlayer carol = mock(OfflinePlayer.class);
+        when(carol.getName()).thenReturn("Carol");
+        bukkit.when(() -> Bukkit.getPlayer(carolId)).thenReturn(null);
+        bukkit.when(() -> Bukkit.getOfflinePlayer(carolId)).thenReturn(carol);
+        when(nationalities.countryOf(carolId)).thenReturn(OptionalInt.empty());
+        when(service.allAssignments()).thenReturn(List.of(
+                new RoleRepository.Assignment(carolId, "king"),
+                new RoleRepository.Assignment(carolId, "commoner")));
+        var command = command();
+        command.onCommand(sender, null, "krole", new String[] {"list"});
+        verify(sender, times(2)).sendMessage(contains("Carol (無所属)"));
+        bukkit.verify(() -> Bukkit.getOfflinePlayer(carolId), times(1));
+    }
+
+    @Test void filtersListByExactCountryName() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        UUID carolId = UUID.randomUUID();
+        OfflinePlayer carol = mock(OfflinePlayer.class);
+        when(carol.getName()).thenReturn("Carol");
+        bukkit.when(() -> Bukkit.getOfflinePlayer(carolId)).thenReturn(carol);
+        when(service.allAssignments()).thenReturn(List.of(
+                new RoleRepository.Assignment(aliceId, "king"),
+                new RoleRepository.Assignment(carolId, "king")));
+        when(nationalities.countryOf(aliceId)).thenReturn(OptionalInt.of(1));
+        when(nationalities.countryOf(carolId)).thenReturn(OptionalInt.of(2));
+        var command = command();
+        command.onCommand(sender, null, "krole", new String[] {"list", "建国"});
+        verify(sender).sendMessage(contains("Alice (建国)"));
+        verify(sender, never()).sendMessage(contains("Carol"));
+        verify(sender, never()).sendMessage(contains("秋津"));
+    }
+
+    @Test void unknownCountryNameIsReported() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        var command = command();
+        command.onCommand(sender, null, "krole", new String[] {"list", "アトランティス"});
+        verify(sender).sendMessage(contains("存在しない国名"));
     }
 
     @Test void applyFailureIsReportedAsFailureNotSuccess() throws Exception {
@@ -100,7 +151,7 @@ class RoleAdminCommandTest {
 
     @Test void listReadFailureReportsReadFailureNotSaveFailure() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
-        doThrow(new java.sql.SQLException("down")).when(service).rolesOf(aliceId);
+        doThrow(new java.sql.SQLException("down")).when(service).allAssignments();
         var command = command();
         command.onCommand(sender, null, "krole", new String[] {"list"});
         verify(sender).sendMessage(argThat((String m) -> m.contains("読込に失敗")));
@@ -143,6 +194,10 @@ class RoleAdminCommandTest {
                 command.onTabComplete(sender, null, "krole", new String[] {"assign", "Alice", "k"}));
         assertEquals(List.of("commoner", "king"),
                 command.onTabComplete(sender, null, "krole", new String[] {"remove", "Alice", ""}));
+        assertEquals(List.of("建国", "秋津"),
+                command.onTabComplete(sender, null, "krole", new String[] {"list", ""}));
+        assertEquals(List.of("建国"),
+                command.onTabComplete(sender, null, "krole", new String[] {"list", "建"}));
         when(sender.hasPermission(anyString())).thenReturn(false);
         assertTrue(command.onTabComplete(sender, null, "krole", new String[] {""}).isEmpty());
     }
