@@ -300,7 +300,8 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(roleApplier, this);
             getServer().getOnlinePlayers().forEach(roleApplier::apply);
             var kroleCommand = new RoleAdminCommand(roleService, roleApplier,
-                    () -> List.copyOf(getServer().getOnlinePlayers()), this::reloadRoles);
+                    () -> List.copyOf(getServer().getOnlinePlayers()), this::reloadRoles,
+                    nationalityRepository, countryRepository);
             krole.setExecutor(kroleCommand);
             krole.setTabCompleter(kroleCommand);
             migrateIfConfigured();

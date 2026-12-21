@@ -20,7 +20,7 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 | `/kcountry <create\|rename\|delete> <ID> [名前]` / `/kcountry king <add\|remove> <ID> <プレイヤー>` | 国と国王を管理します。`delete` は所属者を解除して履歴を残します | `kenkoku.country.admin` |
 | `/countryupdate [import\|export]` | 国定義ファイルを取り込み（既定）、または有効な国をファイルへ書き出します（バックアップ） | `kenkoku.country.admin` |
 | `/knationality <set\|leave> <プレイヤー> [国ID]` | プレイヤーの所属国を設定・解除します。プレイヤーは名前・セレクタ・UUID で指定できます | `kenkoku.country.admin` |
-| `/krole list` / `/krole assign <プレイヤー> <役職>` / `/krole remove <プレイヤー> <役職>` / `/krole reload` | 役職を一覧・付与・解除・再読込します。対象は名前・セレクタ・UUID で指定でき、オフラインの既知名も受け付けます | `kenkoku.role.admin` |
+| `/krole list [国名]` / `/krole assign <プレイヤー> <役職>` / `/krole remove <プレイヤー> <役職>` / `/krole reload` | 役職を一覧・付与・解除・再読込します。一覧は国名で絞り込めます。対象は名前・セレクタ・UUID で指定でき、オフラインの既知名も受け付けます | `kenkoku.role.admin` |
 | Skript 式・エフェクト | 「Skript 連携」を参照 | Skript 導入時のみ登録 |
 
 ## パッケージ構成
@@ -87,7 +87,7 @@ permissions = ["kenkoku.role.king", "kenkoku.country.admin"]
 - 付与・解除は `/krole assign|remove <プレイヤー> <役職ID>` で行います。プレイヤーは名前・セレクタ・UUID で指定でき、オフラインの既知名は DB へだけ保存し、オンラインの場合だけ権限を再適用します。定義に無い役職 ID の付与は拒否しますが、定義から消えた役職 ID の解除はできます。同じ付与の再実行は冪等です。
 - 権限適用は参加時・付与/解除・再読込後に対象プレイヤーへ再適用し、退出時とプラグイン無効化時に attachment を解放します。再適用時は旧 attachment を必ず外すため二重付与しません。役職の読み取りに失敗した場合は既存の権限を維持し、失敗を通知します。`roles.apply-permissions: false` の場合は何も適用しません。
 - 付与データに定義の無い役職 ID が残っている場合は警告しますが、勝手に削除しません。
-- `/krole list` は役職一覧とオンライン保持者、`/krole reload` は `roles.directory` の再読込と権限の再適用を行います。
+- `/krole list [国名]` は役職一覧と全保持者（オフライン含む）を所属国付きで表示し、国名を指定するとその国に所属するプレイヤーの付与だけに絞り込みます。定義から消えた役職の付与は `(定義なし)` として表示します。`/krole reload` は `roles.directory` の再読込と権限の再適用を行います。
 
 ### 旧形式（`roles.file`）からの移行
 
@@ -95,7 +95,7 @@ permissions = ["kenkoku.role.king", "kenkoku.country.admin"]
 
 1. `config.yml` の `roles.file` を `roles.directory` に置き換えます（旧ファイルが `roles/roles.conf` なら `directory: roles`）。
 2. 旧ファイルをそのまま役職ディレクトリに置くか、`roles/king.conf` のように 1ファイル=1役職へ分割します。
-3. `/krole list` で役職と保持者が変わっていないことを確認し、不要になった旧ファイルを削除します。
+3. `/krole list [国名]` で役職と保持者が変わっていないことを確認し、不要になった旧ファイルを削除します。
 
 ## 埋め込みコマンド（/kembed）
 

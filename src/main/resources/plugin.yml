@@ -75,7 +75,7 @@ commands:
 
   krole:
     description: List, assign, remove or reload player roles
-    usage: /krole list | /krole assign <player|@selector|UUID> <role> | /krole remove <player|@selector|UUID> <role> | /krole reload
+    usage: /krole list [国名] | /krole assign <player|@selector|UUID> <role> | /krole remove <player|@selector|UUID> <role> | /krole reload
     permission: kenkoku.role.admin
 
 permissions:
