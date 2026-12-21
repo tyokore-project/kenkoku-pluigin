@@ -8,7 +8,7 @@ import jp.tyokore.kenkoku.presentation.point.TeleportContext;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 
-/** The teleport NPC context as {@code radius|distancePricing}, or nothing outside an NPC command. */
+/** The teleport NPC context as {@code radius|baseFee|perBlock|rankStep}, or nothing outside an NPC command. */
 public final class TeleportContextExpression extends SimpleExpression<String> {
     private Expression<Player> player;
 

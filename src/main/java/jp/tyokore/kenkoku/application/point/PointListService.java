@@ -32,6 +32,8 @@ public final class PointListService {
     private final Function<String, World> worlds;
     /** The option of the last list shown to a player, so the charge matches what was displayed. */
     private final Map<UUID, NpcFileDefinition.Option> options = new ConcurrentHashMap<>();
+    /** Fees shown by the last list, keyed by point, so a click charges exactly that fee. */
+    private final Map<UUID, Map<Integer, Long>> shownFees = new ConcurrentHashMap<>();
 
     public PointListService(NearbyPointQuery nearby, TeleportPointRepository points,
             TeleportService teleports, Function<String, World> worlds) {
@@ -41,25 +43,37 @@ public final class PointListService {
         this.worlds = Objects.requireNonNull(worlds);
     }
 
-    /** Points near the player in the same world and dimension; a negative radius means no limit. */
+    /**
+     * Points near the player in the same world and dimension; a negative radius
+     * means no limit. This display-only variant does not change the option or
+     * the fees used by a later click.
+     */
     public List<Entry> list(Player player, double radius) throws SQLException {
-        return list(player, radius, NpcFileDefinition.Option.EMPTY);
+        return entries(player, radius, NpcFileDefinition.Option.EMPTY, false);
     }
 
     public List<Entry> list(Player player, double radius, NpcFileDefinition.Option option)
             throws SQLException {
         Objects.requireNonNull(option);
-        options.put(player.getUniqueId(), option);
+        return entries(player, radius, option, true);
+    }
+
+    private List<Entry> entries(Player player, double radius, NpcFileDefinition.Option option,
+            boolean remember) throws SQLException {
+        if (remember) options.put(player.getUniqueId(), option);
         Location location = player.getLocation();
         var pricing = TeleportPricing.from(option);
         var stored = search(location, radius);
         var entries = new ArrayList<Entry>();
+        var fees = new java.util.HashMap<Integer, Long>();
         for (int index = 0; index < stored.size(); index++) {
             TeleportPoint point = stored.get(index).point();
-            entries.add(new Entry(stored.get(index).id(), point.name(), point.x(), point.y(), point.z(),
-                    pricing.fee(location, new Location(location.getWorld(), point.x(), point.y(), point.z()),
-                            index + 1, point.fee())));
+            long fee = pricing.fee(location, new Location(location.getWorld(), point.x(), point.y(), point.z()),
+                    index + 1, point.fee());
+            entries.add(new Entry(stored.get(index).id(), point.name(), point.x(), point.y(), point.z(), fee));
+            fees.put(stored.get(index).id(), fee);
         }
+        if (remember) shownFees.put(player.getUniqueId(), fees);
         return entries;
     }
 
@@ -75,9 +89,12 @@ public final class PointListService {
         World world = worlds.apply(point.world());
         if (world == null) return new Selection(TeleportService.Result.WORLD_NOT_LOADED, 0);
         Location destination = new Location(world, point.x(), point.y(), point.z(), point.yaw(), point.pitch());
-        var option = options.getOrDefault(player.getUniqueId(), NpcFileDefinition.Option.EMPTY);
-        var pricing = TeleportPricing.from(option);
-        long fee = pricing.fee(player.getLocation(), destination, rank(player.getLocation(), option, id), point.fee());
+        // Charge the fee the player saw; only fall back to a fresh calculation without a shown list.
+        var fees = shownFees.get(player.getUniqueId());
+        Long shown = fees == null ? null : fees.remove(id);
+        long fee = shown != null ? shown
+                : TeleportPricing.from(options.getOrDefault(player.getUniqueId(), NpcFileDefinition.Option.EMPTY))
+                        .fee(player.getLocation(), destination, 1, point.fee());
         return new Selection(teleports.teleport(player, point, destination, fee), fee);
     }
 
@@ -90,12 +107,4 @@ public final class PointListService {
                         location.getX(), location.getY(), location.getZ(), radius);
     }
 
-    private int rank(Location location, NpcFileDefinition.Option option, int id) throws SQLException {
-        if (location == null || location.getWorld() == null) return 1;
-        var stored = search(location, option.effectivePointRadius());
-        for (int index = 0; index < stored.size(); index++) {
-            if (stored.get(index).id() == id) return index + 1;
-        }
-        return 1;
-    }
 }

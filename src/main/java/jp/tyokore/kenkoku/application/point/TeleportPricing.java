@@ -14,7 +14,7 @@ public record TeleportPricing(long baseFee, double perBlock, long rankStep) {
             NpcFileDefinition.Option.DEFAULT_RANK_STEP);
 
     public TeleportPricing {
-        if (baseFee < 0 || perBlock < 0 || rankStep < 0) {
+        if (baseFee < 0 || !Double.isFinite(perBlock) || perBlock < 0 || rankStep < 0) {
             throw new IllegalArgumentException("Invalid teleport pricing");
         }
     }
@@ -31,7 +31,7 @@ public record TeleportPricing(long baseFee, double perBlock, long rankStep) {
         }
         if (rank < 1) throw new IllegalArgumentException("Rank must be positive");
         if (pointFee < 0) throw new IllegalArgumentException("Point fee must be non-negative");
-        double raw = baseFee + pointFee + distance * perBlock + (rank - 1) * (double) rankStep;
+        double raw = (double) baseFee + pointFee + distance * perBlock + (rank - 1) * (double) rankStep;
         if (raw >= Long.MAX_VALUE) return Long.MAX_VALUE;
         return Math.max(0, Math.round(raw));
     }

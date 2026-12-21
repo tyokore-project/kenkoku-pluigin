@@ -40,7 +40,7 @@ public record NpcFileDefinition(Integer id, String name, Type type, String skin,
             return pointRadius == null ? DEFAULT_POINT_RADIUS : pointRadius;
         }
 
-        /** Whether distance pricing applies; unset follows the global pricing. */
+        /** Whether the distance term applies; when false the rate is treated as 0. */
         public boolean effectiveDistancePricing() {
             return distancePricing == null || distancePricing;
         }

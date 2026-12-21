@@ -60,7 +60,7 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         try {
-            if (args.length < 1 || args.length > 4) throw new IllegalArgumentException();
+            if (args.length < 1 || args.length > 3) throw new IllegalArgumentException();
             if (args[0].equals("remove")) {
                 if (args.length != 2) throw new IllegalArgumentException();
                 StoredPoint stored = points.find(args[1]).orElseThrow(
@@ -70,8 +70,10 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             var existing = points.find(args[0]);
-            // "-" leaves the country unset; an omitted fee keeps the saved one.
-            Integer countryId = args.length >= 2 && !args[1].equals("-") ? Integer.parseInt(args[1]) : null;
+            // "-" clears the country; omitted arguments keep the saved values.
+            Integer countryId = args.length >= 2
+                    ? (args[1].equals("-") ? null : Integer.parseInt(args[1]))
+                    : existing.map(stored -> stored.point().countryId()).orElse(null);
             long fee = args.length >= 3 ? Long.parseLong(args[2])
                     : existing.map(stored -> stored.point().fee()).orElse(0L);
             Location location = player.getLocation();
