@@ -8,8 +8,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
 
 /**
- * Hand-off from the teleport NPC to the Skript point GUI. The listener clears
- * it after the command, so a player typing the command has no context.
+ * Hand-off from the teleport NPC to the Skript point GUI. The listener keeps
+ * it while the GUI is open, so redraws and reopenings keep the NPC radius. A
+ * new NPC overwrites it and quitting clears it.
  */
 public final class TeleportContext {
     public record Context(int npcId, NpcFileDefinition.Option option) {

@@ -13,6 +13,7 @@ import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import jp.tyokore.kenkoku.presentation.point.PointMerchantListener;
 import jp.tyokore.kenkoku.presentation.point.PointSelection;
+import jp.tyokore.kenkoku.presentation.point.TeleportContext;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
@@ -38,6 +39,26 @@ class TeleportNpcListenerTest {
 
     @org.junit.jupiter.api.BeforeEach void giveThePlayerAnId() {
         when(player.getUniqueId()).thenReturn(java.util.UUID.randomUUID());
+    }
+
+    @org.junit.jupiter.api.AfterEach void clearTheContext() {
+        TeleportContext.clear();
+    }
+
+    @Test void skriptKeepsTheContextUntilThePlayerQuits() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            var listener = listener(repository(store), new NpcGuiSettings(NpcGuiType.SKRIPT, "kenkoku-points", ""));
+
+            listener.onInteract(event(managed(2)));
+
+            assertTrue(TeleportContext.peek(player.getUniqueId()).isPresent());
+
+            var quit = mock(PlayerQuitEvent.class);
+            when(quit.getPlayer()).thenReturn(player);
+            listener.onQuit(quit);
+
+            assertTrue(TeleportContext.peek(player.getUniqueId()).isEmpty());
+        }
     }
 
     @Test void skriptRunsTheConfiguredCommandOnlyForTeleportNpcs() throws Exception {

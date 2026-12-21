@@ -66,6 +66,7 @@ command /kenkoku-points [<text>]:
         set {kenkoku.points::%{_u}%::menu} to {_menu}
         set {kenkoku.points::%{_u}%::rows::*} to {_rows::*}
         set {kenkoku.points::%{_u}%::page} to 0
+        set {kenkoku.points::%{_u}%::radius} to {_radius}
 
 on inventory drag:
     event-inventory is {kenkoku.points::%uuid of player%::menu}
@@ -95,7 +96,10 @@ on inventory click:
     {_id} is set
     # 連打を止め、クリック処理が終わってから画面を閉じる。
     delete {kenkoku.points::%{_u}%::page}
+    # 再描画と競合しないよう、待機中は定期更新を止める。
+    set {kenkoku.points::%{_u}%::busy} to true
     wait 1 tick
+    delete {kenkoku.points::%{_u}%::busy}
     {kenkoku.points::%{_u}%::menu} is {_menu}
     close player's inventory
     teleport player to point {_id}
@@ -103,6 +107,20 @@ on inventory click:
 on inventory close:
     event-inventory is {kenkoku.points::%uuid of player%::menu}
     delete {kenkoku.points::%uuid of player%::*}
+
+# メニューを開いている間だけ、料金やポイントの変化を反映する。
+every 1 second:
+    loop all players:
+        set {_u} to uuid of loop-player
+        set {_menu} to {kenkoku.points::%{_u}%::menu}
+        if {_menu} is set:
+            if {kenkoku.points::%{_u}%::busy} is not true:
+                if loop-player's current inventory is {_menu}:
+                    delete {_rows::*}
+                    set {_rows::*} to nearby point entries of loop-player within {kenkoku.points::%{_u}%::radius} blocks
+                    delete {kenkoku.points::%{_u}%::rows::*}
+                    set {kenkoku.points::%{_u}%::rows::*} to {_rows::*}
+                    kenkokuPointPage({_menu}, {_rows::*}, {kenkoku.points::%{_u}%::page})
 
 on load:
     delete {kenkoku.points::*}

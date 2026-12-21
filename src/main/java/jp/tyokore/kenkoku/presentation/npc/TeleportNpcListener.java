@@ -71,11 +71,7 @@ public final class TeleportNpcListener implements Listener {
         switch (settings.type()) {
             case SKRIPT -> {
                 TeleportContext.set(player.getUniqueId(), new TeleportContext.Context(id, stored.option()));
-                try {
-                    command(player, settings.teleportCommand());
-                } finally {
-                    TeleportContext.take(player.getUniqueId());
-                }
+                command(player, settings.teleportCommand());
             }
             case NORMAL -> openMerchant(player, npc, stored);
             case ORIGINAL -> openDialog(player, stored);
@@ -85,6 +81,7 @@ public final class TeleportNpcListener implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         points.forget(event.getPlayer().getUniqueId());
+        TeleportContext.take(event.getPlayer().getUniqueId());
     }
 
     private static void command(Player player, String command) {
