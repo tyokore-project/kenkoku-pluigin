@@ -35,7 +35,7 @@ public final class NpcDefinitionRepository {
         requireResolved(npc);
         store.transaction(connection -> {
             try (var statement = connection.prepareStatement(
-                    "INSERT INTO npcs (id, name, type, skin, level, profession) VALUES (?, ?, ?, ?, ?, ?)")) {
+                    "INSERT INTO npcs (id, name, type, skin, level, profession, point_radius, distance_pricing, base_fee, per_block, rank_step) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
                 bindNpc(statement, npc);
                 statement.executeUpdate();
             }
@@ -59,18 +59,19 @@ public final class NpcDefinitionRepository {
             // Update first: an upsert on the ID would abort when the unique name conflicts with the same row.
             int updated;
             try (var statement = connection.prepareStatement(
-                    "UPDATE npcs SET name = ?, type = ?, skin = ?, level = ?, profession = ? WHERE id = ?")) {
+                    "UPDATE npcs SET name = ?, type = ?, skin = ?, level = ?, profession = ?, point_radius = ?, distance_pricing = ?, base_fee = ?, per_block = ?, rank_step = ? WHERE id = ?")) {
                 statement.setString(1, npc.name());
                 statement.setString(2, npc.type().name());
                 statement.setString(3, npc.skin());
                 statement.setInt(4, npc.level());
                 statement.setString(5, npc.profession());
-                statement.setInt(6, npc.id());
+                bindOption(statement, npc.option(), 6);
+                statement.setInt(11, npc.id());
                 updated = statement.executeUpdate();
             }
             if (updated == 0) {
                 try (var statement = connection.prepareStatement(
-                        "INSERT INTO npcs (id, name, type, skin, level, profession) VALUES (?, ?, ?, ?, ?, ?)")) {
+                        "INSERT INTO npcs (id, name, type, skin, level, profession, point_radius, distance_pricing, base_fee, per_block, rank_step) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
                     bindNpc(statement, npc);
                     statement.executeUpdate();
                 }
@@ -102,6 +103,21 @@ public final class NpcDefinitionRepository {
         statement.setString(4, npc.skin());
         statement.setInt(5, npc.level());
         statement.setString(6, npc.profession());
+        bindOption(statement, npc.option(), 7);
+    }
+
+    private static void bindOption(java.sql.PreparedStatement statement, NpcFileDefinition.Option option, int first)
+            throws SQLException {
+        if (option.pointRadius() == null) statement.setNull(first, java.sql.Types.DOUBLE);
+        else statement.setDouble(first, option.pointRadius());
+        if (option.distancePricing() == null) statement.setNull(first + 1, java.sql.Types.INTEGER);
+        else statement.setInt(first + 1, option.distancePricing() ? 1 : 0);
+        if (option.baseFee() == null) statement.setNull(first + 2, java.sql.Types.BIGINT);
+        else statement.setLong(first + 2, option.baseFee());
+        if (option.perBlock() == null) statement.setNull(first + 3, java.sql.Types.DOUBLE);
+        else statement.setDouble(first + 3, option.perBlock());
+        if (option.rankStep() == null) statement.setNull(first + 4, java.sql.Types.BIGINT);
+        else statement.setLong(first + 4, option.rankStep());
     }
 
     private static void insertOffer(Connection connection, int npcId, Offer offer) throws SQLException {
@@ -125,8 +141,13 @@ public final class NpcDefinitionRepository {
             String skin;
             int level;
             String profession;
+            Double pointRadius;
+            Integer distancePricing;
+            Long baseFee;
+            Double perBlock;
+            Long rankStep;
             try (var statement = connection.prepareStatement(
-                    "SELECT name, type, skin, level, profession FROM npcs WHERE id = ?")) {
+                    "SELECT name, type, skin, level, profession, point_radius, distance_pricing, base_fee, per_block, rank_step FROM npcs WHERE id = ?")) {
                 statement.setInt(1, id);
                 try (var result = statement.executeQuery()) {
                     if (!result.next()) return Optional.empty();
@@ -135,6 +156,11 @@ public final class NpcDefinitionRepository {
                     skin = result.getString(3);
                     level = result.getInt(4);
                     profession = result.getString(5);
+                    pointRadius = result.getObject(6) == null ? null : result.getDouble(6);
+                    distancePricing = result.getObject(7) == null ? null : result.getInt(7);
+                    baseFee = result.getObject(8) == null ? null : result.getLong(8);
+                    perBlock = result.getObject(9) == null ? null : result.getDouble(9);
+                    rankStep = result.getObject(10) == null ? null : result.getLong(10);
                 }
             }
             var offers = new ArrayList<Offer>();
@@ -149,7 +175,9 @@ public final class NpcDefinitionRepository {
                     }
                 }
             }
-            return Optional.of(new NpcFileDefinition(id, name, type, skin, level, profession, offers));
+            return Optional.of(new NpcFileDefinition(id, name, type, skin, level, profession, offers,
+                    new NpcFileDefinition.Option(pointRadius,
+                            distancePricing == null ? null : distancePricing != 0, baseFee, perBlock, rankStep)));
         });
     }
 

@@ -32,6 +32,29 @@ class NpcDefinitionReaderTest {
                 () -> reader.readTrade(invalid, NpcDefinitionReader.Format.HOCON));
     }
 
+    @Test void readsTheOptionObject() throws Exception {
+        var file = Files.writeString(directory.resolve("guide.conf"), """
+                id = 2
+                name = "案内人"
+                type = teleport
+                option = { point_radius = -1, distance_pricing = false }
+                """);
+        var npc = reader.read(file, NpcDefinitionReader.Format.HOCON);
+
+        assertEquals(new NpcFileDefinition.Option(-1.0, false), npc.option());
+        assertEquals(-1, npc.option().effectivePointRadius());
+        assertFalse(npc.option().effectiveDistancePricing());
+
+        var invalid = Files.writeString(directory.resolve("bad-option.conf"), """
+                id = 3
+                name = "誤り"
+                type = teleport
+                option = { unknown = 1 }
+                """);
+        assertThrows(IllegalArgumentException.class,
+                () -> reader.read(invalid, NpcDefinitionReader.Format.HOCON));
+    }
+
     @Test void readsYamlIntoTheSameModel() throws Exception {
         var yaml = Files.writeString(directory.resolve("merchant.yml"), """
                 id: 8

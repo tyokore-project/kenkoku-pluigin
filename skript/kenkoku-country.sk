@@ -57,16 +57,29 @@ function countryApprovalMenu(p: player):
         stop
     set {_menu} to a new chest inventory with 6 rows named "招待 ｜ 承認 / 拒否"
     delete {kenkoku.country::%{_u}%::invite::*}
+    delete {kenkoku.country::%{_u}%::inviteName::*}
     set {_i} to 1
     loop {_rows::*}:
         set {_parts::*} to loop-value split at "|"
-        set slot ({_i} - 1) of {_menu} to paper named "&b%{_parts::2}%" with lore "&7招待者: %{_parts::3}%" and "&7左クリック: 承認" and "&7右クリック: 拒否"
+        set slot ({_i} - 1) of {_menu} to paper named "&b%{_parts::2}%" with lore "&7招待者: %{_parts::3}%" and "&aタップで承認 / 拒否を選ぶ"
         set {kenkoku.country::%{_u}%::invite::%{_i}%} to {_parts::1} parsed as integer
+        set {kenkoku.country::%{_u}%::inviteName::%{_i}%} to {_parts::2}
         add 1 to {_i}
         if {_i} > 45:
             exit loop
     set {kenkoku.country::%{_u}%::menu} to {_menu}
     set {kenkoku.country::%{_u}%::mode} to "approval"
+    showMenu({_p}, {_menu})
+
+function countryConfirmMenu(p: player, country: number, name: text):
+    set {_u} to uuid of {_p}
+    set {_menu} to a new chest inventory with 3 rows named "招待 ｜ %{_name}%"
+    set slot 11 of {_menu} to lime dye named "&a承認" with lore "&7この国に参加します"
+    set slot 15 of {_menu} to red dye named "&c拒否" with lore "&7招待を断ります"
+    set slot 22 of {_menu} to arrow named "&7戻る"
+    set {kenkoku.country::%{_u}%::country} to {_country}
+    set {kenkoku.country::%{_u}%::menu} to {_menu}
+    set {kenkoku.country::%{_u}%::mode} to "confirm"
     showMenu({_p}, {_menu})
 
 command /kenkoku-country [<text>]:
@@ -106,14 +119,18 @@ on inventory click:
         countryInviteMenu(player, {_country})
     else if {_mode} is "approval":
         set {_id} to {kenkoku.country::%{_u}%::invite::%{_key}%}
+        set {_name} to {kenkoku.country::%{_u}%::inviteName::%{_key}%}
         {_id} is set
-        if click type is left mouse button:
+        countryConfirmMenu(player, {_id}, {_name})
+    else if {_mode} is "confirm":
+        set {_id} to {kenkoku.country::%{_u}%::country}
+        {_id} is set
+        if {_key} is 12:
             kenkoku accept country invitation from {_id} for player
-        else if click type is right mouse button:
+        else if {_key} is 16:
             kenkoku deny country invitation from {_id} for player
         wait 1 tick
-        {kenkoku.country::%{_u}%::mode} is "approval"
-        {kenkoku.country::%{_u}%::menu} is {_menu}
+        {kenkoku.country::%{_u}%::mode} is "confirm"
         countryApprovalMenu(player)
 
 on inventory drag:

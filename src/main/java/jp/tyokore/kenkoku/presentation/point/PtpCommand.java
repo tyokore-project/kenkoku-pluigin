@@ -59,8 +59,12 @@ public final class PtpCommand implements CommandExecutor, TabCompleter {
             Player target = player;
             if (parsed.target() != null) target = PlayerTargets.online(sender, parsed.target());
             var point = parsed.point().point();
-            sender.sendMessage(message(
-                    teleports.teleport(target, point, location(point), parsed.fee()), parsed.fee()));
+            Location destination = location(point);
+            // An operator-specified fee overrides the distance pricing.
+            long fee = parsed.fee() != null ? parsed.fee()
+                    : jp.tyokore.kenkoku.application.point.TeleportPricing.DEFAULT
+                            .fee(target.getLocation(), destination, 1, point.fee());
+            sender.sendMessage(message(teleports.teleport(target, point, destination, fee), fee));
         } catch (IllegalArgumentException e) {
             sender.sendMessage("§c" + (e.getMessage() == null
                     ? "使い方: /ptp <ポイント名> [料金] [プレイヤー]" : e.getMessage()));

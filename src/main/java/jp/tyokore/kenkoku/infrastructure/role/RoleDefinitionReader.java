@@ -12,15 +12,14 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import jp.tyokore.kenkoku.domain.role.RoleDefinition;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionReader;
 
 /**
- * Reads the single HOCON role file. A missing/unparseable file (or a missing
- * {@code roles} object) yields {@code fileOk=false}; each invalid role is
- * reported in {@code errors} while valid roles are still returned.
- * LuckPerms integration is out of scope.
+ * Reads one HOCON file per role from the role directory (files starting with
+ * '_' are examples and skipped). A missing directory yields
+ * {@code fileOk=false}; each invalid role is reported in {@code errors} while
+ * valid roles are still returned. LuckPerms integration is out of scope.
  */
 public final class RoleDefinitionReader {
     public record LoadResult(Map<String, RoleDefinition> definitions, List<String> errors, boolean fileOk) {
@@ -30,52 +29,85 @@ public final class RoleDefinitionReader {
         }
     }
 
-    public LoadResult load(Path file) {
+    public LoadResult load(Path directory) {
         var errors = new ArrayList<String>();
-        if (!Files.isRegularFile(file)) {
-            errors.add("role file not found: " + file);
+        if (!Files.isDirectory(directory)) {
+            errors.add("role directory not found: " + directory);
             return new LoadResult(Map.of(), errors, false);
         }
-        ConfigObject root;
+        List<Path> files = new ArrayList<>();
         try {
-            root = NpcDefinitionReader.parse(file, NpcDefinitionReader.Format.HOCON);
-        } catch (IOException | IllegalArgumentException e) {
-            errors.add(file.getFileName() + ": " + e.getMessage());
-            return new LoadResult(Map.of(), errors, false);
-        }
-        ConfigValue rolesValue = root.get("roles");
-        if (!(rolesValue instanceof ConfigObject roles)) {
-            errors.add(file.getFileName() + ": missing roles object");
+            // Only role files: the directory itself and the system roles under roles/system.
+            files.addAll(list(directory));
+            files.addAll(list(directory.resolve("system")));
+        } catch (IOException e) {
+            errors.add(directory.getFileName() + ": " + e.getMessage());
             return new LoadResult(Map.of(), errors, false);
         }
         var definitions = new LinkedHashMap<String, RoleDefinition>();
-        var ids = new ArrayList<>(roles.keySet());
-        java.util.Collections.sort(ids);
-        for (String id : ids) {
+        for (Path file : files) {
             try {
-                definitions.put(id, decode(id, roles.get(id)));
-            } catch (IllegalArgumentException e) {
-                errors.add(id + ": " + e.getMessage());
+                for (RoleDefinition role : read(file, errors)) {
+                    if (definitions.containsKey(role.id())) {
+                        errors.add(file.getFileName() + ": duplicate role id: " + role.id());
+                        continue;
+                    }
+                    definitions.put(role.id(), role);
+                }
+            } catch (IOException | IllegalArgumentException e) {
+                errors.add(file.getFileName() + ": " + e.getMessage());
             }
         }
         return new LoadResult(definitions, errors, true);
     }
 
-    private static RoleDefinition decode(String id, ConfigValue value) {
-        if (!(value instanceof ConfigObject role)) {
-            throw new IllegalArgumentException("expected an object");
+    private static List<Path> list(Path folder) throws IOException {
+        if (!Files.isDirectory(folder)) return List.of();
+        try (var stream = Files.list(folder)) {
+            return stream.filter(Files::isRegularFile)
+                    .filter(file -> file.getFileName().toString().endsWith(".conf"))
+                    .filter(file -> !file.getFileName().toString().startsWith("_"))
+                    .sorted()
+                    .toList();
         }
-        for (String field : role.keySet()) {
-            if (!field.equals("name") && !field.equals("permissions")) {
+    }
+
+    private static List<RoleDefinition> read(Path file, List<String> errors) throws IOException {
+        ConfigObject root = NpcDefinitionReader.parse(file, NpcDefinitionReader.Format.HOCON);
+        if (root.get("roles") instanceof ConfigObject roles) {
+            return legacy(file, roles, errors);
+        }
+        return List.of(role(text(root, "id"), root, true));
+    }
+
+    /**
+     * The old single-file format {@code roles { king { name = ... } }} where the
+     * entry key is the role ID. Each invalid entry is reported and skipped.
+     */
+    private static List<RoleDefinition> legacy(Path file, ConfigObject roles, List<String> errors) {
+        var definitions = new ArrayList<RoleDefinition>();
+        for (Map.Entry<String, ConfigValue> entry : roles.entrySet()) {
+            try {
+                if (!(entry.getValue() instanceof ConfigObject role)) {
+                    throw new IllegalArgumentException("must be an object");
+                }
+                definitions.add(role(entry.getKey(), role, false));
+            } catch (IllegalArgumentException e) {
+                errors.add(file.getFileName() + ": roles." + entry.getKey() + ": " + e.getMessage());
+            }
+        }
+        return definitions;
+    }
+
+    private static RoleDefinition role(String id, ConfigObject fields, boolean hasId) {
+        for (String field : fields.keySet()) {
+            if (!field.equals("name") && !field.equals("permissions") && !(hasId && field.equals("id"))) {
                 throw new IllegalArgumentException("unknown field: " + field);
             }
         }
-        ConfigValue nameValue = role.get("name");
-        if (nameValue == null || nameValue.valueType() != ConfigValueType.STRING) {
-            throw new IllegalArgumentException("name is required text");
-        }
+        String name = text(fields, "name");
         var permissions = new LinkedHashSet<String>();
-        ConfigValue permissionsValue = role.get("permissions");
+        ConfigValue permissionsValue = fields.get("permissions");
         if (permissionsValue != null) {
             if (!(permissionsValue instanceof ConfigList list)) {
                 throw new IllegalArgumentException("permissions must be a list");
@@ -88,6 +120,14 @@ public final class RoleDefinitionReader {
             }
         }
         // RoleDefinition validates the ID pattern, non-blank name and permissions.
-        return new RoleDefinition(id, (String) nameValue.unwrapped(), permissions);
+        return new RoleDefinition(id, name, permissions);
+    }
+
+    private static String text(ConfigObject root, String key) {
+        ConfigValue value = root.get(key);
+        if (value == null || value.valueType() != ConfigValueType.STRING) {
+            throw new IllegalArgumentException(key + " is required text");
+        }
+        return (String) value.unwrapped();
     }
 }

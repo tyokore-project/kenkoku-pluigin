@@ -1,7 +1,10 @@
 package jp.tyokore.kenkoku.presentation.point;
 
+import java.util.List;
 import java.util.Optional;
 import jp.tyokore.kenkoku.domain.point.TeleportPoint;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository.StoredPoint;
 import org.bukkit.Location;
@@ -15,31 +18,60 @@ import static org.mockito.Mockito.*;
 
 class PtsCommandTest {
     private final TeleportPointRepository points = mock(TeleportPointRepository.class);
-    private final PtsCommand command = new PtsCommand(points);
+    private final CountryRepository countries = mock(CountryRepository.class);
+    private final PtsCommand command = new PtsCommand(points, countries);
     private final Player player = mock(Player.class);
 
     @Test void requiresPermission() throws Exception {
         when(player.hasPermission(anyString())).thenReturn(false);
 
-        command.onCommand(player, null, "pts", new String[] {"spawn"});
+        command.onCommand(player, null, "pts", new String[] {"spawn", "10"});
 
         verifyNoInteractions(points);
         verify(player).sendMessage(contains("権限"));
     }
 
-    @Test void savesWithDimensionCountryAndExistingId() throws Exception {
+    @Test void savesWithDimensionFeeAndExistingCountry() throws Exception {
         when(player.hasPermission(anyString())).thenReturn(true);
         var world = mock(World.class);
         when(world.getName()).thenReturn("world");
         when(world.getKey()).thenReturn(NamespacedKey.minecraft("overworld"));
         when(player.getLocation()).thenReturn(new Location(world, 1.5, 64, -2.5, 90, 30));
         when(points.find("spawn")).thenReturn(Optional.of(new StoredPoint(3,
-                new TeleportPoint("spawn", "world", "minecraft:overworld", 0, 0, 0, 0, 0, null))));
+                new TeleportPoint("spawn", "world", "minecraft:overworld", 0, 0, 0, 0, 0, 2))));
 
-        command.onCommand(player, null, "pts", new String[] {"spawn", "2"});
+        command.onCommand(player, null, "pts", new String[] {"spawn", "40"});
 
         verify(points).save(3, new TeleportPoint("spawn", "world", "minecraft:overworld",
-                1.5, 64, -2.5, 90, 30, 2));
+                1.5, 64, -2.5, 90, 30, 2, 40));
+    }
+
+    @Test void resolvesTheCountryByNameAndKeepsTheFeeWithADash() throws Exception {
+        when(player.hasPermission(anyString())).thenReturn(true);
+        var world = mock(World.class);
+        when(world.getName()).thenReturn("world");
+        when(world.getKey()).thenReturn(NamespacedKey.minecraft("overworld"));
+        when(player.getLocation()).thenReturn(new Location(world, 0, 64, 0));
+        when(points.find("spawn")).thenReturn(Optional.of(new StoredPoint(3,
+                new TeleportPoint("spawn", "world", "minecraft:overworld", 0, 0, 0, 0, 0, null, 70))));
+        when(countries.all()).thenReturn(List.of(new Country(5, "建国", List.of())));
+
+        command.onCommand(player, null, "pts", new String[] {"spawn", "-", "建国"});
+
+        verify(points).save(3, new TeleportPoint("spawn", "world", "minecraft:overworld",
+                0, 64, 0, 0, 0, 5, 70));
+    }
+
+    @Test void rejectsAnUnknownCountryName() throws Exception {
+        when(player.hasPermission(anyString())).thenReturn(true);
+        when(player.getLocation()).thenReturn(new Location(mock(World.class), 0, 64, 0));
+        when(points.find("spawn")).thenReturn(Optional.empty());
+        when(countries.all()).thenReturn(List.of());
+
+        command.onCommand(player, null, "pts", new String[] {"spawn", "10", "どこか"});
+
+        verify(points, never()).save(anyInt(), any());
+        verify(player).sendMessage(contains("国が見つかりません"));
     }
 
     @Test void allocatesANewIdForANewPoint() throws Exception {
@@ -51,9 +83,24 @@ class PtsCommandTest {
         when(points.find("new")).thenReturn(Optional.empty());
         when(points.nextId()).thenReturn(7);
 
-        command.onCommand(player, null, "pts", new String[] {"new"});
+        command.onCommand(player, null, "pts", new String[] {"new", "50"});
 
-        verify(points).save(eq(7), argThat(point -> point.countryId() == null));
+        verify(points).save(eq(7), argThat(point -> point.countryId() == null && point.fee() == 50));
+    }
+
+    @Test void dashKeepsTheFeeAndClearsTheCountry() throws Exception {
+        when(player.hasPermission(anyString())).thenReturn(true);
+        var world = mock(World.class);
+        when(world.getName()).thenReturn("world");
+        when(world.getKey()).thenReturn(NamespacedKey.minecraft("overworld"));
+        when(player.getLocation()).thenReturn(new Location(world, 0, 64, 0));
+        when(points.find("spawn")).thenReturn(Optional.of(new StoredPoint(3,
+                new TeleportPoint("spawn", "world", "minecraft:overworld", 0, 0, 0, 0, 0, 2, 70))));
+
+        command.onCommand(player, null, "pts", new String[] {"spawn", "-", "-"});
+
+        verify(points).save(3, new TeleportPoint("spawn", "world", "minecraft:overworld",
+                0, 64, 0, 0, 0, null, 70));
     }
 
     @Test void removesExistingPointsAndReportsMissingOnes() throws Exception {

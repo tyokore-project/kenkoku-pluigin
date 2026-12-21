@@ -61,9 +61,16 @@ countries:
   directory: countries
 
 roles:
-  # 役職定義ファイル（マスターデータ、プラグインのデータフォルダ基準、HOCON）
-  # 形式: roles { king { name = "国王", permissions = ["kenkoku.role.king"] } }（同一行ではカンマが必要）
-  # ファイルが無い場合は警告を出して0件で起動します
-  file: roles/roles.conf
+  # 役職定義ディレクトリ（マスターデータ、プラグインのデータフォルダ基準、HOCON）
+  # 1ファイル=1役職。形式: id = "king", name = "国王", permissions = ["kenkoku.role.king"]
+  # '_' で始まるファイル（_example.conf）は読み込みません
+  directory: roles
   # true の場合だけ、付与済み役職の権限を PermissionAttachment で適用します（LuckPerms 連携は将来対応）
   apply-permissions: true
+
+migration:
+  # 既存 SQLite データを現在の保存先へ移行するときの移行元ファイル（プラグインのデータフォルダ基準）
+  # 起動時に一度だけ実行され、成功後はこの値が空に戻ります。プレイヤーが1人もいない状態で実行してください
+  source-file: ""
+
+

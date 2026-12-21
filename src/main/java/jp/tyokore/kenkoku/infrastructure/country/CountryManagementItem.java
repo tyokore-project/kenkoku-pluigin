@@ -9,7 +9,8 @@ import org.bukkit.inventory.ItemStack;
 /** The dedicated item a king uses to open the country management GUI. */
 public final class CountryManagementItem {
     public static final String IDENTIFIER = "country_management";
-    public static final Material MATERIAL = Material.WRITABLE_BOOK;
+    // A normal book has no vanilla right-click screen, unlike a writable book.
+    public static final Material MATERIAL = Material.BOOK;
 
     private CountryManagementItem() {}
 

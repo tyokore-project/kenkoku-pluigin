@@ -35,6 +35,7 @@ class PluginLifecycleTest {
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("npcupdate");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kupdate");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kgive");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("ksystemitem");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kembed");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kcountry");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("knationality");
@@ -58,7 +59,8 @@ class PluginLifecycleTest {
         verify(plugin.getCommand("krole")).setExecutor(any(jp.tyokore.kenkoku.presentation.role.RoleAdminCommand.class));
         verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.presentation.role.RolePermissionApplier.class), eq(plugin));
         for (String name : java.util.List.of("ptp", "pts", "kbalance", "npcspawn", "npcupdate", "kupdate",
-                "kgive", "kembed", "kcountry", "knationality", "countryupdate", "ptlist", "krecovery", "krole")) {
+                "kgive", "ksystemitem", "kembed", "kcountry", "knationality", "countryupdate", "ptlist",
+                "krecovery", "krole")) {
             verify(plugin.getCommand(name)).setTabCompleter(any(org.bukkit.command.TabCompleter.class));
         }
         verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener.class), eq(plugin));
@@ -197,6 +199,52 @@ class PluginLifecycleTest {
         return item;
     }
 
+    @Test void migratesTheConfiguredSourceAndClearsTheSetting() throws Exception {
+        try (var source = jp.tyokore.kenkoku.infrastructure.storage.JdbcStore.open(directory.resolve("source"))) {
+            new jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository(source).save(
+                    new jp.tyokore.kenkoku.domain.npc.NpcFileDefinition(42, "移行NPC",
+                            jp.tyokore.kenkoku.domain.npc.NpcFileDefinition.Type.TRADE, null, 1, null,
+                            java.util.List.of()));
+        }
+        KenkokuPlugin plugin = plugin();
+        doNothing().when(plugin).saveConfig();
+        plugin.getConfig().set("migration.source-file",
+                directory.resolve("source").resolve("kenkoku.db").toString());
+
+        plugin.onEnable();
+
+        assertEquals("", plugin.getConfig().getString("migration.source-file"));
+        plugin.onDisable();
+        try (var target = jp.tyokore.kenkoku.infrastructure.storage.JdbcStore.open(directory.resolve("data"))) {
+            assertTrue(new jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository(target).npc(42).isPresent());
+        }
+    }
+
+    @Test void doesNotMigrateWhileAPlayerIsOnline() throws Exception {
+        try (var source = jp.tyokore.kenkoku.infrastructure.storage.JdbcStore.open(directory.resolve("source"))) {
+            new jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository(source).save(
+                    new jp.tyokore.kenkoku.domain.npc.NpcFileDefinition(42, "移行NPC",
+                            jp.tyokore.kenkoku.domain.npc.NpcFileDefinition.Type.TRADE, null, 1, null,
+                            java.util.List.of()));
+        }
+        KenkokuPlugin plugin = plugin();
+        var online = mock(org.bukkit.entity.Player.class);
+        when(online.getUniqueId()).thenReturn(java.util.UUID.randomUUID());
+        when(online.getName()).thenReturn("Alice");
+        var server = plugin.getServer();
+        doReturn(java.util.List.of(online)).when(server).getOnlinePlayers();
+        String source = directory.resolve("source").resolve("kenkoku.db").toString();
+        plugin.getConfig().set("migration.source-file", source);
+
+        plugin.onEnable();
+
+        assertEquals(source, plugin.getConfig().getString("migration.source-file"));
+        plugin.onDisable();
+        try (var target = jp.tyokore.kenkoku.infrastructure.storage.JdbcStore.open(directory.resolve("data"))) {
+            assertTrue(new jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository(target).npc(42).isEmpty());
+        }
+    }
+
     private org.bukkit.event.player.PlayerInteractEvent useEvent(org.bukkit.entity.Player player,
             org.bukkit.inventory.ItemStack item, org.bukkit.inventory.EquipmentSlot hand) {
         var event = mock(org.bukkit.event.player.PlayerInteractEvent.class);
@@ -210,13 +258,10 @@ class PluginLifecycleTest {
     @Test void releasesRoleAttachmentsOnDisable() throws Exception {
         var data = directory.resolve("data");
         java.nio.file.Files.createDirectories(data.resolve("roles"));
-        java.nio.file.Files.writeString(data.resolve("roles").resolve("roles.conf"), """
-            roles {
-              king {
-                name = "国王"
-                permissions = ["kenkoku.role.king"]
-              }
-            }
+        java.nio.file.Files.writeString(data.resolve("roles").resolve("king.conf"), """
+            id = "king"
+            name = "国王"
+            permissions = ["kenkoku.role.king"]
             """);
         var playerId = java.util.UUID.randomUUID();
         try (var store = jp.tyokore.kenkoku.infrastructure.storage.JdbcStore.open(data)) {

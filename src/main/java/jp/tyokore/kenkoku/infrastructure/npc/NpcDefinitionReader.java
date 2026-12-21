@@ -86,11 +86,23 @@ public final class NpcDefinitionReader {
 
     static NpcFileDefinition decode(ConfigObject root) {
         var npc = new Fields(root);
-        npc.allow("id", "name", "type", "skin", "level", "profession", "trades");
+        npc.allow("id", "name", "type", "skin", "level", "profession", "trades", "option");
         String type = npc.text("type", "trade");
         return new NpcFileDefinition(npc.integer("id", null), npc.text("name"), type(NpcFileDefinition.Type.class, type),
                 npc.text("skin", null), npc.integer("level", 1), npc.text("profession", null),
-                npc.rows("trades").stream().map(NpcDefinitionReader::offer).toList());
+                npc.rows("trades").stream().map(NpcDefinitionReader::offer).toList(),
+                npc.has("option") ? option(npc.object("option")) : NpcFileDefinition.Option.EMPTY);
+    }
+
+    private static NpcFileDefinition.Option option(Fields option) {
+        option.allow("point_radius", "distance_pricing", "base_fee", "per_block", "rank_step");
+        Integer baseFee = option.integer("base_fee", null);
+        Integer rankStep = option.integer("rank_step", null);
+        return new NpcFileDefinition.Option(option.decimal("point_radius", null),
+                option.bool("distance_pricing", null),
+                baseFee == null ? null : baseFee.longValue(),
+                option.decimal("per_block", null),
+                rankStep == null ? null : rankStep.longValue());
     }
 
     private static Offer offer(Fields row) {
@@ -166,6 +178,24 @@ public final class NpcDefinitionReader {
             long value = number(key, 0);
             if (value < Integer.MIN_VALUE || value > Integer.MAX_VALUE) throw invalid(key, "integer outside allowed range");
             return (int) value;
+        }
+
+        boolean has(String key) {
+            return values.containsKey(key);
+        }
+
+        Double decimal(String key, Double defaultValue) {
+            ConfigValue field = values.get(key);
+            if (field == null) return defaultValue;
+            if (field.valueType() != ConfigValueType.NUMBER) throw invalid(key, "expected a number");
+            return ((Number) field.unwrapped()).doubleValue();
+        }
+
+        Boolean bool(String key, Boolean defaultValue) {
+            ConfigValue field = values.get(key);
+            if (field == null) return defaultValue;
+            if (field.valueType() != ConfigValueType.BOOLEAN) throw invalid(key, "expected true or false");
+            return (Boolean) field.unwrapped();
         }
 
         long number(String key, long defaultValue) {

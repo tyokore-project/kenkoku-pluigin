@@ -6,6 +6,9 @@ import java.util.Objects;
 import java.util.Set;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import jp.tyokore.kenkoku.infrastructure.storage.DatabaseMigrator;
 import jp.tyokore.kenkoku.infrastructure.storage.DatabaseSettings;
 import jp.tyokore.kenkoku.infrastructure.storage.DefinitionFolders;
 import jp.tyokore.kenkoku.infrastructure.storage.StorageShutdown;
@@ -100,6 +103,7 @@ public class KenkokuPlugin extends JavaPlugin {
     private BalanceService balanceService;
     private CurrencySettings currencySettings;
     private RolePermissionApplier roleApplier;
+    private RoleService roleService;
 
     @Override
     public void onEnable() {
@@ -121,6 +125,8 @@ public class KenkokuPlugin extends JavaPlugin {
             saveDefaultConfig();
             // Definition files are edited on disk, so their folders and examples exist before the first command.
             DefinitionFolders.create(getDataFolder().toPath());
+            jp.tyokore.kenkoku.infrastructure.item.SystemItems.load(
+                    getDataFolder().toPath().resolve("items/system-items"));
             currencySettings = CurrencySettings.from(getConfig());
             var guiSettings = NpcGuiSettings.from(getConfig());
             store = JdbcStore.open(DatabaseSettings.from(getConfig(), getDataFolder().toPath()));
@@ -147,9 +153,6 @@ public class KenkokuPlugin extends JavaPlugin {
             var pointSelection = new PointSelection(pointListService);
             var pointMerchants = new PointMerchantListener(pointSelection::select);
             getServer().getPluginManager().registerEvents(pointMerchants, this);
-            var ptsCommand = new PtsCommand(pointRepository);
-            pts.setExecutor(ptsCommand);
-            pts.setTabCompleter(ptsCommand);
             var balanceCommand = new BalanceAdminCommand(balances, balanceService, currencySettings, getLogger());
             kbalance.setExecutor(balanceCommand);
             kbalance.setTabCompleter(balanceCommand);
@@ -192,6 +195,11 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(new NpcInteractionListener(TradeTicket::create), this);
             getServer().getPluginManager().registerEvents(new TradeTicketListener(), this);
             var banknoteFactory = new BanknoteFactory(currencySettings);
+            PluginCommand ksystemitem = Objects.requireNonNull(getCommand("ksystemitem"),
+                    "Missing command in plugin.yml: ksystemitem");
+            var systemItemCommand = new jp.tyokore.kenkoku.presentation.item.SystemItemCommand(banknoteFactory);
+            ksystemitem.setExecutor(systemItemCommand);
+            ksystemitem.setTabCompleter(systemItemCommand);
             var walletUse = new WalletUseListener(new WalletService(balances, banknoteFactory, banknoteRecovery, getLogger()));
             getServer().getPluginManager().registerEvents(walletUse, this);
             getServer().getPluginManager().registerEvents(
@@ -229,6 +237,9 @@ public class KenkokuPlugin extends JavaPlugin {
                     new AcquisitionTracker(getServer()::getCurrentTick));
             getServer().getPluginManager().registerEvents(itemTriggers, this);
             var countryRepository = new CountryRepository(store);
+            var ptsCommand = new PtsCommand(pointRepository, countryRepository);
+            pts.setExecutor(ptsCommand);
+            pts.setTabCompleter(ptsCommand);
             var nationalityRepository = new NationalityRepository(store);
             var countryService = new CountryService(countryRepository);
             var kcountryCommand = new CountryAdminCommand(countryRepository, countryService);
@@ -239,6 +250,15 @@ public class KenkokuPlugin extends JavaPlugin {
             knationality.setTabCompleter(knationalityCommand);
             var invitationService = new CountryInvitationService(new CountryInvitationRepository(store),
                     nationalityRepository, countryRepository);
+            invitationService.purgeExpired(System.currentTimeMillis());
+            getServer().getScheduler().runTaskTimer(this, () -> {
+                try {
+                    int removed = invitationService.purgeExpired(System.currentTimeMillis());
+                    if (removed > 0) getLogger().info("Removed " + removed + " expired country invitations");
+                } catch (SQLException e) {
+                    getLogger().log(Level.WARNING, "Failed to purge expired country invitations", e);
+                }
+            }, 20L * 60 * 60 * 6, 20L * 60 * 60 * 6);
             boolean skriptAvailable = false;
             if (KenkokuSkriptAddon.isAvailable(getServer().getPluginManager())) {
                 // Skript is optional: a failed registration must not disable the plugin.
@@ -257,7 +277,7 @@ public class KenkokuPlugin extends JavaPlugin {
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
                     getDataFolder().toPath().resolve(getConfig().getString("items.directory", "items")),
-                    definitionFormat);
+                    definitionFormat, getDataFolder().toPath().resolve("items/system-items"), this::reloadRoles);
             kupdate.setExecutor(kupdateCommand);
             kupdate.setTabCompleter(kupdateCommand);
             var npcupdateCommand = new NpcUpdateCommand(npcRefresh,
@@ -274,26 +294,16 @@ public class KenkokuPlugin extends JavaPlugin {
             countryupdate.setTabCompleter(countryupdateCommand);
             var roleSettings = RoleSettings.from(getConfig(), getDataFolder().toPath());
             var roleReader = new RoleDefinitionReader();
-            var roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());
-            roleService.reloadFrom(roleReader.load(roleSettings.file()));
+            roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());
+            roleService.reloadFrom(roleReader.load(roleSettings.directory()));
             roleApplier = new RolePermissionApplier(this, roleService, roleSettings.applyPermissions(), getLogger());
             getServer().getPluginManager().registerEvents(roleApplier, this);
             getServer().getOnlinePlayers().forEach(roleApplier::apply);
             var kroleCommand = new RoleAdminCommand(roleService, roleApplier,
-                    () -> List.copyOf(getServer().getOnlinePlayers()),
-                    () -> {
-                        boolean reloaded;
-                        try {
-                            reloaded = roleService.reloadFrom(roleReader.load(roleSettings.file()));
-                        } catch (SQLException e) {
-                            getLogger().log(Level.WARNING, "役職定義の再読込に失敗しました", e);
-                            return false;
-                        }
-                        if (reloaded) roleApplier.refreshAll(List.copyOf(getServer().getOnlinePlayers()));
-                        return reloaded;
-                    });
+                    () -> List.copyOf(getServer().getOnlinePlayers()), this::reloadRoles);
             krole.setExecutor(kroleCommand);
             krole.setTabCompleter(kroleCommand);
+            migrateIfConfigured();
             getLogger().info("KenkokuPlugin enabled");
         } catch (IOException | SQLException | RuntimeException e) {
             closeStorage();
@@ -302,9 +312,60 @@ public class KenkokuPlugin extends JavaPlugin {
         }
     }
 
+    /** Reloads the role definitions and reapplies permissions; shared by /krole and /kupdate. */
+    private boolean reloadRoles() {
+        try {
+            var settings = RoleSettings.from(getConfig(), getDataFolder().toPath());
+            boolean reloaded = roleService.reloadFrom(new RoleDefinitionReader().load(settings.directory()));
+            if (reloaded) roleApplier.refreshAll(List.copyOf(getServer().getOnlinePlayers()));
+            return reloaded;
+        } catch (SQLException e) {
+            getLogger().log(Level.WARNING, "役職定義の再読込に失敗しました", e);
+            return false;
+        }
+    }
+
+    /**
+     * Runs the one-shot migration from an old SQLite file into the current store,
+     * then clears the setting. It waits for an empty server so startup writes do
+     * not collide with the copy.
+     */
+    private void migrateIfConfigured() {
+        String source = getConfig().getString("migration.source-file", "");
+        if (source == null || source.isBlank()) return;
+        if (!getServer().getOnlinePlayers().isEmpty()) {
+            getLogger().warning("Database migration is waiting for an empty server; no player may be online.");
+            return;
+        }
+        Path file = Path.of(source);
+        if (!file.isAbsolute()) file = getDataFolder().toPath().resolve(file);
+        if (!Files.isRegularFile(file)) {
+            getLogger().severe("Migration source does not exist: " + file);
+            return;
+        }
+        try {
+            var settings = new DatabaseSettings(DatabaseSettings.Driver.SQLITE, "jdbc:sqlite:" + file, null, null);
+            try (var sourceStore = JdbcStore.open(settings)) {
+                var report = DatabaseMigrator.copy(sourceStore, store);
+                getLogger().info("Database migration finished: " + report.tables() + " tables, "
+                        + report.rows() + " rows");
+                if (!report.skippedTables().isEmpty()) {
+                    getLogger().warning("Tables missing in the target were skipped: " + report.skippedTables());
+                }
+            }
+            getConfig().set("migration.source-file", "");
+            saveConfig();
+        } catch (IOException | SQLException | RuntimeException e) {
+            // Keep the setting so the admin can fix the cause; never disable the whole plugin.
+            getLogger().log(Level.SEVERE,
+                    "Database migration failed; migration.source-file is kept for a retry", e);
+        }
+    }
+
     @Override
     public void onDisable() {
         jp.tyokore.kenkoku.presentation.trade.TradeContext.clear();
+        jp.tyokore.kenkoku.presentation.point.TeleportContext.clear();
         if (roleApplier != null) roleApplier.detachAll();
         closeStorage();
         getLogger().info("KenkokuPlugin disabled");

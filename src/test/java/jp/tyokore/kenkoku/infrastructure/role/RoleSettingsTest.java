@@ -6,25 +6,50 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RoleSettingsTest {
-    @Test void defaultsToRolesFileAndApplyingPermissions() {
+    @Test void defaultsToTheRolesDirectoryAndApplyingPermissions() {
         var config = new YamlConfiguration();
         var settings = RoleSettings.from(config, Path.of("data"));
-        assertEquals(Path.of("data/roles/roles.conf"), settings.file());
+        assertEquals(Path.of("data/roles"), settings.directory());
         assertTrue(settings.applyPermissions());
     }
 
-    @Test void readsConfiguredFileAndDisabledApplication() {
+    @Test void readsConfiguredDirectoryAndDisabledApplication() {
         var config = new YamlConfiguration();
-        config.set("roles.file", "custom.conf");
+        config.set("roles.directory", "custom");
         config.set("roles.apply-permissions", false);
         var settings = RoleSettings.from(config, Path.of("data"));
-        assertEquals(Path.of("data/custom.conf"), settings.file());
+        assertEquals(Path.of("data/custom"), settings.directory());
         assertFalse(settings.applyPermissions());
     }
 
-    @Test void rejectsBlankFile() {
+    @Test void usesTheParentOfTheLegacyRolesFileAsTheDirectory() {
         var config = new YamlConfiguration();
-        config.set("roles.file", " ");
+        config.set("roles.file", "roles/roles.conf");
+        var settings = RoleSettings.from(config, Path.of("data"));
+        assertEquals(Path.of("data/roles"), settings.directory());
+    }
+
+    @Test void usesTheLegacyFileEvenWhenTheBundledDefaultDefinesTheDirectory() {
+        var defaults = new YamlConfiguration();
+        defaults.set("roles.directory", "roles");
+        var config = new YamlConfiguration();
+        config.setDefaults(defaults);
+        config.set("roles.file", "legacy/roles.conf");
+        var settings = RoleSettings.from(config, Path.of("data"));
+        assertEquals(Path.of("data/legacy"), settings.directory());
+    }
+
+    @Test void prefersTheDirectoryOverTheLegacyFile() {
+        var config = new YamlConfiguration();
+        config.set("roles.file", "old/roles.conf");
+        config.set("roles.directory", "custom");
+        var settings = RoleSettings.from(config, Path.of("data"));
+        assertEquals(Path.of("data/custom"), settings.directory());
+    }
+
+    @Test void rejectsBlankDirectory() {
+        var config = new YamlConfiguration();
+        config.set("roles.directory", " ");
         assertThrows(IllegalArgumentException.class, () -> RoleSettings.from(config, Path.of("data")));
     }
 }

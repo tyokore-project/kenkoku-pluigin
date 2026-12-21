@@ -7,7 +7,7 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 | コマンド | 用途 | 権限（既定は OP） |
 |---|---|---|
 | `/ptp <ポイント名> [料金] [プレイヤー]` | ポイントへ移動します。料金・対象者は運営のみ指定できます | なし（料金・対象者指定は `kenkoku.point.admin`） |
-| `/pts <ポイント名> [国ID]` / `/pts remove <ポイント名>` | ポイントを保存・更新・削除します | `kenkoku.point.admin` |
+| `/pts <ポイント名> <料金\|-> [国名\|-]` / `/pts remove <ポイント名>` | ポイントを保存・更新・削除します。料金の `-` は既存値を維持、国名は省略で既存を維持、`-` で解除します | `kenkoku.point.admin` |
 | `/ptlist [半径]` | 近隣ポイントを一覧します | なし |
 | `/kenkoku-points [raw]` | 近隣ポイントのチェストを開きます。`raw` で式の戻り値を表示します | なし（下記スクリプト導入時のみ） |
 | `/kbalance <get\|set\|add\|take> <プレイヤー> [金額]` | 共通通貨の残高を確認・補正します。プレイヤーは名前・セレクタ・UUID で指定できます | `kenkoku.balance.admin` |
@@ -15,6 +15,7 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 | `/npcspawn <egg\|place> <NPC ID>` | NPC のスポーンエッグを取得、または配置します | `kenkoku.npc.spawn` |
 | `/npcupdate` | 定義ファイルを再読込し、配置済み NPC を置き換えます | `kenkoku.npc.spawn` |
 | `/kgive <プレイヤー> <識別子> [個数] [データ...]` | オリジナルアイテムを付与します。対象は名前・セレクタ（`@s` は実行者自身）・UUID で指定できます | `kenkoku.item.admin` |
+| `/ksystemitem <wallet\|banknote\|spawn_egg> [値] [プレイヤー]` | プラグイン自身が使うアイテムを付与します。紙幣は値を、スポーンエッグは NPC ID を指定します | `kenkoku.item.admin` |
 | `/kembed <acquire/pickup/cursor/move/use/consume/drop>[,...] [--consume/--keep] <command...>` / `/kembed clear` | 手に持ったアイテムへトリガー別のコマンドを設定・削除します。トリガーはカンマ区切りで複数指定でき、コマンド列は共通です。`--consume` は1件でもコマンドが実行された場合にアイテムを1個削除し、1件も実行されなかった場合は削除しません。実行できるコマンドは `config.yml` の `items.embedded-command-allowlist` に限定されます | `kenkoku.item.admin`（実質コンソールコマンド実行権限） |
 | `/kcountry <create\|rename\|delete> <ID> [名前]` / `/kcountry king <add\|remove> <ID> <プレイヤー>` | 国と国王を管理します。`delete` は所属者を解除して履歴を残します | `kenkoku.country.admin` |
 | `/countryupdate [import\|export]` | 国定義ファイルを取り込み（既定）、または有効な国をファイルへ書き出します（バックアップ） | `kenkoku.country.admin` |
@@ -73,22 +74,28 @@ sh build.sh clean
 
 役職定義はマスターデータ（HOCON ファイル）、プレイヤーへの付与は変動データ（DB の `player_roles` テーブル）、権限の適用は Bukkit の `PermissionAttachment` で行います。詳細なゲーム内システムは Skript 側に残します。LuckPerms 連携は将来対応です（今回は対象外）。
 
-定義ファイルは `config.yml` の `roles.file`（既定 `roles/roles.conf`、プラグインのデータフォルダ基準）です。ファイルが無い場合は警告ログを出して0件で起動します。不正な役職は他の役職を止めず、エラーとして報告します。再読込時にファイルが無い・構文エラー・`roles` が無い場合は旧定義を維持し、失敗を通知します（個別役職の不正は従来どおりその役職だけ除外します）。
+定義は `config.yml` の `roles.directory`（既定 `roles`、プラグインのデータフォルダ基準）に **1ファイル=1役職** で置きます。`_` で始まるファイル（`_example.conf`）は読み込みません。ディレクトリが無い場合は警告ログを出して0件で起動します。不正なファイルは他の役職を止めず、エラーとして報告します。再読込時にディレクトリが読めない場合は旧定義を維持し、失敗を通知します（個別役職の不正はその役職だけ除外します）。
 
 ```hocon
-roles {
-  king {
-    name = "国王"
-    permissions = ["kenkoku.role.king", "kenkoku.country.admin"]
-  }
-}
+# roles/king.conf
+id = "king"
+name = "国王"
+permissions = ["kenkoku.role.king", "kenkoku.country.admin"]
 ```
 
-- 役職 ID はキー名で `[a-z0-9_-]{1,255}` に一致します。`name` は必須・非空白、`permissions` は省略可（各要素は非空白）です。
+- 役職 ID は `id` で指定し `[a-z0-9_-]{1,255}` に一致します。`name` は必須・非空白、`permissions` は省略可（各要素は非空白）です。同じ ID のファイルが複数ある場合は、ファイル名順で後から読んだ方をエラーにします。
 - 付与・解除は `/krole assign|remove <プレイヤー> <役職ID>` で行います。プレイヤーは名前・セレクタ・UUID で指定でき、オフラインの既知名は DB へだけ保存し、オンラインの場合だけ権限を再適用します。定義に無い役職 ID の付与は拒否しますが、定義から消えた役職 ID の解除はできます。同じ付与の再実行は冪等です。
 - 権限適用は参加時・付与/解除・再読込後に対象プレイヤーへ再適用し、退出時とプラグイン無効化時に attachment を解放します。再適用時は旧 attachment を必ず外すため二重付与しません。役職の読み取りに失敗した場合は既存の権限を維持し、失敗を通知します。`roles.apply-permissions: false` の場合は何も適用しません。
 - 付与データに定義の無い役職 ID が残っている場合は警告しますが、勝手に削除しません。
-- `/krole list` は役職一覧とオンライン保持者、`/krole reload` は定義ファイルの再読込と権限の再適用を行います。
+- `/krole list` は役職一覧とオンライン保持者、`/krole reload` は `roles.directory` の再読込と権限の再適用を行います。
+
+### 旧形式（`roles.file`）からの移行
+
+以前の `roles.file`（1ファイルに `roles { king { ... } }` をまとめた HOCON）も読み込めます。`roles.directory` が未設定の場合は `roles.file` の親ディレクトリを役職ディレクトリとして扱います。旧ファイルは各エントリを個別の役職として展開し、エントリのキーを役職 ID とします。不正なエントリはその役職だけエラーとして隔離し、他の役職は読み込みます。
+
+1. `config.yml` の `roles.file` を `roles.directory` に置き換えます（旧ファイルが `roles/roles.conf` なら `directory: roles`）。
+2. 旧ファイルをそのまま役職ディレクトリに置くか、`roles/king.conf` のように 1ファイル=1役職へ分割します。
+3. `/krole list` で役職と保持者が変わっていないことを確認し、不要になった旧ファイルを削除します。
 
 ## 埋め込みコマンド（/kembed）
 

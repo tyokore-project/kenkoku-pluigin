@@ -20,7 +20,7 @@ class KUpdateCommandTest {
     private final CommandSender sender = mock(CommandSender.class);
 
     private KUpdateCommand command() {
-        return new KUpdateCommand(refresh, reload, directory, directory, directory, "hocon");
+        return new KUpdateCommand(refresh, reload, directory, directory, directory, "hocon", directory, () -> true);
     }
 
     @Test void showsResultOnSeparateLinesWithCountsAndSymbols() throws Exception {
@@ -33,10 +33,12 @@ class KUpdateCommandTest {
         assertTrue(command().onCommand(sender, null, "kupdate", new String[0]));
 
         var messages = ArgumentCaptor.forClass(String.class);
-        verify(sender, times(4)).sendMessage(messages.capture());
+        verify(sender, times(6)).sendMessage(messages.capture());
         assertEquals(List.of(
                 "§a=== 更新結果 ===",
                 "§7アイテム: §a成功 2件 §c不正 1件",
+                "§7システムアイテム: §a再読み込みしました",
+                "§7役職: §a再読み込みしました",
                 "§7NPC: §a成功 3件 §c失敗 1件 §e消失 2件 §cファイル不正 4件",
                 "§7適用ID: 7, 8"), messages.getAllValues());
     }
@@ -51,10 +53,25 @@ class KUpdateCommandTest {
         assertTrue(command().onCommand(sender, null, "kupdate", new String[0]));
 
         var messages = ArgumentCaptor.forClass(String.class);
-        verify(sender, times(3)).sendMessage(messages.capture());
+        verify(sender, times(5)).sendMessage(messages.capture());
         assertEquals(List.of(
                 "§a=== 更新結果 ===",
                 "§7アイテム: §a成功 0件 §c不正 0件",
+                "§7システムアイテム: §a再読み込みしました",
+                "§7役職: §a再読み込みしました",
                 "§7NPC: §a成功 0件 §c失敗 0件 §e消失 0件 §cファイル不正 1件"), messages.getAllValues());
+    }
+
+    @Test void reportsAFailedRoleReload() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        when(reload.reloadItems(directory, "hocon")).thenReturn(new NpcReloadService.ReloadResult(List.of(), List.of()));
+        when(refresh.refresh(directory, directory, "hocon"))
+                .thenReturn(new NpcRefreshService.RefreshResult(0, 0, 0, 0, List.of()));
+        var command = new KUpdateCommand(refresh, reload, directory, directory, directory, "hocon", directory,
+                () -> false);
+
+        command.onCommand(sender, null, "kupdate", new String[0]);
+
+        verify(sender).sendMessage("§c役職: 再読み込みに失敗しました");
     }
 }

@@ -93,7 +93,7 @@ class BanknoteUseListenerTest {
 
     private Fixture event(DepositResult result, org.bukkit.inventory.EquipmentSlot hand, long balance) {
         ItemStack item = mock(ItemStack.class);
-        when(item.getType()).thenReturn(BanknoteFactory.MATERIAL);
+        when(item.getType()).thenReturn(jp.tyokore.kenkoku.infrastructure.item.SystemItems.banknote().material());
         when(player.getUniqueId()).thenReturn(id);
         when(service.use(id, item, 1)).thenReturn(new BanknoteService.Use(result, 100, balance));
         var event = mock(PlayerInteractEvent.class);

@@ -32,7 +32,7 @@ public final class BanknoteUseListener implements Listener {
     public void onInteract(PlayerInteractEvent event) {
         if (!event.getAction().isRightClick()) return;
         ItemStack item = event.getItem();
-        if (item == null || item.getType() != BanknoteFactory.MATERIAL) return;
+        if (item == null || item.getType() != jp.tyokore.kenkoku.infrastructure.item.SystemItems.banknote().material()) return;
         BanknoteService.Use use;
         try {
             use = service.use(event.getPlayer().getUniqueId(), item, currentTick.getAsInt());

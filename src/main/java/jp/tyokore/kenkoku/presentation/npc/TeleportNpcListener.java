@@ -13,6 +13,7 @@ import jp.tyokore.kenkoku.infrastructure.npc.NpcGuiSettings;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import jp.tyokore.kenkoku.presentation.point.PointListCommand;
 import jp.tyokore.kenkoku.presentation.point.PointMerchantListener;
+import jp.tyokore.kenkoku.presentation.point.TeleportContext;
 import jp.tyokore.kenkoku.presentation.point.PointMerchantView;
 import jp.tyokore.kenkoku.presentation.point.PointSelection;
 import net.kyori.adventure.text.Component;
@@ -67,9 +68,16 @@ public final class TeleportNpcListener implements Listener {
         event.setCancelled(true);
         Player player = event.getPlayer();
         switch (settings.type()) {
-            case SKRIPT -> command(player, settings.teleportCommand());
-            case NORMAL -> openMerchant(player, npc);
-            case ORIGINAL -> openDialog(player);
+            case SKRIPT -> {
+                TeleportContext.set(player.getUniqueId(), new TeleportContext.Context(id, stored.option()));
+                try {
+                    command(player, settings.teleportCommand());
+                } finally {
+                    TeleportContext.take(player.getUniqueId());
+                }
+            }
+            case NORMAL -> openMerchant(player, npc, stored);
+            case ORIGINAL -> openDialog(player, stored);
         }
     }
 
@@ -81,8 +89,8 @@ public final class TeleportNpcListener implements Listener {
         player.performCommand(command);
     }
 
-    private void openMerchant(Player player, Villager npc) {
-        List<PointListService.Entry> entries = nearby(player);
+    private void openMerchant(Player player, Villager npc, NpcFileDefinition stored) {
+        List<PointListService.Entry> entries = nearby(player, stored);
         if (entries == null) return;
         if (entries.isEmpty()) {
             player.sendMessage("§e近くにポイントはありません");
@@ -106,8 +114,8 @@ public final class TeleportNpcListener implements Listener {
         ItemDelivery.give(player, tickets.get());
     }
 
-    private void openDialog(Player player) {
-        List<PointListService.Entry> entries = nearby(player);
+    private void openDialog(Player player, NpcFileDefinition stored) {
+        List<PointListService.Entry> entries = nearby(player, stored);
         if (entries == null) return;
         if (entries.isEmpty()) {
             player.sendMessage("§e近くにポイントはありません");
@@ -121,9 +129,10 @@ public final class TeleportNpcListener implements Listener {
                 .toList());
     }
 
-    private List<PointListService.Entry> nearby(Player player) {
+    private List<PointListService.Entry> nearby(Player player, NpcFileDefinition stored) {
+        var option = stored == null ? NpcFileDefinition.Option.EMPTY : stored.option();
         try {
-            return points.list(player, PointListCommand.DEFAULT_RADIUS);
+            return points.list(player, option.effectivePointRadius(), option);
         } catch (SQLException e) {
             player.sendMessage("§cポイントの取得に失敗しました。");
             return null;

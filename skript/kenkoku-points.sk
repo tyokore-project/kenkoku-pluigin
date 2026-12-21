@@ -42,7 +42,12 @@ function kenkokuPointPage(menu: inventory, rows: texts, page: number):
 command /kenkoku-points [<text>]:
     executable by: players
     trigger:
-        set {_rows::*} to nearby point entries of player within {@radius} blocks
+        # NPC から開いた場合は、その NPC 定義の半径を使う（-1 は全範囲）。
+        set {_radius} to {@radius}
+        set {_context::*} to teleport context of player split at "|"
+        if {_context::*} is set:
+            set {_radius} to {_context::1} parsed as number
+        set {_rows::*} to nearby point entries of player within {_radius} blocks
         if {_rows::*} is not set:
             send "&e近くにポイントはありません。"
             stop
@@ -50,7 +55,10 @@ command /kenkoku-points [<text>]:
             loop {_rows::*}:
                 send loop-value
             stop
-        set {_menu} to a new chest inventory with 6 rows named "近隣ポイント ｜ 半径 {@radius} ブロック"
+        set {_radiusText} to "%{_radius}% ブロック"
+        if {_radius} < 0:
+            set {_radiusText} to "全範囲"
+        set {_menu} to a new chest inventory with 6 rows named "近隣ポイント ｜ %{_radiusText}%"
         kenkokuPointPage({_menu}, {_rows::*}, 0)
         open {_menu} to player
         player's current inventory is {_menu}

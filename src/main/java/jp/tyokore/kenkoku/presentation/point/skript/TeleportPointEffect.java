@@ -38,7 +38,7 @@ public final class TeleportPointEffect extends Effect {
     /** Runs the shared path and reports its result name, or ERROR for rejected input. */
     static String teleport(PointListService service, Player player, int id) {
         try {
-            return service.select(player, id).name();
+            return service.select(player, id).result().name();
         } catch (SQLException | IllegalArgumentException e) {
             return "ERROR";
         }

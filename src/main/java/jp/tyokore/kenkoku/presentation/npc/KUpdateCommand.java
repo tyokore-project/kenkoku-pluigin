@@ -19,16 +19,21 @@ public final class KUpdateCommand implements CommandExecutor, TabCompleter {
     private final Path npcDirectory;
     private final Path tradeDirectory;
     private final Path itemDirectory;
+    private final Path systemItemDirectory;
     private final String format;
+    private final java.util.function.BooleanSupplier roleReload;
 
     public KUpdateCommand(NpcRefreshService refresh, NpcReloadService reload, Path npcDirectory,
-            Path tradeDirectory, Path itemDirectory, String format) {
+            Path tradeDirectory, Path itemDirectory, String format, Path systemItemDirectory,
+            java.util.function.BooleanSupplier roleReload) {
         this.refresh = refresh;
         this.reload = reload;
         this.npcDirectory = npcDirectory;
         this.tradeDirectory = tradeDirectory;
         this.itemDirectory = itemDirectory;
         this.format = format;
+        this.systemItemDirectory = systemItemDirectory;
+        this.roleReload = roleReload;
     }
 
     @Override
@@ -48,6 +53,19 @@ public final class KUpdateCommand implements CommandExecutor, TabCompleter {
             var result = refresh.refresh(npcDirectory, tradeDirectory, format);
             sender.sendMessage("§a=== 更新結果 ===");
             sender.sendMessage("§7アイテム: §a成功 " + items.applied().size() + "件 §c不正 " + items.failed().size() + "件");
+            try {
+                jp.tyokore.kenkoku.infrastructure.item.SystemItems.load(systemItemDirectory);
+                sender.sendMessage("§7システムアイテム: §a再読み込みしました");
+            } catch (IOException | IllegalArgumentException e) {
+                sender.sendMessage("§cシステムアイテム: 再読み込みに失敗しました（" + e.getMessage() + "）");
+            }
+            try {
+                sender.sendMessage(roleReload.getAsBoolean()
+                        ? "§7役職: §a再読み込みしました"
+                        : "§c役職: 再読み込みに失敗しました");
+            } catch (RuntimeException e) {
+                sender.sendMessage("§c役職: 再読み込みに失敗しました（" + e.getMessage() + "）");
+            }
             sender.sendMessage("§7NPC: §a成功 " + result.updated() + "件 §c失敗 " + result.failed()
                     + "件 §e消失 " + result.missing() + "件 §cファイル不正 " + result.rejectedFiles() + "件");
             if (!result.applied().isEmpty()) {

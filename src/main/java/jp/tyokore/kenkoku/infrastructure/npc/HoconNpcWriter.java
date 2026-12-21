@@ -26,6 +26,17 @@ public final class HoconNpcWriter {
         if (npc.skin() != null) root.put("skin", npc.skin());
         root.put("level", npc.level());
         if (npc.profession() != null) root.put("profession", npc.profession());
+        if (!NpcFileDefinition.Option.EMPTY.equals(npc.option())) {
+            var option = new LinkedHashMap<String, Object>();
+            if (npc.option().pointRadius() != null) option.put("point_radius", npc.option().pointRadius());
+            if (npc.option().distancePricing() != null) {
+                option.put("distance_pricing", npc.option().distancePricing());
+            }
+            if (npc.option().baseFee() != null) option.put("base_fee", npc.option().baseFee());
+            if (npc.option().perBlock() != null) option.put("per_block", npc.option().perBlock());
+            if (npc.option().rankStep() != null) option.put("rank_step", npc.option().rankStep());
+            root.put("option", option);
+        }
         root.put("trades", npc.offers().stream().map(HoconNpcWriter::offer).toList());
         return root;
     }
