@@ -75,9 +75,37 @@ class AcceptInvitationEffectTest {
         when(invitations.accept(participantId, 1, 100)).thenReturn(AcceptResult.ACCEPTED);
         when(countries.find(1)).thenThrow(new SQLException("読み込みに失敗"));
 
-        assertEquals("国に参加しました。", AcceptInvitationEffect.accept(
+        assertEquals("国#1 に参加しました。", AcceptInvitationEffect.accept(
                 invitations, countries, nationalities, participant, 1, 100));
 
         verify(participant, never()).sendMessage(any(Component.class));
+    }
+
+    @Test void keepsTheCountryNameWhenTheMemberLookupFails() throws Exception {
+        when(participant.getUniqueId()).thenReturn(participantId);
+        when(invitations.accept(participantId, 1, 100)).thenReturn(AcceptResult.ACCEPTED);
+        when(countries.find(1)).thenReturn(Optional.of(new Country(1, "建国", List.of())));
+        when(nationalities.members(1)).thenThrow(new SQLException("読み込みに失敗"));
+
+        assertEquals("建国 に参加しました。", AcceptInvitationEffect.accept(
+                invitations, countries, nationalities, participant, 1, 100));
+    }
+
+    @Test void notifiesAKingWhoIsAlsoAMemberOnce() throws Exception {
+        var kingId = UUID.randomUUID();
+        Player king = mock(Player.class);
+        when(participant.getUniqueId()).thenReturn(participantId);
+        when(participant.getName()).thenReturn("参加者");
+        when(invitations.accept(participantId, 1, 100)).thenReturn(AcceptResult.ACCEPTED);
+        when(countries.find(1)).thenReturn(Optional.of(new Country(1, "建国", List.of(kingId))));
+        when(nationalities.members(1)).thenReturn(List.of(kingId));
+
+        try (var bukkit = mockStatic(Bukkit.class)) {
+            bukkit.when(() -> Bukkit.getPlayer(kingId)).thenReturn(king);
+
+            AcceptInvitationEffect.accept(invitations, countries, nationalities, participant, 1, 100);
+        }
+
+        verify(king, times(1)).sendMessage(any(Component.class));
     }
 }
