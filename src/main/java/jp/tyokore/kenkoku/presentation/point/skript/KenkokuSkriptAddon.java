@@ -27,6 +27,8 @@ public final class KenkokuSkriptAddon {
         Skript.registerAddon(plugin);
         Skript.registerExpression(PointListExpression.class, String.class, ExpressionType.SIMPLE,
                 "nearby point entries (of|for) %player% within %number% [block[s]]");
+        Skript.registerExpression(TeleportContextExpression.class, String.class, ExpressionType.SIMPLE,
+                "teleport context of %player%");
         Skript.registerEffect(TeleportPointEffect.class, "teleport %player% to point %number%");
     }
 

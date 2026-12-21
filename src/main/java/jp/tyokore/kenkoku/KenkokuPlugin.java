@@ -367,6 +367,7 @@ public class KenkokuPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         jp.tyokore.kenkoku.presentation.trade.TradeContext.clear();
+        jp.tyokore.kenkoku.presentation.point.TeleportContext.clear();
         if (roleApplier != null) roleApplier.detachAll();
         closeStorage();
         getLogger().info("KenkokuPlugin disabled");
