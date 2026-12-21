@@ -203,13 +203,18 @@ class CommandTabCompletionTest {
         var points = mock(TeleportPointRepository.class);
         when(points.all()).thenReturn(List.of(new StoredPoint(1,
                 new TeleportPoint("spawn", "world", "minecraft:overworld", 0, 0, 0, 0, 0, null))));
-        var command = new PtsCommand(points);
+        var countries = mock(jp.tyokore.kenkoku.infrastructure.country.CountryRepository.class);
+        when(countries.all()).thenReturn(List.of(new jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country(
+                5, "建国", List.of())));
+        var command = new PtsCommand(points, countries);
         var sender = mock(Player.class);
         when(sender.hasPermission(anyString())).thenReturn(true);
         assertEquals(List.of("remove", "spawn"),
                 command.onTabComplete(sender, null, "pts", new String[] {""}));
         assertEquals(List.of("spawn"),
                 command.onTabComplete(sender, null, "pts", new String[] {"remove", ""}));
+        assertEquals(List.of("建国"),
+                command.onTabComplete(sender, null, "pts", new String[] {"spawn", "10", ""}));
         var noPerm = mock(Player.class);
         when(noPerm.hasPermission(anyString())).thenReturn(false);
         assertTrue(command.onTabComplete(noPerm, null, "pts", new String[] {""}).isEmpty());
