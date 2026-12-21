@@ -110,6 +110,30 @@ class PointListServiceTest {
         }
     }
 
+    @Test void forgettingAPlayerDropsTheShownListAndOption() throws Exception {
+        when(player.getLocation()).thenReturn(new Location(world, 0, 64, 0));
+        when(world.getName()).thenReturn("world");
+        when(world.getKey()).thenReturn(NamespacedKey.minecraft("overworld"));
+        try (var store = JdbcStore.open(directory)) {
+            var service = twoRankService(store, TeleportService.Result.TELEPORTED);
+            var option = new NpcFileDefinition.Option(null, null, 500L, null, null);
+            var entries = service.list(player, 50, option);
+            long farShown = entries.get(1).fee();
+
+            service.forget(player.getUniqueId());
+            assertEquals(TeleportService.Result.TELEPORTED, service.select(player, 2).result());
+
+            var fees = ArgumentCaptor.forClass(Long.class);
+            verify(teleports).teleport(eq(player), any(TeleportPoint.class), any(Location.class),
+                    fees.capture());
+            long fresh = TeleportPricing.from(NpcFileDefinition.Option.EMPTY)
+                    .fee(new Location(world, 0, 64, 0), new Location(world, 10, 64, 0), 1, 0);
+            assertEquals(fresh, fees.getValue(),
+                    "after forgetting, the fee is calculated as for a fresh list");
+            assertNotEquals(farShown, fees.getValue());
+        }
+    }
+
     @Test void discardsTheShownListAfterTeleporting() throws Exception {
         when(player.getLocation()).thenReturn(new Location(world, 0, 64, 0));
         when(world.getName()).thenReturn("world");

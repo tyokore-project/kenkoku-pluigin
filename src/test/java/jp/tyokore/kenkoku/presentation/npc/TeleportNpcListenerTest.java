@@ -17,6 +17,7 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.Test;
@@ -111,6 +112,16 @@ class TeleportNpcListenerTest {
             verify(points).list(eq(player), eq(20.0), option.capture());
             assertEquals(20.0, option.getValue().effectivePointRadius());
         }
+    }
+
+    @Test void quittingForgetsThePointsOfThePlayer() {
+        var listener = listener(mock(NpcDefinitionRepository.class), new NpcGuiSettings(NpcGuiType.NORMAL, "", ""));
+        var quit = mock(PlayerQuitEvent.class);
+        when(quit.getPlayer()).thenReturn(player);
+
+        listener.onQuit(quit);
+
+        verify(points).forget(player.getUniqueId());
     }
 
     @Test void ignoresUnmanagedVillagers() {

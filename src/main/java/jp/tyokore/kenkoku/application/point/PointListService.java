@@ -105,6 +105,12 @@ public final class PointListService {
         return new Selection(result, fee);
     }
 
+    /** Drops the list and option remembered for a player, e.g. when the player quits. */
+    public void forget(UUID player) {
+        options.remove(player);
+        shownFees.remove(player);
+    }
+
     private static boolean charged(TeleportService.Result result) {
         return result == TeleportService.Result.TELEPORTED
                 || result == TeleportService.Result.UNCHARGED_MOVE
