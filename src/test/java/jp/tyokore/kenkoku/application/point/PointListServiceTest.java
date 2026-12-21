@@ -3,6 +3,7 @@ package jp.tyokore.kenkoku.application.point;
 import java.nio.file.Path;
 import java.util.List;
 import jp.tyokore.kenkoku.application.point.PointListService.Entry;
+import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
 import jp.tyokore.kenkoku.domain.point.TeleportPoint;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
 import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
@@ -12,6 +13,7 @@ import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.ArgumentCaptor;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -61,6 +63,74 @@ class PointListServiceTest {
 
             points.delete(1);
             assertThrows(IllegalArgumentException.class, () -> service.select(player, 1));
+        }
+    }
+
+    /** Two nearby points so the farther one is rank 2 and costs more than a fresh rank-1 calculation. */
+    private PointListService twoRankService(JdbcStore store, TeleportService.Result result) throws Exception {
+        var points = new TeleportPointRepository(store);
+        points.save(1, new TeleportPoint("near", "world", "minecraft:overworld", 3, 64, 0, 0, 0, null));
+        points.save(2, new TeleportPoint("far", "world", "minecraft:overworld", 10, 64, 0, 0, 0, null));
+        when(teleports.teleport(eq(player), any(TeleportPoint.class), any(Location.class), anyLong()))
+                .thenReturn(result);
+        return new PointListService(new NearbyPointQuery(points), points, teleports, name -> world);
+    }
+
+    @Test void keepsTheShownFeeWhenTheTeleportFails() throws Exception {
+        when(player.getLocation()).thenReturn(new Location(world, 0, 64, 0));
+        when(world.getName()).thenReturn("world");
+        when(world.getKey()).thenReturn(NamespacedKey.minecraft("overworld"));
+        try (var store = JdbcStore.open(directory)) {
+            var service = twoRankService(store, TeleportService.Result.INSUFFICIENT_BALANCE);
+            var entries = service.list(player, 50, NpcFileDefinition.Option.EMPTY);
+            long farFee = entries.get(1).fee();
+
+            assertEquals(TeleportService.Result.INSUFFICIENT_BALANCE, service.select(player, 2).result());
+            assertEquals(TeleportService.Result.INSUFFICIENT_BALANCE, service.select(player, 2).result());
+
+            var fees = ArgumentCaptor.forClass(Long.class);
+            verify(teleports, times(2)).teleport(eq(player), any(TeleportPoint.class), any(Location.class),
+                    fees.capture());
+            assertEquals(List.of(farFee, farFee), fees.getAllValues(),
+                    "a retry must charge the fee that was shown");
+        }
+    }
+
+    @Test void rejectsAPointThatWasNotShown() throws Exception {
+        when(player.getLocation()).thenReturn(new Location(world, 0, 64, 0));
+        when(world.getName()).thenReturn("world");
+        when(world.getKey()).thenReturn(NamespacedKey.minecraft("overworld"));
+        try (var store = JdbcStore.open(directory)) {
+            var service = twoRankService(store, TeleportService.Result.TELEPORTED);
+            // Radius 5 shows only the near point.
+            service.list(player, 5, NpcFileDefinition.Option.EMPTY);
+
+            assertThrows(IllegalArgumentException.class, () -> service.select(player, 2));
+            verify(teleports, never()).teleport(any(), any(), any(), anyLong());
+        }
+    }
+
+    @Test void discardsTheShownListAfterTeleporting() throws Exception {
+        when(player.getLocation()).thenReturn(new Location(world, 0, 64, 0));
+        when(world.getName()).thenReturn("world");
+        when(world.getKey()).thenReturn(NamespacedKey.minecraft("overworld"));
+        try (var store = JdbcStore.open(directory)) {
+            var service = twoRankService(store, TeleportService.Result.TELEPORTED);
+            var entries = service.list(player, 50, NpcFileDefinition.Option.EMPTY);
+            long farShown = entries.get(1).fee();
+
+            assertEquals(TeleportService.Result.TELEPORTED, service.select(player, 1).result());
+            assertEquals(TeleportService.Result.TELEPORTED, service.select(player, 2).result());
+
+            var fees = ArgumentCaptor.forClass(Long.class);
+            verify(teleports, times(2)).teleport(eq(player), any(TeleportPoint.class), any(Location.class),
+                    fees.capture());
+            long farCharged = fees.getAllValues().get(1);
+            long farFresh = TeleportPricing.from(NpcFileDefinition.Option.EMPTY)
+                    .fee(new Location(world, 0, 64, 0), new Location(world, 10, 64, 0), 1, 0);
+            assertEquals(farFresh, farCharged,
+                    "after a successful teleport the list is gone and the fee is recalculated");
+            assertNotEquals(farShown, farCharged);
         }
     }
 }

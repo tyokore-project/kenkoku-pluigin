@@ -86,16 +86,29 @@ public final class PointListService {
         var stored = points.find(id).orElseThrow(
                 () -> new IllegalArgumentException("そのポイントは見つかりませんでした: " + id));
         var point = stored.point();
+        var fees = shownFees.get(player.getUniqueId());
+        // The list the player saw decides what is selectable and at what fee.
+        if (fees != null && !fees.containsKey(id)) {
+            throw new IllegalArgumentException("そのポイントは一覧にありませんでした: " + id);
+        }
         World world = worlds.apply(point.world());
         if (world == null) return new Selection(TeleportService.Result.WORLD_NOT_LOADED, 0);
         Location destination = new Location(world, point.x(), point.y(), point.z(), point.yaw(), point.pitch());
         // Charge the fee the player saw; only fall back to a fresh calculation without a shown list.
-        var fees = shownFees.get(player.getUniqueId());
-        Long shown = fees == null ? null : fees.remove(id);
+        Long shown = fees == null ? null : fees.get(id);
         long fee = shown != null ? shown
                 : TeleportPricing.from(options.getOrDefault(player.getUniqueId(), NpcFileDefinition.Option.EMPTY))
                         .fee(player.getLocation(), destination, 1, point.fee());
-        return new Selection(teleports.teleport(player, point, destination, fee), fee);
+        var result = teleports.teleport(player, point, destination, fee);
+        // Keep the list after a failed attempt so a retry charges exactly what was displayed.
+        if (fees != null && charged(result)) shownFees.remove(player.getUniqueId());
+        return new Selection(result, fee);
+    }
+
+    private static boolean charged(TeleportService.Result result) {
+        return result == TeleportService.Result.TELEPORTED
+                || result == TeleportService.Result.UNCHARGED_MOVE
+                || result == TeleportService.Result.UNCERTAIN_CHARGE;
     }
 
     private List<StoredPoint> search(Location location, double radius) throws SQLException {

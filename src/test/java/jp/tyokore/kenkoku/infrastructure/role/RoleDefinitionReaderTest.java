@@ -96,6 +96,47 @@ class RoleDefinitionReaderTest {
         assertFalse(result.errors().isEmpty());
     }
 
+    @Test void expandsTheLegacyRolesObjectIntoOneDefinitionPerEntry() throws Exception {
+        write("roles.conf", """
+            roles {
+              king {
+                name = "国王"
+                permissions = ["kenkoku.role.king"]
+              }
+              commoner {
+                name = "平民"
+              }
+            }
+            """);
+
+        var result = reader.load(roles());
+
+        assertTrue(result.errors().isEmpty(), result.errors().toString());
+        assertTrue(result.fileOk());
+        assertEquals(Set.of("king", "commoner"), result.definitions().keySet());
+        assertEquals("国王", result.definitions().get("king").name());
+        assertEquals(Set.of("kenkoku.role.king"), result.definitions().get("king").permissions());
+        assertTrue(result.definitions().get("commoner").permissions().isEmpty());
+    }
+
+    @Test void isolatesInvalidLegacyRolesAndKeepsValidOnes() throws Exception {
+        write("roles.conf", """
+            roles {
+              king { name = "国王" }
+              noname { permissions = ["x"] }
+              "Bad" { name = "大文字" }
+              broken = "text"
+            }
+            """);
+
+        var result = reader.load(roles());
+
+        assertEquals(Set.of("king"), result.definitions().keySet());
+        assertEquals(3, result.errors().size(), result.errors().toString());
+        assertTrue(result.errors().stream().allMatch(e -> e.contains("roles.conf")), result.errors().toString());
+        assertTrue(result.fileOk());
+    }
+
     @Test void missingDirectoryIsEmptyWithOneError() {
         var result = reader.load(directory.resolve("missing"));
 

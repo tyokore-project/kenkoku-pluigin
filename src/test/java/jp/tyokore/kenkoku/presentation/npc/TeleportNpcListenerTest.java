@@ -97,6 +97,22 @@ class TeleportNpcListenerTest {
         }
     }
 
+    @Test void originalPassesTheNpcOptionToTheList() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            var repository = new NpcDefinitionRepository(store);
+            repository.save(new NpcFileDefinition(2, "Guide", NpcFileDefinition.Type.TELEPORT, null, 1, null,
+                    List.of(), new NpcFileDefinition.Option(20.0, true)));
+            when(points.list(eq(player), anyDouble(), any(NpcFileDefinition.Option.class))).thenReturn(List.of());
+            var listener = listener(repository, new NpcGuiSettings(NpcGuiType.ORIGINAL, "", ""));
+
+            listener.onInteract(event(managed(2)));
+
+            var option = ArgumentCaptor.forClass(NpcFileDefinition.Option.class);
+            verify(points).list(eq(player), eq(20.0), option.capture());
+            assertEquals(20.0, option.getValue().effectivePointRadius());
+        }
+    }
+
     @Test void ignoresUnmanagedVillagers() {
         var listener = listener(mock(NpcDefinitionRepository.class), new NpcGuiSettings(NpcGuiType.NORMAL, "", ""));
         Villager villager = mock(Villager.class);
