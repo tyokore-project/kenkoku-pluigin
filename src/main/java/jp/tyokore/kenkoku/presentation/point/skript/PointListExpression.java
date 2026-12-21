@@ -30,24 +30,24 @@ public final class PointListExpression extends SimpleExpression<String> {
         Player target = player.getSingle(event);
         Number range = radius.getSingle(event);
         if (target == null || range == null) return new String[0];
-        // The NPC's option decides whether the displayed fee uses distance pricing.
-        boolean distancePricing = jp.tyokore.kenkoku.presentation.point.TeleportContext.peek(target.getUniqueId())
-                .map(jp.tyokore.kenkoku.presentation.point.TeleportContext.Context::distancePricing)
-                .orElse(true);
+        // The NPC's option carries the radius, base fee, rate and rank step.
+        var option = jp.tyokore.kenkoku.presentation.point.TeleportContext.peek(target.getUniqueId())
+                .map(jp.tyokore.kenkoku.presentation.point.TeleportContext.Context::option)
+                .orElse(jp.tyokore.kenkoku.domain.npc.NpcFileDefinition.Option.EMPTY);
         try {
-            return entries(KenkokuSkriptAddon.service(), target, range.doubleValue(), distancePricing);
+            return entries(KenkokuSkriptAddon.service(), target, range.doubleValue(), option);
         } catch (SQLException e) {
             return new String[0];
         }
     }
 
     static String[] entries(PointListService service, Player player, double radius) throws SQLException {
-        return entries(service, player, radius, true);
+        return entries(service, player, radius, jp.tyokore.kenkoku.domain.npc.NpcFileDefinition.Option.EMPTY);
     }
 
-    static String[] entries(PointListService service, Player player, double radius, boolean distancePricing)
-            throws SQLException {
-        return service.list(player, radius, distancePricing).stream()
+    static String[] entries(PointListService service, Player player, double radius,
+            jp.tyokore.kenkoku.domain.npc.NpcFileDefinition.Option option) throws SQLException {
+        return service.list(player, radius, option).stream()
                 .map(entry -> entry.id() + "|" + entry.name() + "|" + entry.x() + "|" + entry.y() + "|"
                         + entry.z() + "|" + entry.fee())
                 .toArray(String[]::new);

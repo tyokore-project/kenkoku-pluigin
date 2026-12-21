@@ -8,7 +8,7 @@ import jp.tyokore.kenkoku.presentation.point.TeleportContext;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 
-/** The teleport NPC context as {@code radius|distancePricing}, or nothing outside an NPC command. */
+/** The teleport NPC context as {@code radius|baseFee|perBlock|rankStep}, or nothing outside an NPC command. */
 public final class TeleportContextExpression extends SimpleExpression<String> {
     private Expression<Player> player;
 
@@ -24,7 +24,11 @@ public final class TeleportContextExpression extends SimpleExpression<String> {
         Player target = player.getSingle(event);
         if (target == null) return new String[0];
         return TeleportContext.peek(target.getUniqueId())
-                .map(context -> new String[] {context.radius() + "|" + context.distancePricing()})
+                .map(context -> {
+                    var option = context.option();
+                    return new String[] {option.effectivePointRadius() + "|" + option.effectiveBaseFee()
+                            + "|" + option.effectivePerBlock() + "|" + option.effectiveRankStep()};
+                })
                 .orElse(new String[0]);
     }
 

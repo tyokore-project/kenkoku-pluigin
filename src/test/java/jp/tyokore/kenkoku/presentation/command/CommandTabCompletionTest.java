@@ -219,8 +219,7 @@ class CommandTabCompletionTest {
         var points = mock(TeleportPointRepository.class);
         when(points.all()).thenReturn(List.of(new StoredPoint(1,
                 new TeleportPoint("spawn", "world", "minecraft:overworld", 0, 0, 0, 0, 0, null))));
-        var command = new PtpCommand(points, mock(TeleportService.class),
-                new jp.tyokore.kenkoku.application.point.TeleportPricing(TeleportService.DEFAULT_FEE, 0, 0, 1_000_000));
+        var command = new PtpCommand(points, mock(TeleportService.class));
         try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
             assertEquals(List.of("spawn"), command.onTabComplete(mock(CommandSender.class), null, "ptp", new String[] {""}));
             assertEquals(List.of("Alice", "@p", "@s"),

@@ -95,9 +95,14 @@ public final class NpcDefinitionReader {
     }
 
     private static NpcFileDefinition.Option option(Fields option) {
-        option.allow("point_radius", "distance_pricing");
+        option.allow("point_radius", "distance_pricing", "base_fee", "per_block", "rank_step");
+        Integer baseFee = option.integer("base_fee", null);
+        Integer rankStep = option.integer("rank_step", null);
         return new NpcFileDefinition.Option(option.decimal("point_radius", null),
-                option.bool("distance_pricing", null));
+                option.bool("distance_pricing", null),
+                baseFee == null ? null : baseFee.longValue(),
+                option.decimal("per_block", null),
+                rankStep == null ? null : rankStep.longValue());
     }
 
     private static Offer offer(Fields row) {

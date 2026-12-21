@@ -1,49 +1,45 @@
 package jp.tyokore.kenkoku.application.point;
 
-import java.util.Objects;
+import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
 import org.bukkit.Location;
-import org.bukkit.configuration.ConfigurationSection;
 
 /**
- * Computes a teleport fee from the distance: base plus a per-block rate,
- * clamped to the configured bounds. A per-block rate of 0 keeps the old flat
- * fee. Different worlds have no meaningful distance, so they use the base.
+ * Fee = NPC base + point fee + round(distance x per block) + (rank - 1) x rank step.
+ * The base fee expresses the value of the NPC's location, the point fee the
+ * value of the destination, and the rank term how close the destination is.
  */
-public record TeleportPricing(long base, long perBlock, long minimum, long maximum) {
-    public static final long DEFAULT_MAXIMUM = 1_000_000;
+public record TeleportPricing(long baseFee, double perBlock, long rankStep) {
+    public static final TeleportPricing DEFAULT = new TeleportPricing(
+            NpcFileDefinition.Option.DEFAULT_BASE_FEE, NpcFileDefinition.Option.DEFAULT_PER_BLOCK,
+            NpcFileDefinition.Option.DEFAULT_RANK_STEP);
 
     public TeleportPricing {
-        if (base < 0 || perBlock < 0 || minimum < 0 || maximum < minimum) {
+        if (baseFee < 0 || !Double.isFinite(perBlock) || perBlock < 0 || rankStep < 0) {
             throw new IllegalArgumentException("Invalid teleport pricing");
         }
     }
 
-    public static TeleportPricing from(ConfigurationSection config) {
-        Objects.requireNonNull(config);
-        return new TeleportPricing(
-                config.getLong("teleport.pricing.base", TeleportService.DEFAULT_FEE),
-                config.getLong("teleport.pricing.per-block", 0),
-                config.getLong("teleport.pricing.minimum", 0),
-                config.getLong("teleport.pricing.maximum", DEFAULT_MAXIMUM));
+    public static TeleportPricing from(NpcFileDefinition.Option option) {
+        return new TeleportPricing(option.effectiveBaseFee(),
+                option.effectiveDistancePricing() ? option.effectivePerBlock() : 0,
+                option.effectiveRankStep());
     }
 
-    public long fee(Location from, Location to) {
-        return fee(from, to, true);
-    }
-
-    /** {@code distance = false} charges the flat base fee. */
-    public long fee(Location from, Location to, boolean distance) {
-        if (!distance || from == null || to == null || from.getWorld() == null || to.getWorld() == null
-                || !from.getWorld().equals(to.getWorld())) {
-            return clamp(base);
+    public long fee(double distance, int rank, long pointFee) {
+        if (!Double.isFinite(distance) || distance < 0) {
+            throw new IllegalArgumentException("Distance must be non-negative");
         }
-        double raw = from.distance(to) * perBlock;
-        // Check before rounding so a huge rate cannot overflow long.
-        if (raw > maximum) return maximum;
-        return clamp(base + Math.round(raw));
+        if (rank < 1) throw new IllegalArgumentException("Rank must be positive");
+        if (pointFee < 0) throw new IllegalArgumentException("Point fee must be non-negative");
+        double raw = (double) baseFee + pointFee + distance * perBlock + (rank - 1) * (double) rankStep;
+        if (raw >= Long.MAX_VALUE) return Long.MAX_VALUE;
+        return Math.max(0, Math.round(raw));
     }
 
-    private long clamp(long fee) {
-        return Math.max(minimum, Math.min(maximum, fee));
+    /** Different worlds have no meaningful distance and use a distance of 0. */
+    public long fee(Location from, Location to, int rank, long pointFee) {
+        double distance = from == null || to == null || from.getWorld() == null || to.getWorld() == null
+                || !from.getWorld().equals(to.getWorld()) ? 0 : from.distance(to);
+        return fee(distance, rank, pointFee);
     }
 }

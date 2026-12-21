@@ -69,8 +69,7 @@ public final class TeleportNpcListener implements Listener {
         Player player = event.getPlayer();
         switch (settings.type()) {
             case SKRIPT -> {
-                TeleportContext.set(player.getUniqueId(), new TeleportContext.Context(id,
-                        stored.option().effectivePointRadius(), stored.option().effectiveDistancePricing()));
+                TeleportContext.set(player.getUniqueId(), new TeleportContext.Context(id, stored.option()));
                 try {
                     command(player, settings.teleportCommand());
                 } finally {
@@ -131,11 +130,9 @@ public final class TeleportNpcListener implements Listener {
     }
 
     private List<PointListService.Entry> nearby(Player player, NpcFileDefinition stored) {
-        double radius = stored == null
-                ? NpcFileDefinition.Option.DEFAULT_POINT_RADIUS : stored.option().effectivePointRadius();
-        boolean distancePricing = stored == null || stored.option().effectiveDistancePricing();
+        var option = stored == null ? NpcFileDefinition.Option.EMPTY : stored.option();
         try {
-            return points.list(player, radius, distancePricing);
+            return points.list(player, option.effectivePointRadius(), option);
         } catch (SQLException e) {
             player.sendMessage("§cポイントの取得に失敗しました。");
             return null;
