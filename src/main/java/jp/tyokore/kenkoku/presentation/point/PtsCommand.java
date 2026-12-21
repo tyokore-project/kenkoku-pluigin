@@ -87,7 +87,7 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
                     : Long.parseLong(args[1]);
             Integer countryId;
             if (args.length == 3) {
-                countryId = args[2].equals("-") ? null : countryId(args[2]);
+                countryId = args[2].equals("-") ? null : resolveCountryId(args[2]);
             } else {
                 countryId = existing.map(stored -> stored.point().countryId()).orElse(null);
             }
@@ -98,6 +98,8 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
             int id = existing.isPresent() ? existing.get().id() : points.nextId();
             points.save(id, point);
             player.sendMessage("§aポイント '" + args[0] + "' を保存しました (ID " + id + ", 料金 " + fee + ")");
+        } catch (NumberFormatException e) {
+            player.sendMessage("§c料金と国は数値または名前で指定してください。");
         } catch (IllegalArgumentException e) {
             player.sendMessage("§c" + (e.getMessage() == null
                     ? "使い方: /pts <ポイント名> <料金|-> [国名|-] | /pts remove <ポイント名>" : e.getMessage()));
@@ -107,7 +109,7 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
-    private Integer countryId(String name) throws SQLException {
+    private Integer resolveCountryId(String name) throws SQLException {
         for (var country : countries.all()) {
             if (country.name().equals(name)) return country.id();
         }

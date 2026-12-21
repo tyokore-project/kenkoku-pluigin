@@ -88,6 +88,21 @@ class PtsCommandTest {
         verify(points).save(eq(7), argThat(point -> point.countryId() == null && point.fee() == 50));
     }
 
+    @Test void dashKeepsTheFeeAndClearsTheCountry() throws Exception {
+        when(player.hasPermission(anyString())).thenReturn(true);
+        var world = mock(World.class);
+        when(world.getName()).thenReturn("world");
+        when(world.getKey()).thenReturn(NamespacedKey.minecraft("overworld"));
+        when(player.getLocation()).thenReturn(new Location(world, 0, 64, 0));
+        when(points.find("spawn")).thenReturn(Optional.of(new StoredPoint(3,
+                new TeleportPoint("spawn", "world", "minecraft:overworld", 0, 0, 0, 0, 0, 2, 70))));
+
+        command.onCommand(player, null, "pts", new String[] {"spawn", "-", "-"});
+
+        verify(points).save(3, new TeleportPoint("spawn", "world", "minecraft:overworld",
+                0, 64, 0, 0, 0, null, 70));
+    }
+
     @Test void removesExistingPointsAndReportsMissingOnes() throws Exception {
         when(player.hasPermission(anyString())).thenReturn(true);
         when(points.find("old")).thenReturn(Optional.of(new StoredPoint(4,
