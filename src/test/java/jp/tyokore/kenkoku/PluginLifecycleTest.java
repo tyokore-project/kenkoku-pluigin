@@ -199,6 +199,52 @@ class PluginLifecycleTest {
         return item;
     }
 
+    @Test void migratesTheConfiguredSourceAndClearsTheSetting() throws Exception {
+        try (var source = jp.tyokore.kenkoku.infrastructure.storage.JdbcStore.open(directory.resolve("source"))) {
+            new jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository(source).save(
+                    new jp.tyokore.kenkoku.domain.npc.NpcFileDefinition(42, "移行NPC",
+                            jp.tyokore.kenkoku.domain.npc.NpcFileDefinition.Type.TRADE, null, 1, null,
+                            java.util.List.of()));
+        }
+        KenkokuPlugin plugin = plugin();
+        doNothing().when(plugin).saveConfig();
+        plugin.getConfig().set("migration.source-file",
+                directory.resolve("source").resolve("kenkoku.db").toString());
+
+        plugin.onEnable();
+
+        assertEquals("", plugin.getConfig().getString("migration.source-file"));
+        plugin.onDisable();
+        try (var target = jp.tyokore.kenkoku.infrastructure.storage.JdbcStore.open(directory.resolve("data"))) {
+            assertTrue(new jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository(target).npc(42).isPresent());
+        }
+    }
+
+    @Test void doesNotMigrateWhileAPlayerIsOnline() throws Exception {
+        try (var source = jp.tyokore.kenkoku.infrastructure.storage.JdbcStore.open(directory.resolve("source"))) {
+            new jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository(source).save(
+                    new jp.tyokore.kenkoku.domain.npc.NpcFileDefinition(42, "移行NPC",
+                            jp.tyokore.kenkoku.domain.npc.NpcFileDefinition.Type.TRADE, null, 1, null,
+                            java.util.List.of()));
+        }
+        KenkokuPlugin plugin = plugin();
+        var online = mock(org.bukkit.entity.Player.class);
+        when(online.getUniqueId()).thenReturn(java.util.UUID.randomUUID());
+        when(online.getName()).thenReturn("Alice");
+        var server = plugin.getServer();
+        doReturn(java.util.List.of(online)).when(server).getOnlinePlayers();
+        String source = directory.resolve("source").resolve("kenkoku.db").toString();
+        plugin.getConfig().set("migration.source-file", source);
+
+        plugin.onEnable();
+
+        assertEquals(source, plugin.getConfig().getString("migration.source-file"));
+        plugin.onDisable();
+        try (var target = jp.tyokore.kenkoku.infrastructure.storage.JdbcStore.open(directory.resolve("data"))) {
+            assertTrue(new jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository(target).npc(42).isEmpty());
+        }
+    }
+
     private org.bukkit.event.player.PlayerInteractEvent useEvent(org.bukkit.entity.Player player,
             org.bukkit.inventory.ItemStack item, org.bukkit.inventory.EquipmentSlot hand) {
         var event = mock(org.bukkit.event.player.PlayerInteractEvent.class);
