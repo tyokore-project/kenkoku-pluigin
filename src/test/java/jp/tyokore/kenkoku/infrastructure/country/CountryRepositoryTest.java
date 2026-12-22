@@ -41,7 +41,12 @@ class CountryRepositoryTest {
         try (var store = JdbcStore.open(directory)) {
             var repository = new CountryRepository(store);
             repository.save(new Country(1, "建国", List.of()));
-            assertThrows(SQLException.class, () -> repository.save(new Country(2, "建国", List.of())));
+            assertThrows(IllegalArgumentException.class, () -> repository.save(new Country(2, "建国", List.of())));
+            repository.save(new Country(3, "Test", List.of()));
+            assertThrows(IllegalArgumentException.class, () -> repository.save(new Country(4, "test", List.of())));
+            // A logically deleted country keeps its name.
+            repository.delete(3);
+            assertThrows(IllegalArgumentException.class, () -> repository.save(new Country(5, "test", List.of())));
         }
     }
 
