@@ -124,6 +124,14 @@ class TradeEventDispatcherTest {
         verify(plugins).callEvent(any());
     }
 
+    @Test void returnsTheOutcomeForCallersThatReactToIt() {
+        var dispatcher = new TradeEventDispatcher(r -> Result.INSUFFICIENT_BALANCE,
+                plugins, mock(Logger.class), recovery);
+
+        assertEquals(Result.INSUFFICIENT_BALANCE, dispatcher.run(request));
+        verify(player).sendMessage(contains("残高が不足"));
+    }
+
     @Test void mapsEveryResultToAMessage() {
         for (Result result : Result.values()) {
             assertNotNull(TradeEventDispatcher.message(result));
