@@ -22,6 +22,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
@@ -76,6 +77,11 @@ public final class TeleportNpcListener implements Listener {
             case NORMAL -> openMerchant(player, npc, stored);
             case ORIGINAL -> openDialog(player, stored);
         }
+    }
+
+    @EventHandler
+    public void onClose(InventoryCloseEvent event) {
+        TeleportContext.take(event.getPlayer().getUniqueId());
     }
 
     @EventHandler

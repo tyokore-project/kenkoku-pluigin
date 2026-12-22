@@ -8,9 +8,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
 
 /**
- * Hand-off from the teleport NPC to the Skript point GUI. The listener keeps
- * it while the GUI is open, so redraws and reopenings keep the NPC radius. A
- * new NPC overwrites it and quitting clears it.
+ * Hand-off from the teleport NPC to the Skript point GUI. It lives while the
+ * GUI is open: closing the inventory clears it, a new NPC overwrites it, and
+ * quitting or disabling the plugin clears it as a fallback.
  */
 public final class TeleportContext {
     public record Context(int npcId, NpcFileDefinition.Option option) {

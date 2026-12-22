@@ -17,6 +17,7 @@ import jp.tyokore.kenkoku.presentation.point.TeleportContext;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.persistence.PersistentDataContainer;
@@ -45,20 +46,23 @@ class TeleportNpcListenerTest {
         TeleportContext.clear();
     }
 
-    @Test void skriptKeepsTheContextUntilThePlayerQuits() throws Exception {
+    @Test void closingTheInventoryClearsTheNpcContext() throws Exception {
         try (var store = JdbcStore.open(directory)) {
             var listener = listener(repository(store), new NpcGuiSettings(NpcGuiType.SKRIPT, "kenkoku-points", ""));
 
             listener.onInteract(event(managed(2)));
-
             assertTrue(TeleportContext.peek(player.getUniqueId()).isPresent());
 
-            var quit = mock(PlayerQuitEvent.class);
-            when(quit.getPlayer()).thenReturn(player);
-            listener.onQuit(quit);
+            var close = mock(InventoryCloseEvent.class);
+            when(close.getPlayer()).thenReturn(player);
+            listener.onClose(close);
 
             assertTrue(TeleportContext.peek(player.getUniqueId()).isEmpty());
         }
+    }
+
+    @Test void directCommandHasNoNpcContext() {
+        assertTrue(TeleportContext.peek(player.getUniqueId()).isEmpty());
     }
 
     @Test void skriptRunsTheConfiguredCommandOnlyForTeleportNpcs() throws Exception {
@@ -139,10 +143,13 @@ class TeleportNpcListenerTest {
         var listener = listener(mock(NpcDefinitionRepository.class), new NpcGuiSettings(NpcGuiType.NORMAL, "", ""));
         var quit = mock(PlayerQuitEvent.class);
         when(quit.getPlayer()).thenReturn(player);
+        TeleportContext.set(player.getUniqueId(),
+                new TeleportContext.Context(2, NpcFileDefinition.Option.EMPTY));
 
         listener.onQuit(quit);
 
         verify(points).forget(player.getUniqueId());
+        assertTrue(TeleportContext.peek(player.getUniqueId()).isEmpty());
     }
 
     @Test void ignoresUnmanagedVillagers() {
