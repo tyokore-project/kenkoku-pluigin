@@ -35,7 +35,36 @@ function countryInviteMenu(p: player, country: number):
     set {_u} to uuid of {_p}
     set {_menu} to a new chest inventory with 6 rows named "国管理 ｜ 招待"
     delete {kenkoku.country::%{_u}%::target::*}
-    set {_i} to 1
+    # 国民: 上段 0-8
+    set {_members::*} to country members of {_country}
+    if {_members::*} is not set:
+        set slot 0 of {_menu} to paper named "&7国民はいません"
+    set {_i} to 0
+    loop {_members::*}:
+        if {_i} >= 9:
+            exit loop
+        set {_parts::*} to loop-value split at "|"
+        set {_state} to "オフライン"
+        if {_parts::3} is "true":
+            set {_state} to "オンライン"
+        set {_roles} to {_parts::4}
+        if {_roles} is "":
+            set {_roles} to "なし"
+        set slot {_i} of {_menu} to player head of {_parts::1} named "&b%{_parts::2}%" with lore "&7役職: %{_roles}%" and "&7状態: %{_state}%"
+        add 1 to {_i}
+    # 招待: 下段 9-17
+    set {_invites::*} to country invitations of {_country}
+    if {_invites::*} is not set:
+        set slot 9 of {_menu} to paper named "&7保留中の招待はありません"
+    set {_i} to 9
+    loop {_invites::*}:
+        if {_i} >= 18:
+            exit loop
+        set {_parts::*} to loop-value split at "|"
+        set slot {_i} of {_menu} to player head of {_parts::1} named "&e%{_parts::2}%" with lore "&7招待者: %{_parts::3}%" and "&7期限: %{_parts::4}%"
+        add 1 to {_i}
+    # 招待候補: 18-44（クリックで招待、キーはスロット+1）
+    set {_i} to 19
     loop invitable players:
         set slot ({_i} - 1) of {_menu} to paper named "&b%name of loop-value%" with lore "&7クリックで招待"
         set {kenkoku.country::%{_u}%::target::%{_i}%} to loop-value

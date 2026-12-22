@@ -262,12 +262,16 @@ public class KenkokuPlugin extends JavaPlugin {
                     getLogger().log(Level.WARNING, "Failed to purge expired country invitations", e);
                 }
             }, 20L * 60 * 60 * 6, 20L * 60 * 60 * 6);
+            var roleSettings = RoleSettings.from(getConfig(), getDataFolder().toPath());
+            var roleReader = new RoleDefinitionReader();
+            roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());
+            roleService.reloadFrom(roleReader.load(roleSettings.directory(), roleSettings.legacyFile()));
             boolean skriptAvailable = false;
             if (KenkokuSkriptAddon.isAvailable(getServer().getPluginManager())) {
                 // Skript is optional: a failed registration must not disable the plugin.
                 try {
                     KenkokuSkriptAddon.register(this, pointListService);
-                    CountrySkript.register(countryRepository, nationalityRepository, invitationService);
+                    CountrySkript.register(countryRepository, nationalityRepository, invitationService, roleService);
                     skriptAvailable = true;
                 } catch (NoClassDefFoundError | RuntimeException e) {
                     getLogger().log(Level.WARNING, "Skript integration is disabled", e);
@@ -290,10 +294,6 @@ public class KenkokuPlugin extends JavaPlugin {
                     definitionFormat);
             npcupdate.setExecutor(npcupdateCommand);
             npcupdate.setTabCompleter(npcupdateCommand);
-            var roleSettings = RoleSettings.from(getConfig(), getDataFolder().toPath());
-            var roleReader = new RoleDefinitionReader();
-            roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());
-            roleService.reloadFrom(roleReader.load(roleSettings.directory(), roleSettings.legacyFile()));
             roleApplier = new RolePermissionApplier(this, roleService, roleSettings.applyPermissions(), getLogger());
             getServer().getPluginManager().registerEvents(roleApplier, this);
             getServer().getOnlinePlayers().forEach(roleApplier::apply);
