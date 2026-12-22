@@ -1,0 +1,91 @@
+package jp.tyokore.kenkoku.presentation.item;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
+import jp.tyokore.kenkoku.infrastructure.currency.WalletFactory;
+import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
+import jp.tyokore.kenkoku.presentation.command.PlayerTargets;
+import jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+
+/**
+ * /kitem give: original items by identifier, plus the plugin's own wallet,
+ * banknote and NPC spawn egg.
+ */
+public final class KItemCommand implements CommandExecutor, TabCompleter {
+    public static final String PERMISSION = OriginalItemGiveCommand.PERMISSION;
+
+    private static final List<String> SYSTEM_IDENTIFIERS = List.of("wallet", "banknote", "spawn_egg");
+
+    private final OriginalItemGiveCommand give;
+    private final BanknoteFactory notes;
+
+    public KItemCommand(OriginalItemGiveCommand give, BanknoteFactory notes) {
+        this.give = give;
+        this.notes = notes;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(PERMISSION)) return List.of();
+        if (args.length == 1) return CommandCompletions.filter(List.of("give"), args[0]);
+        if (args.length < 2 || !args[0].equals("give")) return List.of();
+        var candidates = new ArrayList<>(give.onTabComplete(sender, command, label,
+                Arrays.copyOfRange(args, 1, args.length)));
+        if (args.length == 3) candidates.addAll(CommandCompletions.filter(SYSTEM_IDENTIFIERS, args[2]));
+        return candidates;
+    }
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!sender.hasPermission(PERMISSION)) {
+            sender.sendMessage("§c権限がありません。");
+            return true;
+        }
+        try {
+            if (args.length < 3 || !args[0].equals("give")) throw new IllegalArgumentException();
+            switch (args[2]) {
+                case "wallet" -> {
+                    if (args.length > 3) throw new IllegalArgumentException("wallet には値を指定できません。");
+                    deliver(sender, PlayerTargets.online(sender, args[1]), "wallet", WalletFactory.create());
+                }
+                case "banknote" -> {
+                    if (args.length != 4) throw new IllegalArgumentException("金額を指定してください。");
+                    long value = Long.parseLong(args[3]);
+                    if (value <= 0) throw new IllegalArgumentException("金額は正の整数で指定してください。");
+                    deliver(sender, PlayerTargets.online(sender, args[1]), "banknote", notes.create(value));
+                }
+                case "spawn_egg" -> {
+                    if (args.length != 4) throw new IllegalArgumentException("NPC ID を指定してください。");
+                    int npcId = Integer.parseInt(args[3]);
+                    if (npcId <= 0) throw new IllegalArgumentException("NPC ID は正の整数で指定してください。");
+                    deliver(sender, PlayerTargets.online(sender, args[1]), "spawn_egg",
+                            NpcSpawnEggListener.egg(npcId));
+                }
+                default -> give.onCommand(sender, command, label, Arrays.copyOfRange(args, 1, args.length));
+            }
+        } catch (NumberFormatException e) {
+            sender.sendMessage("§c数値を指定してください。");
+        } catch (IllegalArgumentException e) {
+            sender.sendMessage("§c" + (e.getMessage() == null
+                    ? "使い方: /kitem give <プレイヤー> <識別子> [値] [データ...]" : e.getMessage()));
+        }
+        return true;
+    }
+
+    private static void deliver(CommandSender sender, Player target, String kind, ItemStack item) {
+        var leftover = target.getInventory().addItem(item);
+        if (leftover.isEmpty()) {
+            sender.sendMessage("§a" + target.getName() + " に " + kind + " を渡しました。");
+        } else {
+            sender.sendMessage("§cインベントリが満杯のため渡せませんでした: " + target.getName());
+        }
+    }
+}

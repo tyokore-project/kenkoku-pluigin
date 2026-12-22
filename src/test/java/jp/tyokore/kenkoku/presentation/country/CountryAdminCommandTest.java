@@ -17,8 +17,22 @@ import static org.mockito.Mockito.*;
 class CountryAdminCommandTest {
     private final CountryRepository countries = mock(CountryRepository.class);
     private final CountryService service = mock(CountryService.class);
-    private final CountryAdminCommand command = new CountryAdminCommand(countries, service);
+    private final CountryUpdateCommand update = mock(CountryUpdateCommand.class);
+    private final CountryAdminCommand command = new CountryAdminCommand(countries, service, update);
     private final CommandSender sender = mock(CommandSender.class);
+
+    @Test void delegatesImportAndExport() {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+
+        command.onCommand(sender, null, "kcountry", new String[] {"import"});
+        command.onCommand(sender, null, "kcountry", new String[] {"export"});
+        command.onCommand(sender, null, "kcountry", new String[] {"import", "extra"});
+
+        verify(update).run(sender, "import");
+        verify(update).run(sender, "export");
+        verify(update, times(2)).run(any(), anyString());
+        verify(sender).sendMessage(contains("使い方"));
+    }
 
     @Test void deletesACountryThroughTheService() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);

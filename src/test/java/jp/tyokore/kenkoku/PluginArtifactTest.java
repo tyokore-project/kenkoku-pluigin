@@ -23,8 +23,8 @@ class PluginArtifactTest {
             yaml.load(source);
         }
         assertTrue(yaml.getConfigurationSection("commands").getKeys(false).containsAll(List.of(
-                "ptp", "pts", "ptlist", "kbalance", "npcspawn", "npcupdate", "kgive", "kembed",
-                "kcountry", "knationality", "countryupdate", "krole")));
+                "ptp", "pts", "ptlist", "kbalance", "npcspawn", "npcupdate", "kitem", "kembed",
+                "kcountry", "knationality", "krole")));
     }
 
     @Test void shadedJarContainsRuntimeDependenciesButNotProvidedOrTestOnes() throws Exception {
