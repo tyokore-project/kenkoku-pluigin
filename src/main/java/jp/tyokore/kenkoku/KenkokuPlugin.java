@@ -289,7 +289,7 @@ public class KenkokuPlugin extends JavaPlugin {
             var roleSettings = RoleSettings.from(getConfig(), getDataFolder().toPath());
             var roleReader = new RoleDefinitionReader();
             roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());
-            roleService.reloadFrom(roleReader.load(roleSettings.directory()));
+            roleService.reloadFrom(roleReader.load(roleSettings.directory(), roleSettings.legacyFile()));
             roleApplier = new RolePermissionApplier(this, roleService, roleSettings.applyPermissions(), getLogger());
             getServer().getPluginManager().registerEvents(roleApplier, this);
             getServer().getOnlinePlayers().forEach(roleApplier::apply);
@@ -311,7 +311,8 @@ public class KenkokuPlugin extends JavaPlugin {
     private boolean reloadRoles() {
         try {
             var settings = RoleSettings.from(getConfig(), getDataFolder().toPath());
-            boolean reloaded = roleService.reloadFrom(new RoleDefinitionReader().load(settings.directory()));
+            boolean reloaded = roleService.reloadFrom(
+                    new RoleDefinitionReader().load(settings.directory(), settings.legacyFile()));
             if (reloaded) roleApplier.refreshAll(List.copyOf(getServer().getOnlinePlayers()));
             return reloaded;
         } catch (SQLException e) {

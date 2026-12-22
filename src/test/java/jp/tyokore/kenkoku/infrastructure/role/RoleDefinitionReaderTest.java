@@ -146,6 +146,36 @@ class RoleDefinitionReaderTest {
         assertFalse(result.fileOk());
     }
 
+    @Test void readsTheLegacyFileWhateverItsExtension() throws Exception {
+        write("king.conf", "id = \"king\"\nname = \"国王\"\n");
+        Path legacy = Files.createDirectories(directory.resolve("legacy")).resolve("roles.backup");
+        Files.writeString(legacy, """
+            roles {
+              commoner { name = "平民" }
+            }
+            """);
+
+        var result = reader.load(roles(), legacy);
+
+        assertTrue(result.errors().isEmpty(), result.errors().toString());
+        assertTrue(result.fileOk());
+        assertEquals(Set.of("king", "commoner"), result.definitions().keySet());
+        assertEquals("平民", result.definitions().get("commoner").name());
+    }
+
+    @Test void doesNotReadTheLegacyFileTwiceWhenItIsInTheDirectory() throws Exception {
+        write("roles.conf", """
+            roles {
+              king { name = "国王" }
+            }
+            """);
+
+        var result = reader.load(roles(), roles().resolve("roles.conf"));
+
+        assertTrue(result.errors().isEmpty(), result.errors().toString());
+        assertEquals(Set.of("king"), result.definitions().keySet());
+    }
+
     @Test void emptyDirectoryIsOk() throws Exception {
         var result = reader.load(roles());
 
