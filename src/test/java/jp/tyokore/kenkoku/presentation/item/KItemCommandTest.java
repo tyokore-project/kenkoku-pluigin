@@ -2,6 +2,7 @@ package jp.tyokore.kenkoku.presentation.item;
 
 import java.util.HashMap;
 import java.util.List;
+import jp.tyokore.kenkoku.infrastructure.country.CountryInvitationItem;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
 import jp.tyokore.kenkoku.infrastructure.currency.WalletFactory;
 import jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener;
@@ -59,6 +60,29 @@ class KItemCommandTest {
         permittedTarget();
 
         command.onCommand(sender, null, "kitem", new String[] {"give", "Alice", "wallet", "5"});
+
+        verify(sender).sendMessage(contains("値"));
+    }
+
+    @Test void givesAnInvitation() {
+        permittedTarget();
+        ItemStack invitation = mock(ItemStack.class);
+        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class);
+                MockedStatic<CountryInvitationItem> invitations = mockStatic(CountryInvitationItem.class)) {
+            bukkit.when(() -> Bukkit.getPlayerExact("Alice")).thenReturn(target);
+            invitations.when(CountryInvitationItem::create).thenReturn(invitation);
+
+            command.onCommand(sender, null, "kitem", new String[] {"give", "Alice", "country_invitation"});
+
+            verify(inventory).addItem(invitation);
+            verify(sender).sendMessage(contains("country_invitation"));
+        }
+    }
+
+    @Test void invitationRejectsAValue() {
+        permittedTarget();
+
+        command.onCommand(sender, null, "kitem", new String[] {"give", "Alice", "country_invitation", "5"});
 
         verify(sender).sendMessage(contains("値"));
     }
@@ -148,7 +172,7 @@ class KItemCommandTest {
 
         assertEquals(List.of("give"),
                 command.onTabComplete(sender, null, "kitem", new String[] {""}));
-        assertEquals(List.of("miner_potato", "wallet", "banknote", "spawn_egg"),
+        assertEquals(List.of("miner_potato", "wallet", "banknote", "spawn_egg", "country_invitation"),
                 command.onTabComplete(sender, null, "kitem", new String[] {"give", "Alice", ""}));
         assertEquals(List.of("miner_potato"),
                 command.onTabComplete(sender, null, "kitem", new String[] {"give", "Alice", "miner_potato", ""}));
