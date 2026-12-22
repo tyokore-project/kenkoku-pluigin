@@ -353,9 +353,9 @@ public class KenkokuPlugin extends JavaPlugin {
             getConfig().set("migration.source-file", "");
             saveConfig();
         } catch (IOException | SQLException | RuntimeException e) {
-            // Keep the setting so the admin can fix the cause; never disable the whole plugin.
-            getLogger().log(Level.SEVERE,
-                    "Database migration failed; migration.source-file is kept for a retry", e);
+            // Do not keep running: later writes would fill the target and make a retry impossible.
+            throw new IllegalStateException(
+                    "Database migration failed; fix migration.source-file and restart", e);
         }
     }
 
