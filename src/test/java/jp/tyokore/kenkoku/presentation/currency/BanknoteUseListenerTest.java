@@ -77,6 +77,26 @@ class BanknoteUseListenerTest {
         assertEquals("前回の紙幣処理が未確定のため入金できません。運営に連絡してください。", sentMessage());
     }
 
+    @Test void acceptsTheBanknoteIdentifierOnAnotherMaterial() {
+        var event = event(DepositResult.DEPOSITED, org.bukkit.inventory.EquipmentSlot.HAND, 500,
+                org.bukkit.Material.MAP, BanknoteFactory.IDENTIFIER);
+
+        new BanknoteUseListener(service, () -> 1, currency).onInteract(event.event());
+
+        verify(service).use(id, event.event().getItem(), 1);
+        assertEquals("所持金: 500 G", sentActionBar());
+    }
+
+    @Test void ignoresItemsWithoutTheBanknoteIdentifierEvenWithTheConfiguredMaterial() {
+        var event = event(DepositResult.DEPOSITED, org.bukkit.inventory.EquipmentSlot.HAND, 500,
+                jp.tyokore.kenkoku.infrastructure.item.SystemItems.banknote().material(), null);
+
+        new BanknoteUseListener(service, () -> 1, currency).onInteract(event.event());
+
+        verify(service, never()).use(any(), any(), anyInt());
+        verify(event.event(), never()).setCancelled(anyBoolean());
+    }
+
     private record Fixture(PlayerInteractEvent event) {}
 
     private Fixture event(DepositResult result) {
@@ -92,8 +112,23 @@ class BanknoteUseListenerTest {
     }
 
     private Fixture event(DepositResult result, org.bukkit.inventory.EquipmentSlot hand, long balance) {
+        return event(result, hand, balance, org.bukkit.Material.PAPER, BanknoteFactory.IDENTIFIER);
+    }
+
+    private Fixture event(DepositResult result, org.bukkit.inventory.EquipmentSlot hand, long balance,
+            org.bukkit.Material material, String identifier) {
         ItemStack item = mock(ItemStack.class);
-        when(item.getType()).thenReturn(jp.tyokore.kenkoku.infrastructure.item.SystemItems.banknote().material());
+        when(item.getType()).thenReturn(material);
+        if (identifier != null) {
+            org.bukkit.inventory.meta.ItemMeta meta = mock(org.bukkit.inventory.meta.ItemMeta.class);
+            org.bukkit.persistence.PersistentDataContainer data =
+                    mock(org.bukkit.persistence.PersistentDataContainer.class);
+            when(item.hasItemMeta()).thenReturn(true);
+            when(item.getItemMeta()).thenReturn(meta);
+            when(meta.getPersistentDataContainer()).thenReturn(data);
+            when(data.get(jp.tyokore.kenkoku.infrastructure.item.ItemIdentity.KEY,
+                    org.bukkit.persistence.PersistentDataType.STRING)).thenReturn(identifier);
+        }
         when(player.getUniqueId()).thenReturn(id);
         when(service.use(id, item, 1)).thenReturn(new BanknoteService.Use(result, 100, balance));
         var event = mock(PlayerInteractEvent.class);

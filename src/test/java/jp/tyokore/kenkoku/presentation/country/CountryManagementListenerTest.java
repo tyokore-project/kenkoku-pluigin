@@ -55,20 +55,43 @@ class CountryManagementListenerTest {
         verify(event, never()).setCancelled(anyBoolean());
     }
 
+    @Test void opensFromTheIdentifierEvenWithAnotherMaterial() {
+        var event = interact(item(Material.PAPER, CountryManagementItem.IDENTIFIER));
+
+        new CountryManagementListener(settings(NpcGuiType.NORMAL), true).onInteract(event);
+
+        verify(event).setCancelled(true);
+        verify(player).performCommand("kenkoku-country king");
+    }
+
+    @Test void ignoresTheConfiguredMaterialWithoutTheIdentifier() {
+        var event = interact(item(CountryManagementItem.MATERIAL, null));
+
+        new CountryManagementListener(settings(NpcGuiType.NORMAL), true).onInteract(event);
+
+        verify(player, never()).performCommand(anyString());
+        verify(event, never()).setCancelled(anyBoolean());
+    }
+
     private static NpcGuiSettings settings(NpcGuiType type) {
         return new NpcGuiSettings(type, "command", "command");
     }
 
     private static ItemStack managementItem() {
+        return item(CountryManagementItem.MATERIAL, CountryManagementItem.IDENTIFIER);
+    }
+
+    private static ItemStack item(Material material, String identifier) {
         ItemStack item = mock(ItemStack.class);
-        when(item.getType()).thenReturn(CountryManagementItem.MATERIAL);
-        ItemMeta meta = mock(ItemMeta.class);
-        PersistentDataContainer data = mock(PersistentDataContainer.class);
-        when(item.hasItemMeta()).thenReturn(true);
-        when(item.getItemMeta()).thenReturn(meta);
-        when(meta.getPersistentDataContainer()).thenReturn(data);
-        when(data.get(ItemIdentity.KEY, PersistentDataType.STRING))
-                .thenReturn(CountryManagementItem.IDENTIFIER);
+        when(item.getType()).thenReturn(material);
+        when(item.hasItemMeta()).thenReturn(identifier != null);
+        if (identifier != null) {
+            ItemMeta meta = mock(ItemMeta.class);
+            PersistentDataContainer data = mock(PersistentDataContainer.class);
+            when(item.getItemMeta()).thenReturn(meta);
+            when(meta.getPersistentDataContainer()).thenReturn(data);
+            when(data.get(ItemIdentity.KEY, PersistentDataType.STRING)).thenReturn(identifier);
+        }
         return item;
     }
 

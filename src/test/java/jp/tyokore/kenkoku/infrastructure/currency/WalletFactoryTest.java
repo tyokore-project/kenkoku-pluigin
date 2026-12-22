@@ -29,20 +29,28 @@ class WalletFactoryTest {
         verifyNoMoreInteractions(data);
     }
 
-    @Test void recognizesOnlyWalletItems() {
-        ItemStack wallet = mock(ItemStack.class);
-        when(wallet.getType()).thenReturn(Material.LEATHER_HORSE_ARMOR);
+    @Test void recognizesWalletItemsByTheirIdentifierWhateverTheMaterial() {
+        assertTrue(WalletFactory.isWallet(identified(Material.PAPER, "wallet")));
+    }
+
+    @Test void rejectsItemsWithoutTheWalletIdentifierEvenWithTheConfiguredMaterial() {
+        ItemStack leather = mock(ItemStack.class);
+        when(leather.getType()).thenReturn(Material.LEATHER_HORSE_ARMOR);
+
+        assertFalse(WalletFactory.isWallet(leather));
+        assertFalse(WalletFactory.isWallet(identified(Material.LEATHER_HORSE_ARMOR, "banknote")));
+        assertFalse(WalletFactory.isWallet(null));
+    }
+
+    private static ItemStack identified(Material material, String identifier) {
+        ItemStack item = mock(ItemStack.class);
+        when(item.getType()).thenReturn(material);
         ItemMeta meta = mock(ItemMeta.class);
         PersistentDataContainer data = mock(PersistentDataContainer.class);
-        when(wallet.hasItemMeta()).thenReturn(true);
-        when(wallet.getItemMeta()).thenReturn(meta);
+        when(item.hasItemMeta()).thenReturn(true);
+        when(item.getItemMeta()).thenReturn(meta);
         when(meta.getPersistentDataContainer()).thenReturn(data);
-        when(data.get(ItemIdentity.KEY, PersistentDataType.STRING)).thenReturn("wallet");
-
-        assertTrue(WalletFactory.isWallet(wallet));
-        assertFalse(WalletFactory.isWallet(null));
-        ItemStack paper = mock(ItemStack.class);
-        when(paper.getType()).thenReturn(Material.PAPER);
-        assertFalse(WalletFactory.isWallet(paper));
+        when(data.get(ItemIdentity.KEY, PersistentDataType.STRING)).thenReturn(identifier);
+        return item;
     }
 }

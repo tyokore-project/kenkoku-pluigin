@@ -2,13 +2,13 @@ package jp.tyokore.kenkoku.presentation.npc;
 
 import java.sql.SQLException;
 import jp.tyokore.kenkoku.domain.npc.NpcDefinition;
+import jp.tyokore.kenkoku.infrastructure.item.ItemIdentity;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcAppearance;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import net.kyori.adventure.text.Component;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -23,6 +23,7 @@ import org.bukkit.persistence.PersistentDataType;
 /** Places stored NPC definitions, from a spawn egg or from the command. */
 public final class NpcSpawnEggListener implements Listener {
     public static final String PERMISSION = "kenkoku.npc.spawn";
+    public static final String IDENTIFIER = "npc_spawn_egg";
     public static final NamespacedKey NPC_ID_KEY = new NamespacedKey("kenkoku", "npc_id");
 
     private final NpcDefinitionRepository definitions;
@@ -45,13 +46,19 @@ public final class NpcSpawnEggListener implements Listener {
                 .map(jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory::loreLine).toList());
         meta.getPersistentDataContainer().set(NPC_ID_KEY, PersistentDataType.INTEGER, npcId);
         egg.setItemMeta(meta);
+        ItemIdentity.set(egg, IDENTIFIER);
         return egg;
     }
 
     public static Integer npcId(ItemStack item) {
-        if (item == null || item.getType() != Material.VILLAGER_SPAWN_EGG || !item.hasItemMeta()) return null;
+        if (item == null || !item.hasItemMeta()) return null;
         ItemMeta meta = item.getItemMeta();
-        return meta == null ? null : meta.getPersistentDataContainer().get(NPC_ID_KEY, PersistentDataType.INTEGER);
+        if (meta == null) return null;
+        Integer npcId = meta.getPersistentDataContainer().get(NPC_ID_KEY, PersistentDataType.INTEGER);
+        if (npcId == null) return null;
+        String identity = ItemIdentity.get(item);
+        // Eggs made before the identifier existed carry only kenkoku:npc_id.
+        return identity == null || IDENTIFIER.equals(identity) ? npcId : null;
     }
 
     /** Shared by the egg and the command. Returns false when nothing was spawned. */
