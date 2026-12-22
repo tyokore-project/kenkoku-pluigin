@@ -23,6 +23,8 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 
 `/countryupdate`・`/kgive`・`/ksystemitem` は廃止しました。それぞれ `/kcountry import|export`・`/kitem give` を使ってください（旧名のエイリアスはありません）。
 
+`/kitem give` の識別子 `wallet`・`banknote`・`spawn_egg` は予約されており、オリジナルアイテムには使えません。同名のオリジナルアイテム定義は読み込み時に不正として扱われます。
+
 ## パッケージ構成
 
 Javaコードは **責務の層 → 機能** の順で配置します。`KenkokuPlugin` は部品を組み立てる起動入口としてルートに残します。
@@ -253,7 +255,7 @@ NPC の文脈（定義 ID とエンティティ UUID）は、話しかけた直�
 - [x] `/npcupdate`: 旧 NPC の置き換え、画面の閉鎖、未ロード個体への対応
 - [x] ポイント一覧: `/ptlist`、Skript GUI の表示、選択時の移動と課金
 - [x] テレポート専用 NPC: 話しかけたときの一覧表示
-- [x] オリジナルアイテム: `/kitem give` の表示・識別・エンチャント、埋め込みコマンドの取得時実行とカーソル取得の重複
+- [ ] オリジナルアイテム: `/kitem give` の表示・識別・エンチャント、埋め込みコマンドの取得時実行とカーソル取得の重複
 - [x] アイテムの実在検証: 登録済み・未登録・同名別識別子のアイテムを使った取引(ユーザー確認項目)
 - [x] 国・国籍: `/kcountry`・`/knationality` の反映と表示
 - [x] 外部 DB: config を mysql / postgresql にした実接続(開発用 compose は `servers/mysql`、`servers/postgresql`)

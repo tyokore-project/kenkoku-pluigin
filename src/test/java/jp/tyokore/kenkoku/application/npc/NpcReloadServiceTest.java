@@ -160,6 +160,37 @@ class NpcReloadServiceTest {
         }
     }
 
+    @Test void rejectsOriginalItemsThatUseReservedSystemIdentifiers() throws Exception {
+        Path items = Files.createDirectories(directory.resolve("items"));
+        Files.writeString(items.resolve("miner_potato.conf"), """
+                id = 1
+                identifier = "miner_potato"
+                material = "minecraft:potato"
+                display_name = "鉱夫のポテト"
+                """);
+        Files.writeString(items.resolve("wallet.conf"), """
+                id = 2
+                identifier = "wallet"
+                material = "minecraft:leather_horse_armor"
+                display_name = "お財布"
+                """);
+        try (var store = JdbcStore.open(directory)) {
+            var repository = new NpcDefinitionRepository(store);
+            var itemRepository = new OriginalItemRepository(store);
+            var service = new NpcReloadService(repository, itemRepository,
+                    new jp.tyokore.kenkoku.infrastructure.country.CountryRepository(store),
+                    new DefinitionReferenceValidator(repository));
+
+            var result = service.reloadItems(items, "hocon");
+
+            assertEquals(List.of(1), result.applied());
+            assertEquals(List.of("wallet.conf"),
+                    result.failed().stream().map(NpcReloadService.Failure::file).toList());
+            assertTrue(itemRepository.find("wallet").isEmpty());
+            assertEquals("miner_potato", itemRepository.find(1).orElseThrow().identifier());
+        }
+    }
+
     @Test void reloadsCountryNamesWithoutTouchingKingsOrDeletion() throws Exception {
         Path countriesDir = Files.createDirectories(directory.resolve("countries"));
         Files.writeString(countriesDir.resolve("kenkoku.conf"), "id = 1\nname = \"建国\"\n");

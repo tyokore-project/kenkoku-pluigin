@@ -3,6 +3,7 @@ package jp.tyokore.kenkoku.presentation.item;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import jp.tyokore.kenkoku.domain.item.ReservedItemIdentifiers;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
 import jp.tyokore.kenkoku.infrastructure.currency.WalletFactory;
 import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
@@ -22,8 +23,6 @@ import org.bukkit.inventory.ItemStack;
 public final class KItemCommand implements CommandExecutor, TabCompleter {
     public static final String PERMISSION = OriginalItemGiveCommand.PERMISSION;
 
-    private static final List<String> SYSTEM_IDENTIFIERS = List.of("wallet", "banknote", "spawn_egg");
-
     private final OriginalItemGiveCommand give;
     private final BanknoteFactory notes;
 
@@ -39,7 +38,7 @@ public final class KItemCommand implements CommandExecutor, TabCompleter {
         if (args.length < 2 || !args[0].equals("give")) return List.of();
         var candidates = new ArrayList<>(give.onTabComplete(sender, command, label,
                 Arrays.copyOfRange(args, 1, args.length)));
-        if (args.length == 3) candidates.addAll(CommandCompletions.filter(SYSTEM_IDENTIFIERS, args[2]));
+        if (args.length == 3) candidates.addAll(CommandCompletions.filter(ReservedItemIdentifiers.ALL, args[2]));
         return candidates;
     }
 
@@ -63,7 +62,8 @@ public final class KItemCommand implements CommandExecutor, TabCompleter {
                     deliver(sender, PlayerTargets.online(sender, args[1]), "banknote", notes.create(value));
                 }
                 case "spawn_egg" -> {
-                    if (args.length != 4) throw new IllegalArgumentException("NPC ID を指定してください。");
+                    if (args.length < 4) throw new IllegalArgumentException("NPC ID を指定してください。");
+                    if (args.length > 4) throw new IllegalArgumentException("引数が多すぎます: spawn_egg は NPC ID までです。");
                     int npcId = Integer.parseInt(args[3]);
                     if (npcId <= 0) throw new IllegalArgumentException("NPC ID は正の整数で指定してください。");
                     deliver(sender, PlayerTargets.online(sender, args[1]), "spawn_egg",

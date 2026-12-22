@@ -12,6 +12,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import jp.tyokore.kenkoku.domain.item.ReservedItemIdentifiers;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition.Offer;
 import com.typesafe.config.ConfigList;
@@ -107,8 +108,13 @@ public final class NpcReloadService {
                 Integer explicitId = root.get("id") == null ? null
                         : ((Number) root.get("id").unwrapped()).intValue();
                 int id = itemIds.resolve(identity("item-file", file), explicitId);
-                items.save(OriginalItemRepository.fromConfig(
-                        root.withValue("id", ConfigValueFactory.fromAnyRef(id))));
+                var definition = OriginalItemRepository.fromConfig(
+                        root.withValue("id", ConfigValueFactory.fromAnyRef(id)));
+                if (ReservedItemIdentifiers.ALL.contains(definition.identifier())) {
+                    throw new IllegalArgumentException(
+                            "予約済みの識別子です（/kitem give が先に解釈します）: " + definition.identifier());
+                }
+                items.save(definition);
                 applied.add(id);
             } catch (IOException | RuntimeException | SQLException e) {
                 failed.add(new Failure(file.getFileName().toString(), e.getMessage()));

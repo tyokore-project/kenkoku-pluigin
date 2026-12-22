@@ -34,6 +34,16 @@ class CountryAdminCommandTest {
         verify(sender).sendMessage(contains("使い方"));
     }
 
+    @Test void acceptsImportAndExportInAnyCase() {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+
+        command.onCommand(sender, null, "kcountry", new String[] {"IMPORT"});
+        command.onCommand(sender, null, "kcountry", new String[] {"Export"});
+
+        verify(update).run(sender, "import");
+        verify(update).run(sender, "export");
+    }
+
     @Test void deletesACountryThroughTheService() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
 

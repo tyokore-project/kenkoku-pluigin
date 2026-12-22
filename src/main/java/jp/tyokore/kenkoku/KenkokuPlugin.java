@@ -43,6 +43,7 @@ import jp.tyokore.kenkoku.presentation.point.PointMerchantListener;
 import jp.tyokore.kenkoku.presentation.point.PointSelection;
 import jp.tyokore.kenkoku.presentation.item.OriginalItemGiveCommand;
 import jp.tyokore.kenkoku.presentation.item.EmbeddedCommandCommand;
+import jp.tyokore.kenkoku.presentation.item.KItemCommand;
 import jp.tyokore.kenkoku.presentation.npc.NpcTradeListener;
 import jp.tyokore.kenkoku.presentation.trade.MerchantTradeListener;
 import jp.tyokore.kenkoku.presentation.trade.TradeTicketListener;
@@ -177,7 +178,7 @@ public class KenkokuPlugin extends JavaPlugin {
                     () -> List.copyOf(getServer().getOnlinePlayers()));
             var itemFactory = new OriginalItemFactory();
             var banknoteFactory = new BanknoteFactory(currencySettings);
-            var kitemCommand = new jp.tyokore.kenkoku.presentation.item.KItemCommand(
+            var kitemCommand = new KItemCommand(
                     new OriginalItemGiveCommand(itemRepository, itemFactory), banknoteFactory);
             kitem.setExecutor(kitemCommand);
             kitem.setTabCompleter(kitemCommand);
