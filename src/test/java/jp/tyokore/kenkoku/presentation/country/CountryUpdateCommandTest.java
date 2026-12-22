@@ -32,18 +32,18 @@ class CountryUpdateCommandTest {
     @Test void requiresPermission() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(false);
 
-        command.onCommand(sender, null, "countryupdate", new String[] {"export"});
+        command.run(sender, "export");
 
         verifyNoInteractions(reload, countries);
         verify(sender).sendMessage(contains("権限"));
     }
 
-    @Test void importsByDefault() throws Exception {
+    @Test void importsCountries() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
         when(reload.reloadCountries(directory, "hocon"))
                 .thenReturn(new NpcReloadService.ReloadResult(List.of(3, 4), List.of()));
 
-        command.onCommand(sender, null, "countryupdate", new String[] {});
+        command.run(sender, "import");
 
         verify(sender).sendMessage(contains("成功 2件"));
         verify(sender).sendMessage(contains("ID: 3, 4"));
@@ -54,7 +54,7 @@ class CountryUpdateCommandTest {
         var king = UUID.randomUUID();
         when(countries.all()).thenReturn(List.of(new Country(7, "建国", List.of(king))));
 
-        command.onCommand(sender, null, "countryupdate", new String[] {"export"});
+        command.run(sender, "export");
 
         Path file = directory.resolve("7.conf");
         assertTrue(Files.exists(file));
@@ -66,10 +66,10 @@ class CountryUpdateCommandTest {
         verify(sender).sendMessage(contains("書き出し: 1件"));
     }
 
-    @Test void showsUsageForUnknownArguments() {
+    @Test void showsUsageForUnknownActions() {
         when(sender.hasPermission(anyString())).thenReturn(true);
 
-        command.onCommand(sender, null, "countryupdate", new String[] {"unknown", "extra"});
+        command.run(sender, "unknown");
 
         verify(sender).sendMessage(contains("使い方"));
     }

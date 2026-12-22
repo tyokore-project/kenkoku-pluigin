@@ -114,11 +114,10 @@ public class KenkokuPlugin extends JavaPlugin {
             PluginCommand npcspawn = Objects.requireNonNull(getCommand("npcspawn"), "Missing command in plugin.yml: npcspawn");
             PluginCommand npcupdate = Objects.requireNonNull(getCommand("npcupdate"), "Missing command in plugin.yml: npcupdate");
             PluginCommand kupdate = Objects.requireNonNull(getCommand("kupdate"), "Missing command in plugin.yml: kupdate");
-            PluginCommand kgive = Objects.requireNonNull(getCommand("kgive"), "Missing command in plugin.yml: kgive");
+            PluginCommand kitem = Objects.requireNonNull(getCommand("kitem"), "Missing command in plugin.yml: kitem");
             PluginCommand kembed = Objects.requireNonNull(getCommand("kembed"), "Missing command in plugin.yml: kembed");
             PluginCommand kcountry = Objects.requireNonNull(getCommand("kcountry"), "Missing command in plugin.yml: kcountry");
             PluginCommand knationality = Objects.requireNonNull(getCommand("knationality"), "Missing command in plugin.yml: knationality");
-            PluginCommand countryupdate = Objects.requireNonNull(getCommand("countryupdate"), "Missing command in plugin.yml: countryupdate");
             PluginCommand ptlist = Objects.requireNonNull(getCommand("ptlist"), "Missing command in plugin.yml: ptlist");
             PluginCommand krecovery = Objects.requireNonNull(getCommand("krecovery"), "Missing command in plugin.yml: krecovery");
             PluginCommand krole = Objects.requireNonNull(getCommand("krole"), "Missing command in plugin.yml: krole");
@@ -177,9 +176,11 @@ public class KenkokuPlugin extends JavaPlugin {
                     new NpcRefreshLoader(getServer()::getWorld), npcReload,
                     () -> List.copyOf(getServer().getOnlinePlayers()));
             var itemFactory = new OriginalItemFactory();
-            var kgiveCommand = new OriginalItemGiveCommand(itemRepository, itemFactory);
-            kgive.setExecutor(kgiveCommand);
-            kgive.setTabCompleter(kgiveCommand);
+            var banknoteFactory = new BanknoteFactory(currencySettings);
+            var kitemCommand = new jp.tyokore.kenkoku.presentation.item.KItemCommand(
+                    new OriginalItemGiveCommand(itemRepository, itemFactory), banknoteFactory);
+            kitem.setExecutor(kitemCommand);
+            kitem.setTabCompleter(kitemCommand);
             var tradeDispatcher = new TradeEventDispatcher(
                     new StoredTradeProcessor(npcDefinitions, itemRepository, itemFactory, new TradeService(balances)),
                     getServer().getPluginManager(), getLogger(), tradeRecovery);
@@ -194,12 +195,6 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(merchantTrades, this);
             getServer().getPluginManager().registerEvents(new NpcInteractionListener(TradeTicket::create), this);
             getServer().getPluginManager().registerEvents(new TradeTicketListener(), this);
-            var banknoteFactory = new BanknoteFactory(currencySettings);
-            PluginCommand ksystemitem = Objects.requireNonNull(getCommand("ksystemitem"),
-                    "Missing command in plugin.yml: ksystemitem");
-            var systemItemCommand = new jp.tyokore.kenkoku.presentation.item.SystemItemCommand(banknoteFactory);
-            ksystemitem.setExecutor(systemItemCommand);
-            ksystemitem.setTabCompleter(systemItemCommand);
             var walletUse = new WalletUseListener(new WalletService(balances, banknoteFactory, banknoteRecovery, getLogger()));
             getServer().getPluginManager().registerEvents(walletUse, this);
             getServer().getPluginManager().registerEvents(
@@ -243,7 +238,12 @@ public class KenkokuPlugin extends JavaPlugin {
             pts.setTabCompleter(ptsCommand);
             var nationalityRepository = new NationalityRepository(store);
             var countryService = new CountryService(countryRepository);
-            var kcountryCommand = new CountryAdminCommand(countryRepository, countryService);
+            String definitionFormat = definitionFormat(getConfig());
+            var countryUpdate = new CountryUpdateCommand(npcReload, countryRepository,
+                    new CountryDefinitionWriter(),
+                    getDataFolder().toPath().resolve(getConfig().getString("countries.directory", "countries")),
+                    definitionFormat);
+            var kcountryCommand = new CountryAdminCommand(countryRepository, countryService, countryUpdate);
             kcountry.setExecutor(kcountryCommand);
             kcountry.setTabCompleter(kcountryCommand);
             var knationalityCommand = new NationalityAdminCommand(nationalityRepository, countryRepository);
@@ -273,7 +273,6 @@ public class KenkokuPlugin extends JavaPlugin {
             }
             getServer().getPluginManager().registerEvents(
                     new CountryManagementListener(guiSettings, skriptAvailable), this);
-            String definitionFormat = definitionFormat(getConfig());
             var kupdateCommand = new KUpdateCommand(npcRefresh, npcReload,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
@@ -287,12 +286,6 @@ public class KenkokuPlugin extends JavaPlugin {
                     definitionFormat);
             npcupdate.setExecutor(npcupdateCommand);
             npcupdate.setTabCompleter(npcupdateCommand);
-            var countryupdateCommand = new CountryUpdateCommand(npcReload, countryRepository,
-                    new CountryDefinitionWriter(),
-                    getDataFolder().toPath().resolve(getConfig().getString("countries.directory", "countries")),
-                    definitionFormat);
-            countryupdate.setExecutor(countryupdateCommand);
-            countryupdate.setTabCompleter(countryupdateCommand);
             var roleSettings = RoleSettings.from(getConfig(), getDataFolder().toPath());
             var roleReader = new RoleDefinitionReader();
             roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());

@@ -38,14 +38,9 @@ commands:
     usage: /kupdate
     permission: kenkoku.npc.spawn
 
-  kgive:
-    description: Give an original item by identifier
-    usage: /kgive <player|@selector|UUID> <identifier> [amount] [data...]
-    permission: kenkoku.item.admin
-
-  ksystemitem:
-    description: Give the plugin's own items (wallet, banknote, NPC spawn egg)
-    usage: /ksystemitem <wallet|banknote|spawn_egg> [value] [player|@selector|UUID]
+  kitem:
+    description: Give an original item or the plugin's own items (wallet, banknote, NPC spawn egg)
+    usage: /kitem give <player|@selector|UUID> <identifier> [value] [data...]
     permission: kenkoku.item.admin
 
   kembed:
@@ -55,12 +50,7 @@ commands:
 
   kcountry:
     description: Manage countries and their kings
-    usage: /kcountry <create|rename|delete> <ID> [name] | /kcountry king <add|remove> <ID> <player|@selector|UUID> | /kcountry item [player] | /kcountry manage
-    permission: kenkoku.country.admin
-
-  countryupdate:
-    description: Import country definition files or export countries to them
-    usage: /countryupdate [import|export]
+    usage: /kcountry <create|rename|delete> <ID> [name] | /kcountry king <add|remove> <ID> <player|@selector|UUID> | /kcountry item [player] | /kcountry manage | /kcountry import|export
     permission: kenkoku.country.admin
 
   knationality:

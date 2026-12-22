@@ -14,14 +14,14 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 | `/krecovery list` / `/krecovery trade <プレイヤー> <取引ID>` / `/krecovery banknote <プレイヤー> <DEPOSIT\|WITHDRAWAL> <金額>` | 保留中の取引・紙幣を一覧し、対象を完全一致で指定した場合だけ保留を解除します（決済・返金・再実行は行いません） | `kenkoku.recovery.admin` |
 | `/npcspawn <egg\|place> <NPC ID>` | NPC のスポーンエッグを取得、または配置します | `kenkoku.npc.spawn` |
 | `/npcupdate` | 定義ファイルを再読込し、配置済み NPC を置き換えます | `kenkoku.npc.spawn` |
-| `/kgive <プレイヤー> <識別子> [個数] [データ...]` | オリジナルアイテムを付与します。対象は名前・セレクタ（`@s` は実行者自身）・UUID で指定できます | `kenkoku.item.admin` |
-| `/ksystemitem <wallet\|banknote\|spawn_egg> [値] [プレイヤー]` | プラグイン自身が使うアイテムを付与します。紙幣は値を、スポーンエッグは NPC ID を指定します | `kenkoku.item.admin` |
+| `/kitem give <プレイヤー> <識別子> [値] [データ...]` | アイテムを付与します。対象は名前・セレクタ（`@s` は実行者自身）・UUID で指定できます。識別子が `wallet` ならお財布（値は指定不可）、`banknote` なら金額（正の整数）、`spawn_egg` なら NPC ID（正の整数）を渡し、それ以外はオリジナルアイテムとして `[値]` を個数、以降をデータとして扱います | `kenkoku.item.admin` |
 | `/kembed <acquire/pickup/cursor/move/use/consume/drop>[,...] [--consume/--keep] <command...>` / `/kembed clear` | 手に持ったアイテムへトリガー別のコマンドを設定・削除します。トリガーはカンマ区切りで複数指定でき、コマンド列は共通です。`--consume` は1件でもコマンドが実行された場合にアイテムを1個削除し、1件も実行されなかった場合は削除しません。実行できるコマンドは `config.yml` の `items.embedded-command-allowlist` に限定されます | `kenkoku.item.admin`（実質コンソールコマンド実行権限） |
-| `/kcountry <create\|rename\|delete> <ID> [名前]` / `/kcountry king <add\|remove> <ID> <プレイヤー>` | 国と国王を管理します。`delete` は所属者を解除して履歴を残します | `kenkoku.country.admin` |
-| `/countryupdate [import\|export]` | 国定義ファイルを取り込み（既定）、または有効な国をファイルへ書き出します（バックアップ） | `kenkoku.country.admin` |
+| `/kcountry <create\|rename\|delete> <ID> [名前]` / `/kcountry king <add\|remove> <ID> <プレイヤー>` / `/kcountry import\|export` | 国と国王を管理します。`delete` は所属者を解除して履歴を残します。`import` は国定義ファイルを取り込み、`export` は有効な国をファイルへ書き出します（バックアップ） | `kenkoku.country.admin` |
 | `/knationality <set\|leave> <プレイヤー> [国ID]` | プレイヤーの所属国を設定・解除します。プレイヤーは名前・セレクタ・UUID で指定できます | `kenkoku.country.admin` |
 | `/krole list [国名]` / `/krole assign <プレイヤー> <役職>` / `/krole remove <プレイヤー> <役職>` / `/krole reload` | 役職を一覧・付与・解除・再読込します。一覧は国名で絞り込めます。対象は名前・セレクタ・UUID で指定でき、オフラインの既知名も受け付けます | `kenkoku.role.admin` |
 | Skript 式・エフェクト | 「Skript 連携」を参照 | Skript 導入時のみ登録 |
+
+`/countryupdate`・`/kgive`・`/ksystemitem` は廃止しました。それぞれ `/kcountry import|export`・`/kitem give` を使ってください（旧名のエイリアスはありません）。
 
 ## パッケージ構成
 
@@ -251,7 +251,7 @@ NPC の文脈（定義 ID とエンティティ UUID）は、話しかけた直�
 - [x] `/npcupdate`: 旧 NPC の置き換え、画面の閉鎖、未ロード個体への対応
 - [x] ポイント一覧: `/ptlist`、Skript GUI の表示、選択時の移動と課金
 - [x] テレポート専用 NPC: 話しかけたときの一覧表示
-- [x] オリジナルアイテム: `/kgive` の表示・識別・エンチャント、埋め込みコマンドの取得時実行とカーソル取得の重複
+- [x] オリジナルアイテム: `/kitem give` の表示・識別・エンチャント、埋め込みコマンドの取得時実行とカーソル取得の重複
 - [x] アイテムの実在検証: 登録済み・未登録・同名別識別子のアイテムを使った取引(ユーザー確認項目)
 - [x] 国・国籍: `/kcountry`・`/knationality` の反映と表示
 - [x] 外部 DB: config を mysql / postgresql にした実接続(開発用 compose は `servers/mysql`、`servers/postgresql`)
