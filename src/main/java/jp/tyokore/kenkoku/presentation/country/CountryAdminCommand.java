@@ -3,6 +3,7 @@ package jp.tyokore.kenkoku.presentation.country;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import jp.tyokore.kenkoku.application.country.CountryService;
 import jp.tyokore.kenkoku.infrastructure.country.CountryManagementItem;
@@ -63,7 +64,8 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
         }
         try {
             if (args.length == 0) throw new IllegalArgumentException();
-            switch (args[0]) {
+            String action = args[0].toLowerCase(Locale.ROOT);
+            switch (action) {
                 case "create" -> {
                     if (args.length != 3) throw new IllegalArgumentException();
                     countries.save(new Country(Integer.parseInt(args[1]), args[2], List.of()));
@@ -122,7 +124,7 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
                 }
                 case "import", "export" -> {
                     if (args.length != 1) throw new IllegalArgumentException();
-                    update.run(sender, args[0]);
+                    update.run(sender, action);
                     return true;
                 }
                 default -> throw new IllegalArgumentException();

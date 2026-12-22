@@ -112,6 +112,15 @@ class KItemCommandTest {
         verify(sender, times(2)).sendMessage(contains("NPC ID"));
     }
 
+    @Test void spawnEggRejectsExtraArgumentsAsAnArgumentCountError() {
+        permittedTarget();
+
+        command.onCommand(sender, null, "kitem", new String[] {"give", "Alice", "spawn_egg", "3", "extra"});
+
+        verify(inventory, never()).addItem(any());
+        verify(sender).sendMessage(contains("引数"));
+    }
+
     @Test void delegatesAnyOtherIdentifierToTheOriginalItemCommand() {
         when(sender.hasPermission(anyString())).thenReturn(true);
 
