@@ -14,8 +14,8 @@ permissions:
   contents: read
 
 env:
-  SKRIPT_VERSION: 2.12.2
-  SKRIPT_SHA256: 51532c22443d934e92e4b17dfad83abefa223d94ad1dff806aed53d4b632cc24
+  SKRIPT_VERSION: 2.17.2
+  SKRIPT_SHA256: 046d28f809b1d8834dad34ea91d727e4b25e8a2b587cbb9c80bd98482659866a
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}

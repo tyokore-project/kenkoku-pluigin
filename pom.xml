@@ -62,11 +62,11 @@
             <version>1.4.10</version>
         </dependency>
         <!-- Skript is provided by the server; install its jar locally before building:
-             mvn install:install-file -Dfile=<Skript jar> -DgroupId=org.skriptlang -DartifactId=skript -Dversion=2.12.2 -Dpackaging=jar -->
+             mvn install:install-file -Dfile=<Skript jar> -DgroupId=org.skriptlang -DartifactId=skript -Dversion=2.17.2 -Dpackaging=jar -->
         <dependency>
             <groupId>org.skriptlang</groupId>
             <artifactId>skript</artifactId>
-            <version>2.12.2</version>
+            <version>2.17.2</version>
             <scope>provided</scope>
         </dependency>
         <dependency>
