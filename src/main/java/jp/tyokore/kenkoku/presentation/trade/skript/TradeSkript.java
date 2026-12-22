@@ -27,11 +27,11 @@ public final class TradeSkript {
         dispatcher = tradeDispatcher;
         currency = currencySettings;
         lastResults.clear();
-        Skript.registerExpression(TradeEntriesExpression.class, String.class, ExpressionType.SIMPLE,
+        Skript.registerExpression(TradeEntriesExpression.class, String.class, ExpressionType.COMBINED,
                 "trade entries of npc %number%");
-        Skript.registerExpression(TradeContextExpression.class, String.class, ExpressionType.SIMPLE,
+        Skript.registerExpression(TradeContextExpression.class, String.class, ExpressionType.COMBINED,
                 "trade context of %player%");
-        Skript.registerExpression(LastTradeResultExpression.class, String.class, ExpressionType.SIMPLE,
+        Skript.registerExpression(LastTradeResultExpression.class, String.class, ExpressionType.COMBINED,
                 "last trade result of %player%");
         Skript.registerEffect(ExecuteTradeEffect.class,
                 "[kenkoku] execute trade %number% at npc %number% with entity %string% for %player%");

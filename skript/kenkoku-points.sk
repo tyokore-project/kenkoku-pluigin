@@ -118,26 +118,30 @@ on inventory close:
 every 1 second:
     loop all players:
         set {_u} to uuid of loop-player
-        set {_menu} to {kenkoku.points::%{_u}%::menu}
-        if {_menu} is set:
+        if {kenkoku.points::%{_u}%::menu} is set:
             if {kenkoku.points::%{_u}%::busy} is not true:
-                if loop-player's current inventory is {_menu}:
-                    delete {_byId::*}
-                    loop nearby point entries of loop-player within {kenkoku.points::%{_u}%::radius} blocks:
-                        set {_parts::*} to loop-value split at "|"
-                        set {_byId::%{_parts::1}%} to loop-value
-                    delete {_rows::*}
-                    set {_i} to 0
-                    loop {kenkoku.points::%{_u}%::ids::*}:
-                        add 1 to {_i}
-                        set {_row} to {_byId::%loop-value%}
-                        # 消えた ID はスロットを残す。クリック時に再検証される。
-                        if {_row} is not set:
-                            set {_row} to {kenkoku.points::%{_u}%::rows::%{_i}%}
-                        add {_row} to {_rows::*}
-                    delete {kenkoku.points::%{_u}%::rows::*}
-                    set {kenkoku.points::%{_u}%::rows::*} to {_rows::*}
-                    kenkokuPointPage({_menu}, {_rows::*}, {kenkoku.points::%{_u}%::page})
+                if loop-player's current inventory is {kenkoku.points::%{_u}%::menu}:
+                    redrawPoints(loop-player)
+
+# イベント内の二重ループを避けるため、再描画は関数に分ける。
+function redrawPoints(p: player):
+    set {_u} to uuid of {_p}
+    delete {_byId::*}
+    loop nearby point entries of {_p} within {kenkoku.points::%{_u}%::radius} blocks:
+        set {_parts::*} to loop-value split at "|"
+        set {_byId::%{_parts::1}%} to loop-value
+    delete {_rows::*}
+    set {_i} to 0
+    loop {kenkoku.points::%{_u}%::ids::*}:
+        add 1 to {_i}
+        set {_row} to {_byId::%loop-value%}
+        # 消えた ID はスロットを残す。クリック時に再検証される。
+        if {_row} is not set:
+            set {_row} to {kenkoku.points::%{_u}%::rows::%{_i}%}
+        add {_row} to {_rows::*}
+    delete {kenkoku.points::%{_u}%::rows::*}
+    set {kenkoku.points::%{_u}%::rows::*} to {_rows::*}
+    kenkokuPointPage({kenkoku.points::%{_u}%::menu}, {_rows::*}, {kenkoku.points::%{_u}%::page})
 
 on load:
     delete {kenkoku.points::*}

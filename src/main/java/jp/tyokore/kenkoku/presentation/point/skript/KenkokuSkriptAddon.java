@@ -25,9 +25,9 @@ public final class KenkokuSkriptAddon {
     public static void register(JavaPlugin plugin, PointListService service) {
         pointList = service;
         Skript.registerAddon(plugin);
-        Skript.registerExpression(PointListExpression.class, String.class, ExpressionType.SIMPLE,
+        Skript.registerExpression(PointListExpression.class, String.class, ExpressionType.COMBINED,
                 "nearby point entries (of|for) %player% within %number% [block[s]]");
-        Skript.registerExpression(TeleportContextExpression.class, String.class, ExpressionType.SIMPLE,
+        Skript.registerExpression(TeleportContextExpression.class, String.class, ExpressionType.COMBINED,
                 "teleport context of %player%");
         Skript.registerEffect(TeleportPointEffect.class, "teleport %player% to point %number%");
     }
