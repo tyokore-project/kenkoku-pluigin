@@ -52,7 +52,7 @@ function openCountMenu(p: player, npc: number, trade: number, entity: text):
     set {_menu} to a new chest inventory with 3 rows named "取引回数 ｜ %{_parts::2}%"
     set slot 4 of {_menu} to paper named "&b%{_parts::2}%" with lore "&7種別: %{_parts::3}%" and "&7支払い（1回）: %{_parts::4}%" and "&7受取（1回）: %{_parts::5}%" and "&7回数上限: %{_parts::6}%" and "&7選んだ回数だけまとめて取引します。"
     delete {kenkoku.trade::%{_u}%::count::*}
-    set {_counts::*} to 1, 8, 16, 32, 64
+    set {_counts::*} to 1, 8, 16, 32 and 64
     set {_slot} to 10
     loop {_counts::*}:
         set slot {_slot} of {_menu} to paper named "&e%loop-value%回" with lore "&7%loop-value%回 まとめて取引する"

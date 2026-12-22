@@ -27,17 +27,17 @@ public final class CountrySkript {
         nationalities = nationalityRepository;
         invitations = invitationService;
         roles = roleService;
-        Skript.registerExpression(KingCountriesExpression.class, String.class, ExpressionType.SIMPLE,
+        Skript.registerExpression(KingCountriesExpression.class, String.class, ExpressionType.COMBINED,
                 "king countries of %player%");
-        Skript.registerExpression(InvitablePlayersExpression.class, Player.class, ExpressionType.SIMPLE,
+        Skript.registerExpression(InvitablePlayersExpression.class, Player.class, ExpressionType.COMBINED,
                 "invitable players");
-        Skript.registerExpression(PendingInvitationsExpression.class, String.class, ExpressionType.SIMPLE,
+        Skript.registerExpression(PendingInvitationsExpression.class, String.class, ExpressionType.COMBINED,
                 "pending [country] invitations of %player%");
-        Skript.registerExpression(CountryMembersExpression.class, String.class, ExpressionType.SIMPLE,
+        Skript.registerExpression(CountryMembersExpression.class, String.class, ExpressionType.COMBINED,
                 "country members of %number%");
-        Skript.registerExpression(CountryInvitationsExpression.class, String.class, ExpressionType.SIMPLE,
+        Skript.registerExpression(CountryInvitationsExpression.class, String.class, ExpressionType.COMBINED,
                 "country invitations of %number%");
-        Skript.registerExpression(PlayerHeadExpression.class, ItemStack.class, ExpressionType.SIMPLE,
+        Skript.registerExpression(PlayerHeadExpression.class, ItemStack.class, ExpressionType.COMBINED,
                 "player head of %string%");
         Skript.registerEffect(InvitePlayerEffect.class,
                 "[kenkoku] invite %player% to country %number% by %player%");
