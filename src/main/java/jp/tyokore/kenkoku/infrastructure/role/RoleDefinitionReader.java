@@ -30,6 +30,16 @@ public final class RoleDefinitionReader {
     }
 
     public LoadResult load(Path directory) {
+        return load(directory, null);
+    }
+
+    /**
+     * Also reads {@code legacyFile} (the old {@code roles.file}) when it exists
+     * and the directory did not already yield the same file, whatever its
+     * extension. Backups of the old file must stay outside the role directory:
+     * every other {@code *.conf} there is read as a role file.
+     */
+    public LoadResult load(Path directory, Path legacyFile) {
         var errors = new ArrayList<String>();
         if (!Files.isDirectory(directory)) {
             errors.add("role directory not found: " + directory);
@@ -40,6 +50,10 @@ public final class RoleDefinitionReader {
             // Only role files: the directory itself and the system roles under roles/system.
             files.addAll(list(directory));
             files.addAll(list(directory.resolve("system")));
+            if (legacyFile != null && Files.isRegularFile(legacyFile)
+                    && files.stream().noneMatch(file -> sameFile(file, legacyFile))) {
+                files.add(legacyFile);
+            }
         } catch (IOException e) {
             errors.add(directory.getFileName() + ": " + e.getMessage());
             return new LoadResult(Map.of(), errors, false);
@@ -69,6 +83,15 @@ public final class RoleDefinitionReader {
                     .filter(file -> !file.getFileName().toString().startsWith("_"))
                     .sorted()
                     .toList();
+        }
+    }
+
+    /** The same file may be spelled differently (relative vs absolute paths). */
+    private static boolean sameFile(Path a, Path b) {
+        try {
+            return Files.isSameFile(a, b);
+        } catch (IOException e) {
+            return a.toAbsolutePath().normalize().equals(b.toAbsolutePath().normalize());
         }
     }
 

@@ -10,6 +10,7 @@ class RoleSettingsTest {
         var config = new YamlConfiguration();
         var settings = RoleSettings.from(config, Path.of("data"));
         assertEquals(Path.of("data/roles"), settings.directory());
+        assertNull(settings.legacyFile());
         assertTrue(settings.applyPermissions());
     }
 
@@ -19,6 +20,7 @@ class RoleSettingsTest {
         config.set("roles.apply-permissions", false);
         var settings = RoleSettings.from(config, Path.of("data"));
         assertEquals(Path.of("data/custom"), settings.directory());
+        assertNull(settings.legacyFile());
         assertFalse(settings.applyPermissions());
     }
 
@@ -27,6 +29,7 @@ class RoleSettingsTest {
         config.set("roles.file", "roles/roles.conf");
         var settings = RoleSettings.from(config, Path.of("data"));
         assertEquals(Path.of("data/roles"), settings.directory());
+        assertEquals(Path.of("data/roles/roles.conf"), settings.legacyFile());
     }
 
     @Test void usesTheLegacyFileEvenWhenTheBundledDefaultDefinesTheDirectory() {
@@ -37,6 +40,7 @@ class RoleSettingsTest {
         config.set("roles.file", "legacy/roles.conf");
         var settings = RoleSettings.from(config, Path.of("data"));
         assertEquals(Path.of("data/legacy"), settings.directory());
+        assertEquals(Path.of("data/legacy/roles.conf"), settings.legacyFile());
     }
 
     @Test void prefersTheDirectoryOverTheLegacyFile() {
@@ -45,6 +49,7 @@ class RoleSettingsTest {
         config.set("roles.directory", "custom");
         var settings = RoleSettings.from(config, Path.of("data"));
         assertEquals(Path.of("data/custom"), settings.directory());
+        assertNull(settings.legacyFile());
     }
 
     @Test void rejectsBlankDirectory() {
