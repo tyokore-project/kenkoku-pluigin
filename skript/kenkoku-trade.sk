@@ -42,20 +42,28 @@ on inventory click:
     cancel event
     clicked inventory is {_menu}
     click type is left mouse button or right mouse button
+    # 前のクリックの決済が終わるまでは受け付けない（連打防止）。
+    # busy には処理中のメニューを入れ、閉じて開き直した別の取引と区別する。
+    {kenkoku.trade::%{_u}%::busy} is not set
     set {_key} to (index of event-slot) + 1
     set {_trade} to {kenkoku.trade::%{_u}%::offer::%{_key}%}
     {_trade} is set
     set {_npc} to {kenkoku.trade::%{_u}%::npc}
     set {_entity} to {kenkoku.trade::%{_u}%::entity}
+    set {kenkoku.trade::%{_u}%::busy} to {_menu}
     # イベント処理中に決済しないよう、1 tick 待ってから実行する。
     wait 1 tick
-    {kenkoku.trade::%{_u}%::menu} is {_menu}
-    player is online
-    kenkoku execute trade {_trade} at npc {_npc} with entity {_entity} for player
-    wait 1 tick
-    {kenkoku.trade::%{_u}%::menu} is {_menu}
-    player is online
-    openTradeMenu(player, {_npc}, {_entity})
+    # 待機中に画面が変わった場合は何もしないが、フラグは必ず最後に消す。
+    if {kenkoku.trade::%{_u}%::menu} is {_menu}:
+        if player is online:
+            kenkoku execute trade {_trade} at npc {_npc} with entity {_entity} for player
+            wait 1 tick
+            if {kenkoku.trade::%{_u}%::menu} is {_menu}:
+                if player is online:
+                    openTradeMenu(player, {_npc}, {_entity})
+    # 待機中に閉じて開き直し、新しい取引が busy を立てていたら消さない。
+    if {kenkoku.trade::%{_u}%::busy} is {_menu}:
+        delete {kenkoku.trade::%{_u}%::busy}
 
 on inventory drag:
     event-inventory is {kenkoku.trade::%uuid of player%::menu}
