@@ -32,7 +32,6 @@ public final class WalletFactory {
     }
 
     public static boolean isWallet(ItemStack item) {
-        return item != null && item.getType() == SystemItems.wallet().material()
-                && IDENTIFIER.equals(ItemIdentity.get(item));
+        return IDENTIFIER.equals(ItemIdentity.get(item));
     }
 }
