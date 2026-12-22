@@ -19,7 +19,8 @@ import static org.mockito.Mockito.*;
 class PtsCommandTest {
     private final TeleportPointRepository points = mock(TeleportPointRepository.class);
     private final CountryRepository countries = mock(CountryRepository.class);
-    private final PtsCommand command = new PtsCommand(points, countries);
+    private final Runnable closeViews = mock(Runnable.class);
+    private final PtsCommand command = new PtsCommand(points, countries, closeViews);
     private final Player player = mock(Player.class);
 
     @Test void requiresPermission() throws Exception {
@@ -44,6 +45,7 @@ class PtsCommandTest {
 
         verify(points).save(3, new TeleportPoint("spawn", "world", "minecraft:overworld",
                 1.5, 64, -2.5, 90, 30, 2, 40));
+        verify(closeViews).run();
     }
 
     @Test void resolvesTheCountryByNameAndKeepsTheFeeWithADash() throws Exception {
@@ -113,6 +115,7 @@ class PtsCommandTest {
         command.onCommand(player, null, "pts", new String[] {"remove", "ghost"});
 
         verify(points).delete(4);
+        verify(closeViews).run();
         verify(player).sendMessage(contains("見つかりません"));
     }
 }

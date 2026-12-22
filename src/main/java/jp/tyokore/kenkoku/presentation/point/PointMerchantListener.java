@@ -43,6 +43,19 @@ public final class PointMerchantListener implements Listener {
         views.put(view.merchant(), view);
     }
 
+    /**
+     * Closes the point merchant screens of the given players, e.g. after a
+     * point changed. They reopen the NPC to see the new list.
+     */
+    public void closeViews(Iterable<? extends Player> players) {
+        for (Player player : players) {
+            if (player.getOpenInventory().getTopInventory() instanceof MerchantInventory inventory
+                    && views.containsKey(inventory.getMerchant())) {
+                player.closeInventory();
+            }
+        }
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onTrade(PlayerTradeEvent event) {
         if (event.isCancelled()) return;

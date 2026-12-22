@@ -21,10 +21,12 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
 
     private final TeleportPointRepository points;
     private final CountryRepository countries;
+    private final Runnable closePointViews;
 
-    public PtsCommand(TeleportPointRepository points, CountryRepository countries) {
+    public PtsCommand(TeleportPointRepository points, CountryRepository countries, Runnable closePointViews) {
         this.points = points;
         this.countries = countries;
+        this.closePointViews = closePointViews;
     }
 
     @Override
@@ -77,6 +79,7 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
                 StoredPoint stored = points.find(args[1]).orElseThrow(
                         () -> new IllegalArgumentException("そのポイントは見つかりませんでした: " + args[1]));
                 points.delete(stored.id());
+                closePointViews.run();
                 player.sendMessage("§aポイント '" + args[1] + "' を削除しました");
                 return true;
             }
@@ -97,6 +100,8 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
                     location.getYaw(), location.getPitch(), countryId, fee);
             int id = existing.isPresent() ? existing.get().id() : points.nextId();
             points.save(id, point);
+            // The open merchant screens show the old list; they reopen for the new one.
+            closePointViews.run();
             player.sendMessage("§aポイント '" + args[0] + "' を保存しました (ID " + id + ", 料金 " + fee + ")");
         } catch (NumberFormatException e) {
             player.sendMessage("§c料金と国は数値または名前で指定してください。");
