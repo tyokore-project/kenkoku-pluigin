@@ -39,8 +39,8 @@ commands:
     permission: kenkoku.npc.spawn
 
   kitem:
-    description: Give an original item or the plugin's own items (wallet, banknote, NPC spawn egg)
-    usage: /kitem give <player|@selector|UUID> wallet | /kitem give <player|@selector|UUID> banknote <金額> | /kitem give <player|@selector|UUID> spawn_egg <NPC ID> | /kitem give <player|@selector|UUID> <識別子> [個数] [データ...]
+    description: Give an original item or the plugin's own items (wallet, banknote, NPC spawn egg, invitation)
+    usage: /kitem give <player|@selector|UUID> wallet | /kitem give <player|@selector|UUID> banknote <金額> | /kitem give <player|@selector|UUID> spawn_egg <NPC ID> | /kitem give <player|@selector|UUID> country_invitation | /kitem give <player|@selector|UUID> <識別子> [個数] [データ...]
     permission: kenkoku.item.admin
 
   kembed:

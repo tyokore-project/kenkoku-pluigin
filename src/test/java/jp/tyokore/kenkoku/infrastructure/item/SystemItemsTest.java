@@ -22,6 +22,22 @@ class SystemItemsTest {
 
         assertEquals(Material.PAPER, SystemItems.banknote().material());
         assertEquals("お財布", SystemItems.wallet().name());
+        assertEquals(Material.PAPER, SystemItems.countryInvitation().material());
+        assertEquals("招待状", SystemItems.countryInvitation().name());
+        assertEquals(List.of("右クリック / タップで招待を確認"), SystemItems.countryInvitation().lore());
+    }
+
+    @Test void readsTheInvitationDefinition() throws Exception {
+        Files.writeString(directory.resolve("country_invitation.conf"), """
+            material = "minecraft:paper"
+            name = "招待状"
+            lore = ["タップで確認"]
+            """);
+
+        SystemItems.load(directory);
+
+        assertEquals("招待状", SystemItems.countryInvitation().name());
+        assertEquals(List.of("タップで確認"), SystemItems.countryInvitation().lore());
     }
 
     @Test void readsDefinitionsAndRendersPlaceholders() throws Exception {

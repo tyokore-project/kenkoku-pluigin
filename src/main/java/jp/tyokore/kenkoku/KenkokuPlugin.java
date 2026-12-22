@@ -70,6 +70,7 @@ import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.country.CountryInvitationRepository;
 import jp.tyokore.kenkoku.application.country.CountryInvitationService;
 import jp.tyokore.kenkoku.presentation.country.CountryManagementListener;
+import jp.tyokore.kenkoku.presentation.country.CountryInvitationListener;
 import jp.tyokore.kenkoku.presentation.country.skript.CountrySkript;
 import jp.tyokore.kenkoku.presentation.trade.skript.TradeSkript;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
@@ -274,6 +275,8 @@ public class KenkokuPlugin extends JavaPlugin {
             }
             getServer().getPluginManager().registerEvents(
                     new CountryManagementListener(guiSettings, skriptAvailable), this);
+            getServer().getPluginManager().registerEvents(
+                    new CountryInvitationListener(guiSettings, skriptAvailable), this);
             var kupdateCommand = new KUpdateCommand(npcRefresh, npcReload,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),

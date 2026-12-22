@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import jp.tyokore.kenkoku.domain.item.ReservedItemIdentifiers;
+import jp.tyokore.kenkoku.infrastructure.country.CountryInvitationItem;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
 import jp.tyokore.kenkoku.infrastructure.currency.WalletFactory;
 import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
@@ -18,7 +19,7 @@ import org.bukkit.inventory.ItemStack;
 
 /**
  * /kitem give: original items by identifier, plus the plugin's own wallet,
- * banknote and NPC spawn egg.
+ * banknote, NPC spawn egg and invitation.
  */
 public final class KItemCommand implements CommandExecutor, TabCompleter {
     public static final String PERMISSION = OriginalItemGiveCommand.PERMISSION;
@@ -54,6 +55,11 @@ public final class KItemCommand implements CommandExecutor, TabCompleter {
                 case "wallet" -> {
                     if (args.length > 3) throw new IllegalArgumentException("wallet には値を指定できません。");
                     deliver(sender, PlayerTargets.online(sender, args[1]), "wallet", WalletFactory.create());
+                }
+                case "country_invitation" -> {
+                    if (args.length > 3) throw new IllegalArgumentException("country_invitation には値を指定できません。");
+                    deliver(sender, PlayerTargets.online(sender, args[1]), "country_invitation",
+                            CountryInvitationItem.create());
                 }
                 case "banknote" -> {
                     if (args.length != 4) throw new IllegalArgumentException("金額を指定してください。");
