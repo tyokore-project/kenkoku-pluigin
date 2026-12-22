@@ -22,6 +22,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
@@ -71,11 +72,7 @@ public final class TeleportNpcListener implements Listener {
         switch (settings.type()) {
             case SKRIPT -> {
                 TeleportContext.set(player.getUniqueId(), new TeleportContext.Context(id, stored.option()));
-                try {
-                    command(player, settings.teleportCommand());
-                } finally {
-                    TeleportContext.take(player.getUniqueId());
-                }
+                command(player, settings.teleportCommand());
             }
             case NORMAL -> openMerchant(player, npc, stored);
             case ORIGINAL -> openDialog(player, stored);
@@ -83,8 +80,14 @@ public final class TeleportNpcListener implements Listener {
     }
 
     @EventHandler
+    public void onClose(InventoryCloseEvent event) {
+        TeleportContext.take(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         points.forget(event.getPlayer().getUniqueId());
+        TeleportContext.take(event.getPlayer().getUniqueId());
     }
 
     private static void command(Player player, String command) {
