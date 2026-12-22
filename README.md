@@ -178,10 +178,10 @@ CSV は固定ヘッダー `kind,id,slot,name,type,view_item_id,skin,level,profes
 
 ## Skript 連携（P074〜P077）
 
-Skript がサーバーに入っている場合だけ、起動時に式とエフェクトを登録します。Skript がなくても他の機能は動きます。ビルドには Skript 2.12.2 の jar をローカルの Maven リポジトリへ導入してください。
+Skript がサーバーに入っている場合だけ、起動時に式とエフェクトを登録します。Skript がなくても他の機能は動きます。ビルドには Skript 2.17.2 の jar をローカルの Maven リポジトリへ導入してください。
 
 ```sh
-mvn install:install-file -Dfile=<Skript jar> -DgroupId=org.skriptlang -DartifactId=skript -Dversion=2.12.2 -Dpackaging=jar
+mvn install:install-file -Dfile=<Skript jar> -DgroupId=org.skriptlang -DartifactId=skript -Dversion=2.17.2 -Dpackaging=jar
 ```
 
 GUI スクリプトを作る人向けの契約です。
