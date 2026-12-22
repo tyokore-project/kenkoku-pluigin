@@ -206,7 +206,7 @@ class CommandTabCompletionTest {
         var countries = mock(jp.tyokore.kenkoku.infrastructure.country.CountryRepository.class);
         when(countries.all()).thenReturn(List.of(new jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country(
                 5, "建国", List.of())));
-        var command = new PtsCommand(points, countries);
+        var command = new PtsCommand(points, countries, () -> { });
         var sender = mock(Player.class);
         when(sender.hasPermission(anyString())).thenReturn(true);
         assertEquals(List.of("remove", "spawn"),

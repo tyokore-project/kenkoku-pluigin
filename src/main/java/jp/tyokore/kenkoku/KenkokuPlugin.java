@@ -237,7 +237,8 @@ public class KenkokuPlugin extends JavaPlugin {
                     new AcquisitionTracker(getServer()::getCurrentTick));
             getServer().getPluginManager().registerEvents(itemTriggers, this);
             var countryRepository = new CountryRepository(store);
-            var ptsCommand = new PtsCommand(pointRepository, countryRepository);
+            var ptsCommand = new PtsCommand(pointRepository, countryRepository,
+                    () -> pointMerchants.closeViews(getServer().getOnlinePlayers()));
             pts.setExecutor(ptsCommand);
             pts.setTabCompleter(ptsCommand);
             var nationalityRepository = new NationalityRepository(store);
