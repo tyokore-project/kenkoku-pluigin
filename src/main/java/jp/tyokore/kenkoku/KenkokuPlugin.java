@@ -72,6 +72,7 @@ import jp.tyokore.kenkoku.application.country.CountryInvitationService;
 import jp.tyokore.kenkoku.presentation.country.CountryManagementListener;
 import jp.tyokore.kenkoku.presentation.country.CountryInvitationListener;
 import jp.tyokore.kenkoku.presentation.country.skript.CountrySkript;
+import jp.tyokore.kenkoku.presentation.item.skript.ItemExpression;
 import jp.tyokore.kenkoku.presentation.trade.skript.TradeSkript;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.EmbeddedCommand;
@@ -272,6 +273,7 @@ public class KenkokuPlugin extends JavaPlugin {
                 try {
                     KenkokuSkriptAddon.register(this, pointListService);
                     CountrySkript.register(countryRepository, nationalityRepository, invitationService, roleService);
+                    ItemExpression.register(itemRepository, itemFactory);
                     skriptAvailable = true;
                 } catch (NoClassDefFoundError | RuntimeException e) {
                     getLogger().log(Level.WARNING, "Skript integration is disabled", e);

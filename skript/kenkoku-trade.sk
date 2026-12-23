@@ -24,7 +24,12 @@ function openTradeMenu(p: player, npc: number, entity: text):
     set {_i} to 1
     loop {_rows::*}:
         set {_parts::*} to loop-value split at "|"
-        set slot ({_i} - 1) of {_menu} to paper named "&b%{_parts::2}%" with lore "&7種別: %{_parts::3}%" and "&7支払い: %{_parts::4}%" and "&7受取: %{_parts::5}%" and "&7上限: %{_parts::6}%" and "&aクリックで回数選択"
+        set {_item} to kenkoku item {_parts::7}
+        if {_item} is not set:
+            set {_item} to paper
+        set name of {_item} to "&b%{_parts::2}%"
+        set lore of {_item} to "&7種別: %{_parts::3}%" and "&7支払い: %{_parts::4}%" and "&7受取: %{_parts::5}%" and "&7上限: %{_parts::6}%" and "&aクリックで回数選択"
+        set slot ({_i} - 1) of {_menu} to {_item}
         set {kenkoku.trade::%{_u}%::offer::%{_i}%} to {_parts::1} parsed as integer
         add 1 to {_i}
         if {_i} > 45:
@@ -50,7 +55,12 @@ function openCountMenu(p: player, npc: number, trade: number, entity: text):
         stop
     set {_parts::*} to {_row} split at "|"
     set {_menu} to a new chest inventory with 3 rows named "取引回数 ｜ %{_parts::2}%"
-    set slot 4 of {_menu} to paper named "&b%{_parts::2}%" with lore "&7種別: %{_parts::3}%" and "&7支払い（1回）: %{_parts::4}%" and "&7受取（1回）: %{_parts::5}%" and "&7回数上限: %{_parts::6}%" and "&7選んだ回数だけまとめて取引します。"
+    set {_item} to kenkoku item {_parts::7}
+    if {_item} is not set:
+        set {_item} to paper
+    set name of {_item} to "&b%{_parts::2}%"
+    set lore of {_item} to "&7種別: %{_parts::3}%" and "&7支払い（1回）: %{_parts::4}%" and "&7受取（1回）: %{_parts::5}%" and "&7回数上限: %{_parts::6}%" and "&7選んだ回数だけまとめて取引します。"
+    set slot 4 of {_menu} to {_item}
     delete {kenkoku.trade::%{_u}%::count::*}
     set {_counts::*} to 1, 8, 16, 32 and 64
     set {_slot} to 10
