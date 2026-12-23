@@ -45,8 +45,9 @@ class CountryUpdateCommandTest {
 
         command.run(sender, "import");
 
-        verify(sender).sendMessage(contains("成功 2件"));
-        verify(sender).sendMessage(contains("ID: 3, 4"));
+        verify(sender).sendMessage("§a=== 国 更新 ===");
+        verify(sender).sendMessage("§7成功: §a2件 §7不正: §c0件");
+        verify(sender).sendMessage("§7ID: §a3, 4");
     }
 
     @Test void exportsEveryActiveCountry() throws Exception {
@@ -63,7 +64,8 @@ class CountryUpdateCommandTest {
         assertEquals(List.of(king.toString()),
                 ((com.typesafe.config.ConfigList) root.get("kings")).stream()
                         .map(value -> value.unwrapped()).toList());
-        verify(sender).sendMessage(contains("書き出し: 1件"));
+        verify(sender).sendMessage("§a=== 国 書き出し ===");
+        verify(sender).sendMessage("§7書き出し: §a1件");
     }
 
     @Test void showsUsageForUnknownActions() {

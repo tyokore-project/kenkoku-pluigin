@@ -32,9 +32,9 @@ public final class PtpCommand implements CommandExecutor, TabCompleter {
         try {
             return switch (args.length) {
                 case 1 -> CommandCompletions.filter(pointNames(), args[0]);
-                // Fee and target are operator-only (see TeleportArguments).
-                case 3 -> sender.hasPermission(TeleportArguments.PERMISSION)
-                        ? CommandCompletions.onlinePlayers(args[2]) : List.of();
+                // Target is operator-only (see TeleportArguments); the fee is numeric.
+                case 2 -> sender.hasPermission(TeleportArguments.PERMISSION)
+                        ? CommandCompletions.onlinePlayers(args[1]) : List.of();
                 default -> List.of();
             };
         } catch (SQLException e) {
@@ -67,7 +67,7 @@ public final class PtpCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage(message(teleports.teleport(target, point, destination, fee), fee));
         } catch (IllegalArgumentException e) {
             sender.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /ptp <ポイント名> [料金] [プレイヤー]" : e.getMessage()));
+                    ? "使い方: /ptp <ポイント名> [プレイヤー] [料金]" : e.getMessage()));
         } catch (SQLException e) {
             sender.sendMessage("§cポイントの取得に失敗しました。");
         }

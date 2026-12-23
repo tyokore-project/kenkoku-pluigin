@@ -31,12 +31,14 @@ class RecoveryAdminCommandTest {
             when(sender.hasPermission(RecoveryAdminCommand.PERMISSION)).thenReturn(true);
 
             command.onCommand(sender, null, "krecovery", new String[] {"list"});
-            verify(sender).sendMessage(contains("保留はありません"));
+            verify(sender).sendMessage("§a=== 保留一覧 ===");
+            verify(sender).sendMessage("§7保留: §aなし");
 
             trades.markPending(player, 7, "PROCESSING");
             assertTrue(notes.begin(player, BanknoteRecovery.Kind.DEPOSIT, 100));
             command.onCommand(sender, null, "krecovery", new String[] {"list"});
 
+            verify(sender).sendMessage("§7保留: §e取引 1件 §e紙幣 1件");
             verify(sender, atLeastOnce()).sendMessage(contains(player.toString()));
             verify(sender, atLeastOnce()).sendMessage(contains("7"));
             verify(sender, atLeastOnce()).sendMessage(contains("PROCESSING"));

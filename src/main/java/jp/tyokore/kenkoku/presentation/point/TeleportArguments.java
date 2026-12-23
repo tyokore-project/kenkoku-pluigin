@@ -6,8 +6,8 @@ import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository.StoredPoi
 import org.bukkit.command.CommandSender;
 
 /**
- * Arguments of the direct teleport: /ptp &lt;point&gt; [fee] [player].
- * The fee and the target player are operator-only, so a player cannot pick a
+ * Arguments of the direct teleport: /ptp &lt;point&gt; [player] [fee].
+ * The target player and the fee are operator-only, so a player cannot pick a
  * fee to bypass permissions or the balance check.
  */
 public final class TeleportArguments {
@@ -26,14 +26,14 @@ public final class TeleportArguments {
         if (args.length > 1 && !admin) {
             throw new IllegalArgumentException("料金や対象者を指定できるのは運営だけです");
         }
+        String target = args.length > 1 ? args[1] : null;
         Long fee = null;
-        if (args.length > 1) {
-            fee = Long.parseLong(args[1]);
+        if (args.length > 2) {
+            fee = Long.parseLong(args[2]);
             if (fee < 0 || fee > MAX_FEE) {
                 throw new IllegalArgumentException("料金は 0〜" + MAX_FEE + " の範囲で指定してください");
             }
         }
-        String target = args.length > 2 ? args[2] : null;
         StoredPoint point = points.find(args[0]).orElseThrow(
                 () -> new IllegalArgumentException("そのポイントは見つかりませんでした: " + args[0]));
         return new Parsed(point, fee, target);

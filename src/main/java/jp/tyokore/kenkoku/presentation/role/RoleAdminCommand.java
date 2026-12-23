@@ -172,19 +172,20 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage("§c役職の読込に失敗しました。");
             return;
         }
+        sender.sendMessage("§a=== 役職一覧 ===");
         if (definitions.isEmpty() && !hasAssignments) {
-            sender.sendMessage("§c役職が登録されていません。");
+            sender.sendMessage("§7役職: §e登録されていません");
             return;
         }
         for (var definition : definitions.values()) {
             var holders = holdersByRole.get(definition.id());
-            sender.sendMessage("§e" + definition.id() + " (" + definition.name() + "): "
-                    + (holders.isEmpty() ? "なし" : String.join(", ", holders)));
+            sender.sendMessage("§7" + definition.id() + " (" + definition.name() + "): "
+                    + (holders.isEmpty() ? "§eなし" : "§a" + String.join(", ", holders)));
         }
         var undefinedIds = new java.util.TreeSet<>(holdersByRole.keySet());
         undefinedIds.removeAll(definitions.keySet());
         for (String roleId : undefinedIds) {
-            sender.sendMessage("§e" + roleId + " (定義なし): " + String.join(", ", holdersByRole.get(roleId)));
+            sender.sendMessage("§7" + roleId + " (定義なし): §a" + String.join(", ", holdersByRole.get(roleId)));
         }
     }
 

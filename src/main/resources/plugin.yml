@@ -8,7 +8,7 @@ softdepend: [Skript]
 commands:
   ptp:
     description: Teleport to a saved point
-    usage: /ptp <point_name> [fee] [player|@selector|UUID]
+    usage: /ptp <point_name> [player|@selector|UUID] [fee]
   pts:
     description: Save, update or remove a teleport point (operators only)
     usage: /pts <point_name> <fee|-> [country_name|-] | /pts remove <point_name>

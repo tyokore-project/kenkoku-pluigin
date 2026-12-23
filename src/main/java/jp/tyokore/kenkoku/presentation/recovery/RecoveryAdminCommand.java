@@ -136,18 +136,19 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
     private void list(CommandSender sender) throws SQLException {
         var pendingTrades = trades.pending();
         var pendingNotes = notes.all();
+        sender.sendMessage("§a=== 保留一覧 ===");
         if (pendingTrades.isEmpty() && pendingNotes.isEmpty()) {
-            sender.sendMessage("§a保留はありません。");
+            sender.sendMessage("§7保留: §aなし");
             return;
         }
-        sender.sendMessage("§e保留: 取引 " + pendingTrades.size() + "件、紙幣 " + pendingNotes.size() + "件");
+        sender.sendMessage("§7保留: §e取引 " + pendingTrades.size() + "件 §e紙幣 " + pendingNotes.size() + "件");
         for (var pending : pendingTrades) {
-            sender.sendMessage("取引: " + pending.player() + " trade=" + pending.tradeId()
-                    + " reason=" + pending.reason());
+            sender.sendMessage("§7取引: §e" + pending.player() + " §7ID: §e" + pending.tradeId()
+                    + " §7理由: §e" + pending.reason());
         }
         for (var pending : pendingNotes) {
-            sender.sendMessage("紙幣: " + pending.player() + " kind=" + pending.kind()
-                    + " value=" + pending.value());
+            sender.sendMessage("§7紙幣: §e" + pending.player() + " §7種別: §e" + pending.kind()
+                    + " §7金額: §e" + pending.value());
         }
     }
 
