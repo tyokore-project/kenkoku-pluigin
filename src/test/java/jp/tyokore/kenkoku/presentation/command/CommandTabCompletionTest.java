@@ -11,6 +11,7 @@ import jp.tyokore.kenkoku.application.npc.NpcRefreshService;
 import jp.tyokore.kenkoku.application.npc.NpcReloadService;
 import jp.tyokore.kenkoku.application.point.PointListService;
 import jp.tyokore.kenkoku.application.point.TeleportService;
+import jp.tyokore.kenkoku.application.role.RoleService;
 import jp.tyokore.kenkoku.domain.item.OriginalItemDefinitions;
 import jp.tyokore.kenkoku.domain.point.TeleportPoint;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
@@ -41,6 +42,7 @@ import jp.tyokore.kenkoku.presentation.point.PointListCommand;
 import jp.tyokore.kenkoku.presentation.point.PtpCommand;
 import jp.tyokore.kenkoku.presentation.point.PtsCommand;
 import jp.tyokore.kenkoku.presentation.recovery.RecoveryAdminCommand;
+import jp.tyokore.kenkoku.presentation.role.RolePermissionApplier;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -95,10 +97,11 @@ class CommandTabCompletionTest {
         }
     }
 
-    @Test void countryCompletesSubcommandsCountryIdsKingAndPlayerUuid() throws Exception {
+    @Test void countryCompletesSubcommandsCountryNamesKingAndPlayerUuid() throws Exception {
         var countries = mock(CountryRepository.class);
         when(countries.all()).thenReturn(List.of(new Country(1, "Alpha", List.of()), new Country(2, "Beta", List.of())));
-        var command = new CountryAdminCommand(countries, mock(CountryService.class), mock(CountryUpdateCommand.class));
+        var command = new CountryAdminCommand(countries, mock(CountryService.class), mock(CountryUpdateCommand.class),
+                mock(NationalityRepository.class), mock(RoleService.class), mock(RolePermissionApplier.class));
         try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
             assertEquals(List.of("create", "rename", "delete", "king", "item", "manage", "import", "export"),
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {""}));
@@ -108,12 +111,12 @@ class CommandTabCompletionTest {
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", ""}));
             assertEquals(List.of("1", "2"),
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {"rename", ""}));
-            assertEquals(List.of("1", "2"),
+            assertEquals(List.of("Alpha", "Beta"),
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", "add", ""}));
             assertEquals(List.of("Alice", "@p", "@s"),
-                    command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", "add", "1", ""}));
+                    command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", "add", "Alpha", ""}));
             assertEquals(List.of("@s"),
-                    command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", "add", "1", "@s"}));
+                    command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", "add", "Alpha", "@s"}));
             assertTrue(command.onTabComplete(denied(), null, "kcountry", new String[] {""}).isEmpty());
         }
     }
