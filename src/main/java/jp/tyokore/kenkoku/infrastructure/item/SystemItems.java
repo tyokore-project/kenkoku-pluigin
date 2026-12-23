@@ -10,7 +10,8 @@ import java.util.Map;
 import org.bukkit.Material;
 
 /**
- * The items the plugin needs for its own systems (wallet, banknote, spawn egg, invitation).
+ * The items the plugin needs for its own systems (wallet, banknote, spawn egg,
+ * invitation, country management book, trade ticket).
  * Their definitions are generated on first startup and read here. Missing
  * files keep the defaults, so the plugin always has usable items.
  */
@@ -40,11 +41,17 @@ public final class SystemItems {
             new Definition(Material.VILLAGER_SPAWN_EGG, "NPC スポーンエッグ #%id%", List.of("右クリック / タップで配置"));
     private static final Definition DEFAULT_INVITATION =
             new Definition(Material.PAPER, "招待状", List.of("右クリック / タップで招待を確認"));
+    private static final Definition DEFAULT_COUNTRY_MANAGEMENT =
+            new Definition(Material.BOOK, "国管理の帳簿", List.of("右クリック / タップで国を管理"));
+    private static final Definition DEFAULT_TRADE_TICKET =
+            new Definition(Material.WANDERING_TRADER_SPAWN_EGG, "取引チケット", List.of());
 
     private static Definition wallet = DEFAULT_WALLET;
     private static Definition banknote = DEFAULT_BANKNOTE;
     private static Definition spawnEgg = DEFAULT_SPAWN_EGG;
     private static Definition invitation = DEFAULT_INVITATION;
+    private static Definition countryManagement = DEFAULT_COUNTRY_MANAGEMENT;
+    private static Definition tradeTicket = DEFAULT_TRADE_TICKET;
 
     private SystemItems() {}
 
@@ -54,10 +61,15 @@ public final class SystemItems {
         Definition banknoteDefinition = read(directory.resolve("banknote.conf"), DEFAULT_BANKNOTE);
         Definition spawnEggDefinition = read(directory.resolve("npc_spawn_egg.conf"), DEFAULT_SPAWN_EGG);
         Definition invitationDefinition = read(directory.resolve("country_invitation.conf"), DEFAULT_INVITATION);
+        Definition countryManagementDefinition = read(directory.resolve("country_management.conf"),
+                DEFAULT_COUNTRY_MANAGEMENT);
+        Definition tradeTicketDefinition = read(directory.resolve("trade_ticket.conf"), DEFAULT_TRADE_TICKET);
         wallet = walletDefinition;
         banknote = banknoteDefinition;
         spawnEgg = spawnEggDefinition;
         invitation = invitationDefinition;
+        countryManagement = countryManagementDefinition;
+        tradeTicket = tradeTicketDefinition;
     }
 
     static Definition read(Path file, Definition fallback) throws IOException {
@@ -89,12 +101,22 @@ public final class SystemItems {
         return invitation;
     }
 
+    public static Definition countryManagement() {
+        return countryManagement;
+    }
+
+    public static Definition tradeTicket() {
+        return tradeTicket;
+    }
+
     /** Restores the defaults. Tests call this because the holder is static. */
     static void reset() {
         wallet = DEFAULT_WALLET;
         banknote = DEFAULT_BANKNOTE;
         spawnEgg = DEFAULT_SPAWN_EGG;
         invitation = DEFAULT_INVITATION;
+        countryManagement = DEFAULT_COUNTRY_MANAGEMENT;
+        tradeTicket = DEFAULT_TRADE_TICKET;
     }
 
     private static String render(String text, Map<String, String> values) {

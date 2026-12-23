@@ -103,10 +103,8 @@ class CommandTabCompletionTest {
         var command = new CountryAdminCommand(countries, mock(CountryService.class), mock(CountryUpdateCommand.class),
                 mock(NationalityRepository.class), mock(RoleService.class), mock(RolePermissionApplier.class));
         try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
-            assertEquals(List.of("create", "rename", "delete", "king", "item", "manage", "import", "export"),
+            assertEquals(List.of("create", "rename", "delete", "king", "manage", "import", "export"),
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {""}));
-            assertEquals(List.of("Alice", "@p", "@s"),
-                    command.onTabComplete(permitted(), null, "kcountry", new String[] {"item", ""}));
             assertEquals(List.of("add", "remove"),
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", ""}));
             assertEquals(List.of("1", "2"),
@@ -244,7 +242,8 @@ class CommandTabCompletionTest {
                     command.onTabComplete(permitted(), null, "kitem", new String[] {""}));
             assertEquals(List.of("Alice", "@p", "@s"),
                     command.onTabComplete(permitted(), null, "kitem", new String[] {"give", ""}));
-            assertEquals(List.of("apple_item", "wallet", "banknote", "spawn_egg", "country_invitation"),
+            assertEquals(List.of("apple_item", "wallet", "banknote", "spawn_egg", "country_invitation",
+                            "country_management", "trade_ticket"),
                     command.onTabComplete(permitted(), null, "kitem", new String[] {"give", "Alice", ""}));
             assertTrue(command.onTabComplete(denied(), null, "kitem", new String[] {""}).isEmpty());
         }

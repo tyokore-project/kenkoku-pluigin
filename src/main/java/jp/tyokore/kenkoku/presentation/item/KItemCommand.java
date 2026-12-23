@@ -5,8 +5,10 @@ import java.util.Arrays;
 import java.util.List;
 import jp.tyokore.kenkoku.domain.item.ReservedItemIdentifiers;
 import jp.tyokore.kenkoku.infrastructure.country.CountryInvitationItem;
+import jp.tyokore.kenkoku.infrastructure.country.CountryManagementItem;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
 import jp.tyokore.kenkoku.infrastructure.currency.WalletFactory;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
 import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
 import jp.tyokore.kenkoku.presentation.command.PlayerTargets;
 import jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener;
@@ -19,7 +21,7 @@ import org.bukkit.inventory.ItemStack;
 
 /**
  * /kitem give: original items by identifier, plus the plugin's own wallet,
- * banknote, NPC spawn egg and invitation.
+ * banknote, NPC spawn egg, invitation, country management book and trade ticket.
  */
 public final class KItemCommand implements CommandExecutor, TabCompleter {
     public static final String PERMISSION = OriginalItemGiveCommand.PERMISSION;
@@ -60,6 +62,15 @@ public final class KItemCommand implements CommandExecutor, TabCompleter {
                     if (args.length > 3) throw new IllegalArgumentException("country_invitation には値を指定できません。");
                     deliver(sender, PlayerTargets.online(sender, args[1]), "country_invitation",
                             CountryInvitationItem.create());
+                }
+                case "country_management" -> {
+                    if (args.length > 3) throw new IllegalArgumentException("country_management には値を指定できません。");
+                    deliver(sender, PlayerTargets.online(sender, args[1]), "country_management",
+                            CountryManagementItem.create());
+                }
+                case "trade_ticket" -> {
+                    if (args.length > 3) throw new IllegalArgumentException("trade_ticket には値を指定できません。");
+                    deliver(sender, PlayerTargets.online(sender, args[1]), "trade_ticket", TradeTicket.create());
                 }
                 case "banknote" -> {
                     if (args.length != 4) throw new IllegalArgumentException("金額を指定してください。");
