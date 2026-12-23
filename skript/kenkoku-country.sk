@@ -1,5 +1,5 @@
 # 国管理・招待の GUI。プラグインの式・効果（CountrySkript）を使う。
-# /kcountry item で得た「国管理の帳簿」を使用すると king メニューが開く。
+# /kitem give <プレイヤー> country_management で得た「国管理の帳簿」を使用すると king メニューが開く。
 
 # open は旧 GUI の close を同期で起こすため、再描画中は状態を消さない。
 function showMenu(p: player, menu: inventory):

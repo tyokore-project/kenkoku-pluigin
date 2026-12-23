@@ -21,7 +21,8 @@ class DefinitionFoldersTest {
             assertTrue(Files.isRegularFile(template), folder);
             assertFalse(Files.readString(template).isBlank(), folder);
         }
-        for (String file : List.of("wallet.conf", "banknote.conf", "npc_spawn_egg.conf", "country_invitation.conf")) {
+        for (String file : List.of("wallet.conf", "banknote.conf", "npc_spawn_egg.conf", "country_invitation.conf",
+                "country_management.conf", "trade_ticket.conf")) {
             Path template = directory.resolve("items/system-items").resolve(file);
             assertTrue(Files.isRegularFile(template), file);
             assertFalse(Files.readString(template).isBlank(), file);

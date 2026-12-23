@@ -39,8 +39,8 @@ commands:
     permission: kenkoku.npc.spawn
 
   kitem:
-    description: Give an original item or the plugin's own items (wallet, banknote, NPC spawn egg, invitation)
-    usage: /kitem give <player|@selector|UUID> wallet | /kitem give <player|@selector|UUID> banknote <金額> | /kitem give <player|@selector|UUID> spawn_egg <NPC ID> | /kitem give <player|@selector|UUID> country_invitation | /kitem give <player|@selector|UUID> <識別子> [個数] [データ...]
+    description: Give an original item or the plugin's own items (wallet, banknote, NPC spawn egg, invitation, country management book, trade ticket)
+    usage: /kitem give <player|@selector|UUID> wallet | /kitem give <player|@selector|UUID> banknote <金額> | /kitem give <player|@selector|UUID> spawn_egg <NPC ID> | /kitem give <player|@selector|UUID> country_invitation | /kitem give <player|@selector|UUID> country_management | /kitem give <player|@selector|UUID> trade_ticket | /kitem give <player|@selector|UUID> <識別子> [個数] [データ...]
     permission: kenkoku.item.admin
 
   kembed:
@@ -50,7 +50,7 @@ commands:
 
   kcountry:
     description: Manage countries and their kings
-    usage: /kcountry <create|rename|delete> <ID> [name] | /kcountry king <add|remove> <ID> <player|@selector|UUID> | /kcountry item [player] | /kcountry manage | /kcountry import|export
+    usage: /kcountry <create|rename|delete> <ID> [name] | /kcountry king <add|remove> <ID> <player|@selector|UUID> | /kcountry manage | /kcountry import|export
     permission: kenkoku.country.admin
 
   knationality:

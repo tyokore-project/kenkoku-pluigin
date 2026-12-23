@@ -67,7 +67,6 @@ class NpcInteractionListenerTest {
     }
 
     @Test void createsIdentifiedTicket() {
-        assertEquals(org.bukkit.Material.WANDERING_TRADER_SPAWN_EGG, TradeTicket.MATERIAL);
         var meta = mock(ItemMeta.class);
         var data = mock(PersistentDataContainer.class);
         when(meta.getPersistentDataContainer()).thenReturn(data);

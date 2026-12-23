@@ -68,6 +68,14 @@ class CountryAdminCommandTest {
         verify(sender, never()).sendMessage(contains("更新"));
     }
 
+    @Test void rejectsTheRemovedItemSubcommand() {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+
+        command.onCommand(sender, null, "kcountry", new String[] {"item", "Alice"});
+
+        verify(sender).sendMessage(contains("使い方"));
+    }
+
     @Test void rejectsNonNumericIdsWithoutLeakingTheExceptionMessage() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
 
