@@ -48,9 +48,9 @@ class PtpCommandTest {
             bukkit.when(() -> Bukkit.selectEntities(fixture.sender(), "@p")).thenReturn(List.of(bob));
             bukkit.when(() -> Bukkit.getPlayer(BOB_ID)).thenReturn(bob);
 
-            assertTrue(fixture.command().onCommand(fixture.sender(), null, "ptp", new String[] {"spawn", "0", "Bob"}));
-            assertTrue(fixture.command().onCommand(fixture.sender(), null, "ptp", new String[] {"spawn", "0", "@p"}));
-            assertTrue(fixture.command().onCommand(fixture.sender(), null, "ptp", new String[] {"spawn", "0", BOB_ID.toString()}));
+            assertTrue(fixture.command().onCommand(fixture.sender(), null, "ptp", new String[] {"spawn", "Bob", "0"}));
+            assertTrue(fixture.command().onCommand(fixture.sender(), null, "ptp", new String[] {"spawn", "@p", "0"}));
+            assertTrue(fixture.command().onCommand(fixture.sender(), null, "ptp", new String[] {"spawn", BOB_ID.toString(), "0"}));
         }
         verify(fixture.teleports(), times(3)).teleport(eq(bob), any(), any(), eq(0L));
     }
@@ -64,8 +64,8 @@ class PtpCommandTest {
             bukkit.when(() -> Bukkit.selectEntities(fixture.sender(), "@a")).thenReturn(List.of(first, second));
             bukkit.when(() -> Bukkit.getPlayerExact("Ghost")).thenReturn(null);
 
-            fixture.command().onCommand(fixture.sender(), null, "ptp", new String[] {"spawn", "0", "@a"});
-            fixture.command().onCommand(fixture.sender(), null, "ptp", new String[] {"spawn", "0", "Ghost"});
+            fixture.command().onCommand(fixture.sender(), null, "ptp", new String[] {"spawn", "@a", "0"});
+            fixture.command().onCommand(fixture.sender(), null, "ptp", new String[] {"spawn", "Ghost", "0"});
         }
         verify(fixture.teleports(), never()).teleport(any(), any(), any(), anyLong());
         verify(fixture.sender()).sendMessage(contains("1人だけ"));

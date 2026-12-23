@@ -217,8 +217,10 @@ class CommandTabCompletionTest {
         try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
             assertEquals(List.of("spawn"), command.onTabComplete(mock(CommandSender.class), null, "ptp", new String[] {""}));
             assertEquals(List.of("Alice", "@p", "@s"),
-                    command.onTabComplete(permitted(), null, "ptp", new String[] {"spawn", "0", ""}));
-            assertTrue(command.onTabComplete(denied(), null, "ptp", new String[] {"spawn", "0", ""}).isEmpty());
+                    command.onTabComplete(permitted(), null, "ptp", new String[] {"spawn", ""}));
+            assertTrue(command.onTabComplete(denied(), null, "ptp", new String[] {"spawn", ""}).isEmpty());
+            // The fee comes last and is numeric, so there is nothing to complete.
+            assertTrue(command.onTabComplete(permitted(), null, "ptp", new String[] {"spawn", "Alice", ""}).isEmpty());
         }
     }
 

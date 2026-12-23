@@ -39,10 +39,14 @@ public final class NpcUpdateCommand implements CommandExecutor, TabCompleter {
         }
         try {
             var result = service.refresh(npcDirectory, tradeDirectory, format);
-            String ids = result.applied().isEmpty() ? ""
-                    : "、ID: " + result.applied().stream().map(String::valueOf).collect(Collectors.joining(", "));
-            sender.sendMessage("§aNPC 更新: 成功 " + result.updated() + "件、失敗 " + result.failed()
-                    + "件、消失 " + result.missing() + "件、ファイル不正 " + result.rejectedFiles() + "件" + ids);
+            sender.sendMessage("§a=== NPC 更新 ===");
+            sender.sendMessage("§7成功: §a" + result.updated() + "件 §7失敗: §c" + result.failed()
+                    + "件 §7消失: §e" + result.missing() + "件 §7ファイル不正: §c"
+                    + result.rejectedFiles() + "件");
+            if (!result.applied().isEmpty()) {
+                sender.sendMessage("§7ID: §a" + result.applied().stream()
+                        .map(String::valueOf).collect(Collectors.joining(", ")));
+            }
         } catch (IOException | SQLException e) {
             sender.sendMessage("§cNPC の更新に失敗しました。");
         }
