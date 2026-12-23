@@ -234,6 +234,10 @@ public class KenkokuPlugin extends JavaPlugin {
             }, task -> getServer().getScheduler().runTask(this, task),
                     new AcquisitionTracker(getServer()::getCurrentTick));
             getServer().getPluginManager().registerEvents(itemTriggers, this);
+            var roleSettings = RoleSettings.from(getConfig(), getDataFolder().toPath());
+            var roleReader = new RoleDefinitionReader();
+            roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());
+            roleService.reloadFrom(roleReader.load(roleSettings.directory(), roleSettings.legacyFile()));
             var countryRepository = new CountryRepository(store);
             var ptsCommand = new PtsCommand(pointRepository, countryRepository,
                     () -> pointMerchants.closeViews(getServer().getOnlinePlayers()));
@@ -246,9 +250,6 @@ public class KenkokuPlugin extends JavaPlugin {
                     new CountryDefinitionWriter(),
                     getDataFolder().toPath().resolve(getConfig().getString("countries.directory", "countries")),
                     definitionFormat);
-            var kcountryCommand = new CountryAdminCommand(countryRepository, countryService, countryUpdate);
-            kcountry.setExecutor(kcountryCommand);
-            kcountry.setTabCompleter(kcountryCommand);
             var knationalityCommand = new NationalityAdminCommand(nationalityRepository, countryRepository);
             knationality.setExecutor(knationalityCommand);
             knationality.setTabCompleter(knationalityCommand);
@@ -263,10 +264,6 @@ public class KenkokuPlugin extends JavaPlugin {
                     getLogger().log(Level.WARNING, "Failed to purge expired country invitations", e);
                 }
             }, 20L * 60 * 60 * 6, 20L * 60 * 60 * 6);
-            var roleSettings = RoleSettings.from(getConfig(), getDataFolder().toPath());
-            var roleReader = new RoleDefinitionReader();
-            roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());
-            roleService.reloadFrom(roleReader.load(roleSettings.directory(), roleSettings.legacyFile()));
             boolean skriptAvailable = false;
             if (KenkokuSkriptAddon.isAvailable(getServer().getPluginManager())) {
                 // Skript is optional: a failed registration must not disable the plugin.
@@ -299,6 +296,10 @@ public class KenkokuPlugin extends JavaPlugin {
             roleApplier = new RolePermissionApplier(this, roleService, roleSettings.applyPermissions(), getLogger());
             getServer().getPluginManager().registerEvents(roleApplier, this);
             getServer().getOnlinePlayers().forEach(roleApplier::apply);
+            var kcountryCommand = new CountryAdminCommand(countryRepository, countryService, countryUpdate,
+                    nationalityRepository, roleService, roleApplier);
+            kcountry.setExecutor(kcountryCommand);
+            kcountry.setTabCompleter(kcountryCommand);
             var kroleCommand = new RoleAdminCommand(roleService, roleApplier,
                     () -> List.copyOf(getServer().getOnlinePlayers()), this::reloadRoles,
                     nationalityRepository, countryRepository);
