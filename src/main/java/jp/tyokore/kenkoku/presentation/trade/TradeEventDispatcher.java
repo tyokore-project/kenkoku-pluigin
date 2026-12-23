@@ -34,6 +34,11 @@ public final class TradeEventDispatcher implements Consumer<TradeRequest> {
 
     @Override
     public void accept(TradeRequest request) {
+        run(request);
+    }
+
+    /** Runs one trade and returns its outcome for callers that must react to it, such as the Skript GUI. */
+    public Result run(TradeRequest request) {
         Result result;
         try {
             if (recovery.isPending(request.player().getUniqueId(), request.tradeId())) {
@@ -46,6 +51,7 @@ public final class TradeEventDispatcher implements Consumer<TradeRequest> {
         }
         request.player().sendMessage(message(result));
         plugins.callEvent(new KenkokuTradeEvent(request, result));
+        return result;
     }
 
     private Result execute(TradeRequest request) {

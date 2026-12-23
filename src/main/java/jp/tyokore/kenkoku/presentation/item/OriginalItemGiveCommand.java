@@ -76,7 +76,7 @@ public final class OriginalItemGiveCommand implements CommandExecutor, TabComple
                     + " に " + amount + " 個付与しました。");
         } catch (IllegalArgumentException e) {
             sender.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /kgive <プレイヤー> <識別子> [個数] [{キー=値,...} | データキー 値 ...]"
+                    ? "使い方: /kitem give <プレイヤー> <識別子> [個数] [{キー=値,...} | データキー 値 ...]"
                     : e.getMessage()));
         } catch (SQLException e) {
             sender.sendMessage("§cアイテム定義の取得に失敗しました。");

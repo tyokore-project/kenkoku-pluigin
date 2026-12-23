@@ -10,7 +10,7 @@ import java.util.Map;
 import org.bukkit.Material;
 
 /**
- * The items the plugin needs for its own systems (wallet, banknote, spawn egg).
+ * The items the plugin needs for its own systems (wallet, banknote, spawn egg, invitation).
  * Their definitions are generated on first startup and read here. Missing
  * files keep the defaults, so the plugin always has usable items.
  */
@@ -38,10 +38,13 @@ public final class SystemItems {
             new Definition(Material.PAPER, "%currency%:%value% %unit%", List.of("右クリック / タップで入金"));
     private static final Definition DEFAULT_SPAWN_EGG =
             new Definition(Material.VILLAGER_SPAWN_EGG, "NPC スポーンエッグ #%id%", List.of("右クリック / タップで配置"));
+    private static final Definition DEFAULT_INVITATION =
+            new Definition(Material.PAPER, "招待状", List.of("右クリック / タップで招待を確認"));
 
     private static Definition wallet = DEFAULT_WALLET;
     private static Definition banknote = DEFAULT_BANKNOTE;
     private static Definition spawnEgg = DEFAULT_SPAWN_EGG;
+    private static Definition invitation = DEFAULT_INVITATION;
 
     private SystemItems() {}
 
@@ -50,9 +53,11 @@ public final class SystemItems {
         Definition walletDefinition = read(directory.resolve("wallet.conf"), DEFAULT_WALLET);
         Definition banknoteDefinition = read(directory.resolve("banknote.conf"), DEFAULT_BANKNOTE);
         Definition spawnEggDefinition = read(directory.resolve("npc_spawn_egg.conf"), DEFAULT_SPAWN_EGG);
+        Definition invitationDefinition = read(directory.resolve("country_invitation.conf"), DEFAULT_INVITATION);
         wallet = walletDefinition;
         banknote = banknoteDefinition;
         spawnEgg = spawnEggDefinition;
+        invitation = invitationDefinition;
     }
 
     static Definition read(Path file, Definition fallback) throws IOException {
@@ -80,11 +85,16 @@ public final class SystemItems {
         return spawnEgg;
     }
 
+    public static Definition countryInvitation() {
+        return invitation;
+    }
+
     /** Restores the defaults. Tests call this because the holder is static. */
     static void reset() {
         wallet = DEFAULT_WALLET;
         banknote = DEFAULT_BANKNOTE;
         spawnEgg = DEFAULT_SPAWN_EGG;
+        invitation = DEFAULT_INVITATION;
     }
 
     private static String render(String text, Map<String, String> values) {

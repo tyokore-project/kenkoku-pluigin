@@ -21,7 +21,7 @@ class DefinitionFoldersTest {
             assertTrue(Files.isRegularFile(template), folder);
             assertFalse(Files.readString(template).isBlank(), folder);
         }
-        for (String file : List.of("wallet.conf", "banknote.conf", "npc_spawn_egg.conf")) {
+        for (String file : List.of("wallet.conf", "banknote.conf", "npc_spawn_egg.conf", "country_invitation.conf")) {
             Path template = directory.resolve("items/system-items").resolve(file);
             assertTrue(Files.isRegularFile(template), file);
             assertFalse(Files.readString(template).isBlank(), file);
@@ -33,10 +33,10 @@ class DefinitionFoldersTest {
         DefinitionFolders.create(directory);
         assertEquals("# own notes", Files.readString(edited));
 
-        // Plugin-owned system item files are refreshed, not kept.
+        // System item definitions are editable too: a restart keeps the edits.
         Path wallet = directory.resolve("items/system-items").resolve("wallet.conf");
         Files.writeString(wallet, "# own wallet");
         DefinitionFolders.create(directory);
-        assertNotEquals("# own wallet", Files.readString(wallet));
+        assertEquals("# own wallet", Files.readString(wallet));
     }
 }

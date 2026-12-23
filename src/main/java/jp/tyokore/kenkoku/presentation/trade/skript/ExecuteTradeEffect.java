@@ -6,6 +6,7 @@ import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.util.Kleenean;
 import java.util.UUID;
 import jp.tyokore.kenkoku.application.trade.TradeRequest;
+import jp.tyokore.kenkoku.application.trade.TradeService;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
@@ -36,8 +37,11 @@ public final class ExecuteTradeEffect extends Effect {
         if (trade == null || npc == null || entityText == null || target == null) return;
         try {
             UUID entityId = UUID.fromString(entityText);
-            TradeSkript.dispatcher().accept(new TradeRequest(target, entityId, npc.intValue(), trade.intValue()));
+            var result = TradeSkript.dispatcher().run(
+                    new TradeRequest(target, entityId, npc.intValue(), trade.intValue()));
+            TradeSkript.recordResult(target.getUniqueId(), result.name());
         } catch (IllegalArgumentException e) {
+            TradeSkript.recordResult(target.getUniqueId(), TradeService.Result.EXECUTION_ERROR.name());
             target.sendMessage(Component.text("取引を実行できませんでした。"));
         }
     }

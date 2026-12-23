@@ -46,7 +46,7 @@ class OriginalItemGiveCommandTest {
     @Test void requiresPermission() throws Exception {
         when(player.hasPermission(anyString())).thenReturn(false);
 
-        assertTrue(command.onCommand(player, null, "kgive", new String[] {"@s", "miner_potato"}));
+        assertTrue(command.onCommand(player, null, "kitem", new String[] {"@s", "miner_potato"}));
 
         verifyNoInteractions(items, factory);
         verify(player, never()).getInventory();
@@ -56,7 +56,7 @@ class OriginalItemGiveCommandTest {
         when(player.hasPermission(anyString())).thenReturn(true);
         when(items.find("ghost")).thenReturn(Optional.empty());
 
-        command.onCommand(player, null, "kgive", new String[] {"@s", "ghost"});
+        command.onCommand(player, null, "kitem", new String[] {"@s", "ghost"});
 
         verify(factory, never()).create(any());
         verify(player).sendMessage(contains("未登録"));
@@ -65,8 +65,8 @@ class OriginalItemGiveCommandTest {
     @Test void rejectsInvalidAmounts() throws Exception {
         when(player.hasPermission(anyString())).thenReturn(true);
 
-        command.onCommand(player, null, "kgive", new String[] {"@s", "miner_potato", "0"});
-        command.onCommand(player, null, "kgive", new String[] {"@s", "miner_potato", "abc"});
+        command.onCommand(player, null, "kitem", new String[] {"@s", "miner_potato", "0"});
+        command.onCommand(player, null, "kitem", new String[] {"@s", "miner_potato", "abc"});
 
         verify(items, never()).find(anyString());
     }
@@ -80,7 +80,7 @@ class OriginalItemGiveCommandTest {
         PlayerInventory inventory = mock(PlayerInventory.class);
         when(player.getInventory()).thenReturn(inventory);
 
-        command.onCommand(player, null, "kgive", new String[] {"@s", "miner_potato", "2"});
+        command.onCommand(player, null, "kitem", new String[] {"@s", "miner_potato", "2"});
 
         verify(inventory, times(2)).addItem(item);
         verify(player).sendMessage(contains("2 個付与"));
@@ -100,9 +100,9 @@ class OriginalItemGiveCommandTest {
         PlayerInventory inventory = mock(PlayerInventory.class);
         when(target.getInventory()).thenReturn(inventory);
 
-        command.onCommand(console, null, "kgive", new String[] {"Alice", "miner_potato"});
+        command.onCommand(console, null, "kitem", new String[] {"Alice", "miner_potato"});
         // A single-match selector and an online UUID string resolve the same way.
-        command.onCommand(console, null, "kgive", new String[] {"@p", "miner_potato"});
+        command.onCommand(console, null, "kitem", new String[] {"@p", "miner_potato"});
 
         verify(inventory, times(2)).addItem(item);
         verify(console, times(2)).sendMessage(contains("Alice"));
@@ -113,7 +113,7 @@ class OriginalItemGiveCommandTest {
         Player other = mock(Player.class);
         bukkit.when(() -> Bukkit.selectEntities(any(), eq("@a"))).thenReturn(List.of(player, other));
 
-        command.onCommand(player, null, "kgive", new String[] {"@a", "miner_potato"});
+        command.onCommand(player, null, "kitem", new String[] {"@a", "miner_potato"});
 
         verify(factory, never()).create(any());
         verify(player).sendMessage(contains("1人だけ"));
@@ -133,7 +133,7 @@ class OriginalItemGiveCommandTest {
         PlayerInventory inventory = mock(PlayerInventory.class);
         when(player.getInventory()).thenReturn(inventory);
 
-        command.onCommand(player, null, "kgive",
+        command.onCommand(player, null, "kitem",
                 new String[] {"@s", "miner_potato", "1", "kenkoku:sample", "integer:7"});
 
         verify(data).set(NamespacedKey.fromString("kenkoku:sample"), PersistentDataType.INTEGER, 7);
@@ -183,7 +183,7 @@ class OriginalItemGiveCommandTest {
         when(player.getWorld()).thenReturn(world);
         when(player.getLocation()).thenReturn(new Location(world, 0, 64, 0));
 
-        command.onCommand(player, null, "kgive", new String[] {"@s", "miner_potato"});
+        command.onCommand(player, null, "kitem", new String[] {"@s", "miner_potato"});
 
         verify(world).dropItemNaturally(any(Location.class), eq(item));
     }

@@ -5,6 +5,7 @@ import jp.tyokore.kenkoku.application.currency.BanknoteService;
 import jp.tyokore.kenkoku.application.currency.BanknoteService.DepositResult;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
 import jp.tyokore.kenkoku.infrastructure.currency.CurrencySettings;
+import jp.tyokore.kenkoku.infrastructure.item.ItemIdentity;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.event.EventHandler;
@@ -32,7 +33,7 @@ public final class BanknoteUseListener implements Listener {
     public void onInteract(PlayerInteractEvent event) {
         if (!event.getAction().isRightClick()) return;
         ItemStack item = event.getItem();
-        if (item == null || item.getType() != jp.tyokore.kenkoku.infrastructure.item.SystemItems.banknote().material()) return;
+        if (item == null || !BanknoteFactory.IDENTIFIER.equals(ItemIdentity.get(item))) return;
         BanknoteService.Use use;
         try {
             use = service.use(event.getPlayer().getUniqueId(), item, currentTick.getAsInt());

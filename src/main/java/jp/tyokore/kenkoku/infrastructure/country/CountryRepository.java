@@ -41,6 +41,7 @@ public final class CountryRepository {
     public void save(Country country) throws SQLException {
         Objects.requireNonNull(country);
         store.transaction(connection -> {
+            requireUniqueName(connection, country);
             try (var statement = connection.prepareStatement(
                     "INSERT INTO countries (id, name) VALUES (?, ?)"
                             + store.dialect().upsert("id", "name = excluded.name"))) {
@@ -63,6 +64,21 @@ public final class CountryRepository {
             }
             return null;
         });
+    }
+
+    /**
+     * Names are unique regardless of case and including logically deleted
+     * rows, matching the database constraint on every supported dialect.
+     */
+    private static void requireUniqueName(java.sql.Connection connection, Country country) throws SQLException {
+        try (var statement = connection.prepareStatement("SELECT id, name FROM countries");
+                var result = statement.executeQuery()) {
+            while (result.next()) {
+                if (result.getInt(1) != country.id() && result.getString(2).equalsIgnoreCase(country.name())) {
+                    throw new IllegalArgumentException("同じ名前の国が既にあります: " + country.name());
+                }
+            }
+        }
     }
 
     /** Logical deletion: the row and its kings stay, but the country is no longer active. */

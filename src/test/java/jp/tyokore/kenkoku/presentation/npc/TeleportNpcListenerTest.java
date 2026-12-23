@@ -13,10 +13,16 @@ import jp.tyokore.kenkoku.infrastructure.npc.NpcSpawner;
 import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import jp.tyokore.kenkoku.presentation.point.PointMerchantListener;
 import jp.tyokore.kenkoku.presentation.point.PointSelection;
+import jp.tyokore.kenkoku.presentation.point.TeleportContext;
 import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Villager;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.InventoryView;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.Test;
@@ -39,10 +45,47 @@ class TeleportNpcListenerTest {
         when(player.getUniqueId()).thenReturn(java.util.UUID.randomUUID());
     }
 
+    @org.junit.jupiter.api.AfterEach void clearTheContext() {
+        TeleportContext.clear();
+    }
+
+    @Test void closingTheInventoryClearsTheNpcContext() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            var listener = listener(repository(store), new NpcGuiSettings(NpcGuiType.SKRIPT, "kenkoku-points", ""));
+            topInventory(mock(InventoryHolder.class));
+
+            listener.onInteract(event(managed(2)));
+            assertTrue(TeleportContext.peek(player.getUniqueId()).isPresent());
+
+            var close = mock(InventoryCloseEvent.class);
+            when(close.getPlayer()).thenReturn(player);
+            listener.onClose(close);
+
+            assertTrue(TeleportContext.peek(player.getUniqueId()).isEmpty());
+        }
+    }
+
+    @Test void skriptWithoutAnOpenedGuiDiscardsTheNpcContext() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            var listener = listener(repository(store), new NpcGuiSettings(NpcGuiType.SKRIPT, "kenkoku-points", ""));
+            topInventory(player);
+
+            listener.onInteract(event(managed(2)));
+
+            verify(player).performCommand("kenkoku-points");
+            assertTrue(TeleportContext.peek(player.getUniqueId()).isEmpty());
+        }
+    }
+
+    @Test void directCommandHasNoNpcContext() {
+        assertTrue(TeleportContext.peek(player.getUniqueId()).isEmpty());
+    }
+
     @Test void skriptRunsTheConfiguredCommandOnlyForTeleportNpcs() throws Exception {
         try (var store = JdbcStore.open(directory)) {
             var repository = repository(store);
             var listener = listener(repository, new NpcGuiSettings(NpcGuiType.SKRIPT, "kenkoku-points", ""));
+            topInventory(mock(InventoryHolder.class));
 
             var trade = event(managed(1));
             listener.onInteract(trade);
@@ -59,11 +102,13 @@ class TeleportNpcListenerTest {
     @Test void skriptWithoutACommandExplainsThatTheListIsUnavailable() throws Exception {
         try (var store = JdbcStore.open(directory)) {
             var listener = listener(repository(store), new NpcGuiSettings(NpcGuiType.SKRIPT, "", ""));
+            topInventory(player);
 
             listener.onInteract(event(managed(2)));
 
             verify(player).sendMessage(contains("利用できません"));
             verify(player, never()).performCommand(anyString());
+            assertTrue(TeleportContext.peek(player.getUniqueId()).isEmpty());
         }
     }
 
@@ -113,6 +158,19 @@ class TeleportNpcListenerTest {
         }
     }
 
+    @Test void quittingForgetsThePointsOfThePlayer() {
+        var listener = listener(mock(NpcDefinitionRepository.class), new NpcGuiSettings(NpcGuiType.NORMAL, "", ""));
+        var quit = mock(PlayerQuitEvent.class);
+        when(quit.getPlayer()).thenReturn(player);
+        TeleportContext.set(player.getUniqueId(),
+                new TeleportContext.Context(2, NpcFileDefinition.Option.EMPTY));
+
+        listener.onQuit(quit);
+
+        verify(points).forget(player.getUniqueId());
+        assertTrue(TeleportContext.peek(player.getUniqueId()).isEmpty());
+    }
+
     @Test void ignoresUnmanagedVillagers() {
         var listener = listener(mock(NpcDefinitionRepository.class), new NpcGuiSettings(NpcGuiType.NORMAL, "", ""));
         Villager villager = mock(Villager.class);
@@ -124,6 +182,18 @@ class TeleportNpcListenerTest {
 
         verify(event, never()).setCancelled(anyBoolean());
         verify(player, never()).performCommand(anyString());
+    }
+
+    /**
+     * The top inventory after a Skript command: the player's own crafting grid when no GUI opened,
+     * otherwise the GUI's holder.
+     */
+    private void topInventory(InventoryHolder holder) {
+        InventoryView view = mock(InventoryView.class);
+        Inventory inventory = mock(Inventory.class);
+        when(player.getOpenInventory()).thenReturn(view);
+        when(view.getTopInventory()).thenReturn(inventory);
+        when(inventory.getHolder()).thenReturn(holder);
     }
 
     private TeleportNpcListener listener(NpcDefinitionRepository repository, NpcGuiSettings settings) {

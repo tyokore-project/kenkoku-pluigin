@@ -22,9 +22,15 @@ class PluginArtifactTest {
         try (var source = new InputStreamReader(getClass().getResourceAsStream("/plugin.yml"), StandardCharsets.UTF_8)) {
             yaml.load(source);
         }
-        assertTrue(yaml.getConfigurationSection("commands").getKeys(false).containsAll(List.of(
-                "ptp", "pts", "ptlist", "kbalance", "npcspawn", "npcupdate", "kgive", "kembed",
-                "kcountry", "knationality", "countryupdate", "krole")));
+        var commands = yaml.getConfigurationSection("commands");
+        assertTrue(commands.getKeys(false).containsAll(List.of(
+                "ptp", "pts", "ptlist", "kbalance", "npcspawn", "npcupdate", "kitem", "kembed",
+                "kcountry", "knationality", "krole")));
+        for (String removed : List.of("kgive", "ksystemitem", "countryupdate")) {
+            assertFalse(commands.contains(removed), removed);
+        }
+        assertEquals("kenkoku.item.admin", yaml.getString("commands.kitem.permission"));
+        assertEquals("kenkoku.country.admin", yaml.getString("commands.kcountry.permission"));
     }
 
     @Test void shadedJarContainsRuntimeDependenciesButNotProvidedOrTestOnes() throws Exception {

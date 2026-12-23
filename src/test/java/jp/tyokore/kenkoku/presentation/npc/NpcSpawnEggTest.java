@@ -70,18 +70,22 @@ class NpcSpawnEggTest {
     }
 
     @Test void readsTheNpcIdFromTheEggItem() {
-        ItemStack item = mock(ItemStack.class);
-        ItemMeta meta = mock(ItemMeta.class);
-        PersistentDataContainer data = mock(PersistentDataContainer.class);
-        when(item.getType()).thenReturn(Material.VILLAGER_SPAWN_EGG);
-        when(item.hasItemMeta()).thenReturn(true);
-        when(item.getItemMeta()).thenReturn(meta);
-        when(meta.getPersistentDataContainer()).thenReturn(data);
-        when(data.get(NpcSpawnEggListener.NPC_ID_KEY, PersistentDataType.INTEGER)).thenReturn(9);
-
-        assertEquals(9, NpcSpawnEggListener.npcId(item));
+        assertEquals(9, NpcSpawnEggListener.npcId(npcEgg(Material.VILLAGER_SPAWN_EGG, "npc_spawn_egg", 9)));
         assertNull(NpcSpawnEggListener.npcId(null));
         assertNull(NpcSpawnEggListener.npcId(mock(ItemStack.class)));
+    }
+
+    @Test void readsTheNpcIdWhateverTheMaterial() {
+        assertEquals(9, NpcSpawnEggListener.npcId(npcEgg(Material.PAPER, "npc_spawn_egg", 9)));
+    }
+
+    @Test void readsLegacyEggsThatOnlyCarryTheNpcId() {
+        assertEquals(9, NpcSpawnEggListener.npcId(npcEgg(Material.VILLAGER_SPAWN_EGG, null, 9)));
+    }
+
+    @Test void ignoresItemsCarryingAnotherIdentifier() {
+        assertNull(NpcSpawnEggListener.npcId(npcEgg(Material.VILLAGER_SPAWN_EGG, "wallet", 9)));
+        assertNull(NpcSpawnEggListener.npcId(npcEgg(Material.VILLAGER_SPAWN_EGG, "npc_spawn_egg", null)));
     }
 
     @Test void consumesTheEggInSurvivalButNotInCreative() throws Exception {
@@ -110,15 +114,26 @@ class NpcSpawnEggTest {
     }
 
     private ItemStack egg() {
+        ItemStack item = npcEgg(Material.VILLAGER_SPAWN_EGG, "npc_spawn_egg", 7);
+        when(item.getAmount()).thenReturn(2);
+        return item;
+    }
+
+    private ItemStack npcEgg(Material material, String identifier, Integer npcId) {
         ItemStack item = mock(ItemStack.class);
         ItemMeta meta = mock(ItemMeta.class);
         PersistentDataContainer data = mock(PersistentDataContainer.class);
-        when(item.getType()).thenReturn(Material.VILLAGER_SPAWN_EGG);
-        when(item.hasItemMeta()).thenReturn(true);
-        when(item.getItemMeta()).thenReturn(meta);
-        when(meta.getPersistentDataContainer()).thenReturn(data);
-        when(data.get(NpcSpawnEggListener.NPC_ID_KEY, PersistentDataType.INTEGER)).thenReturn(7);
-        when(item.getAmount()).thenReturn(2);
+        when(item.getType()).thenReturn(material);
+        when(item.hasItemMeta()).thenReturn(npcId != null);
+        if (npcId != null) {
+            when(item.getItemMeta()).thenReturn(meta);
+            when(meta.getPersistentDataContainer()).thenReturn(data);
+            when(data.get(NpcSpawnEggListener.NPC_ID_KEY, PersistentDataType.INTEGER)).thenReturn(npcId);
+            if (identifier != null) {
+                when(data.get(jp.tyokore.kenkoku.infrastructure.item.ItemIdentity.KEY,
+                        PersistentDataType.STRING)).thenReturn(identifier);
+            }
+        }
         return item;
     }
 

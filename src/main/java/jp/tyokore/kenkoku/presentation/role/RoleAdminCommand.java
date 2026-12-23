@@ -3,9 +3,17 @@ package jp.tyokore.kenkoku.presentation.role;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.OptionalInt;
+import java.util.UUID;
 import java.util.function.Supplier;
 import jp.tyokore.kenkoku.application.role.RoleService;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
+import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
 import jp.tyokore.kenkoku.presentation.command.PlayerTargets;
 import org.bukkit.Bukkit;
@@ -15,37 +23,49 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
-/** Operator management of player roles: /krole list|assign|remove|reload. */
+/** Operator management of player roles: /krole list [country]|assign|remove|reload. */
 public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
     public static final String PERMISSION = "kenkoku.role.admin";
     private static final List<String> SUBCOMMANDS = List.of("list", "assign", "remove", "reload");
     private static final String USAGE =
-            "使い方: /krole list | /krole assign <プレイヤー> <役職> | /krole remove <プレイヤー> <役職> | /krole reload";
+            "使い方: /krole list [国名] | /krole assign <プレイヤー> <役職> | /krole remove <プレイヤー> <役職> | /krole reload";
 
     private final RoleService service;
     private final RolePermissionApplier applier;
     private final Supplier<Collection<Player>> onlinePlayers;
     private final Supplier<Boolean> reload;
+    private final NationalityRepository nationalities;
+    private final CountryRepository countries;
 
     public RoleAdminCommand(RoleService service, RolePermissionApplier applier,
-                             Supplier<Collection<Player>> onlinePlayers, Supplier<Boolean> reload) {
+                             Supplier<Collection<Player>> onlinePlayers, Supplier<Boolean> reload,
+                             NationalityRepository nationalities, CountryRepository countries) {
         this.service = java.util.Objects.requireNonNull(service);
         this.applier = java.util.Objects.requireNonNull(applier);
         this.onlinePlayers = java.util.Objects.requireNonNull(onlinePlayers);
         this.reload = java.util.Objects.requireNonNull(reload);
+        this.nationalities = java.util.Objects.requireNonNull(nationalities);
+        this.countries = java.util.Objects.requireNonNull(countries);
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(PERMISSION)) return List.of();
-        return switch (args.length) {
-            case 1 -> CommandCompletions.filter(SUBCOMMANDS, args[0]);
-            case 2 -> (args[0].equals("assign") || args[0].equals("remove"))
-                    ? CommandCompletions.players(onlinePlayerNames(), args[1]) : List.of();
-            case 3 -> (args[0].equals("assign") || args[0].equals("remove"))
-                    ? CommandCompletions.filter(roleIds(), args[2]) : List.of();
-            default -> List.of();
-        };
+        try {
+            return switch (args.length) {
+                case 1 -> CommandCompletions.filter(SUBCOMMANDS, args[0]);
+                case 2 -> switch (args[0]) {
+                    case "assign", "remove" -> CommandCompletions.players(onlinePlayerNames(), args[1]);
+                    case "list" -> CommandCompletions.filter(countryNames(), args[1]);
+                    default -> List.of();
+                };
+                case 3 -> (args[0].equals("assign") || args[0].equals("remove"))
+                        ? CommandCompletions.filter(roleIds(), args[2]) : List.of();
+                default -> List.of();
+            };
+        } catch (SQLException e) {
+            return List.of();
+        }
     }
 
     private List<String> roleIds() {
@@ -59,6 +79,12 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
         return names;
     }
 
+    private List<String> countryNames() throws SQLException {
+        var names = new LinkedHashSet<String>();
+        for (var country : countries.all()) names.add(country.name());
+        return new ArrayList<>(names);
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(PERMISSION)) {
@@ -69,8 +95,8 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
             if (args.length == 0) throw new IllegalArgumentException();
             switch (args[0]) {
                 case "list" -> {
-                    if (args.length != 1) throw new IllegalArgumentException();
-                    list(sender);
+                    if (args.length > 2) throw new IllegalArgumentException();
+                    list(sender, args.length == 2 ? args[1] : null);
                 }
                 case "assign", "remove" -> {
                     if (args.length != 3) throw new IllegalArgumentException();
@@ -103,29 +129,51 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
-    private static String displayName(Player online, java.util.UUID id) {
+    private static String displayName(Player online, UUID id) {
         if (online != null) return online.getName();
         var offline = Bukkit.getOfflinePlayer(id);
-        return offline != null && offline.getName() != null ? offline.getName() : id.toString();
+        var name = offline == null ? null : offline.getName();
+        return name != null ? name : id.toString();
     }
 
-    private void list(CommandSender sender) {
+    /**
+     * All stored assignments (offline holders included), optionally limited to one country name.
+     * Roles that no longer have a definition are still listed, marked as undefined.
+     */
+    private void list(CommandSender sender, String countryFilter) {
         var definitions = service.definitions();
-        if (definitions.isEmpty()) {
-            sender.sendMessage("§c役職が登録されていません。");
-            return;
-        }
-        var holdersByRole = new java.util.LinkedHashMap<String, List<String>>();
+        var holdersByRole = new LinkedHashMap<String, List<String>>();
         for (String roleId : definitions.keySet()) holdersByRole.put(roleId, new ArrayList<>());
+        boolean hasAssignments = false;
         try {
-            for (Player player : onlinePlayers.get()) {
-                for (String roleId : service.rolesOf(player.getUniqueId())) {
-                    var holders = holdersByRole.get(roleId);
-                    if (holders != null) holders.add(player.getName());
+            var countryNames = new HashMap<Integer, String>();
+            for (var country : countries.all()) countryNames.put(country.id(), country.name());
+            if (countryFilter != null && !countryNames.containsValue(countryFilter)) {
+                sender.sendMessage("§c存在しない国名です: " + countryFilter);
+                return;
+            }
+            var names = new HashMap<UUID, String>();
+            var countryIds = new HashMap<UUID, OptionalInt>();
+            for (var assignment : service.allAssignments()) {
+                hasAssignments = true;
+                var countryId = countryIds.get(assignment.player());
+                if (countryId == null) {
+                    countryId = nationalities.countryOf(assignment.player());
+                    countryIds.put(assignment.player(), countryId);
                 }
+                String countryName = countryId.isPresent() ? countryNames.get(countryId.getAsInt()) : null;
+                if (countryFilter != null && !countryFilter.equals(countryName)) continue;
+                String nationality = countryId.isEmpty() ? "無所属"
+                        : countryName != null ? countryName : "国#" + countryId.getAsInt();
+                holdersByRole.computeIfAbsent(assignment.roleId(), key -> new ArrayList<>())
+                        .add(playerName(assignment.player(), names) + " (" + nationality + ")");
             }
         } catch (SQLException e) {
             sender.sendMessage("§c役職の読込に失敗しました。");
+            return;
+        }
+        if (definitions.isEmpty() && !hasAssignments) {
+            sender.sendMessage("§c役職が登録されていません。");
             return;
         }
         for (var definition : definitions.values()) {
@@ -133,5 +181,15 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage("§e" + definition.id() + " (" + definition.name() + "): "
                     + (holders.isEmpty() ? "なし" : String.join(", ", holders)));
         }
+        var undefinedIds = new java.util.TreeSet<>(holdersByRole.keySet());
+        undefinedIds.removeAll(definitions.keySet());
+        for (String roleId : undefinedIds) {
+            sender.sendMessage("§e" + roleId + " (定義なし): " + String.join(", ", holdersByRole.get(roleId)));
+        }
+    }
+
+    /** Resolves each UUID at most once per command run; offline names come from the server profile. */
+    private static String playerName(UUID id, Map<UUID, String> cache) {
+        return cache.computeIfAbsent(id, key -> displayName(Bukkit.getPlayer(key), key));
     }
 }

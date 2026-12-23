@@ -4,8 +4,12 @@ import java.nio.file.Path;
 import java.util.Objects;
 import org.bukkit.configuration.ConfigurationSection;
 
-/** Role settings: definition directory (master data) and whether permissions are applied. */
-public record RoleSettings(Path directory, boolean applyPermissions) {
+/**
+ * Role settings: definition directory (master data), the explicitly configured
+ * legacy file ({@code roles.file}, null when {@code roles.directory} is used)
+ * and whether permissions are applied.
+ */
+public record RoleSettings(Path directory, Path legacyFile, boolean applyPermissions) {
     public RoleSettings {
         Objects.requireNonNull(directory, "directory");
         if (directory.toString().isBlank()) throw new IllegalArgumentException("roles.directory must be non-blank");
@@ -17,6 +21,7 @@ public record RoleSettings(Path directory, boolean applyPermissions) {
         // Ignore the default from the bundled config.yml: an old file only sets roles.file.
         String directory = config.contains("roles.directory", true)
                 ? config.getString("roles.directory") : null;
+        Path legacyFile = null;
         if (directory == null) {
             // Backward compatibility: the old single-file setting names a file inside the role directory.
             String file = config.getString("roles.file");
@@ -25,11 +30,14 @@ public record RoleSettings(Path directory, boolean applyPermissions) {
             } else {
                 Path parent = Path.of(file).getParent();
                 directory = parent == null ? "." : parent.toString();
+                // Explicitly read this file even when its extension is not .conf.
+                legacyFile = dataFolder.resolve(file);
             }
         }
         if (directory.isBlank()) {
             throw new IllegalArgumentException("roles.directory must be non-blank");
         }
-        return new RoleSettings(dataFolder.resolve(directory), config.getBoolean("roles.apply-permissions", true));
+        return new RoleSettings(dataFolder.resolve(directory), legacyFile,
+                config.getBoolean("roles.apply-permissions", true));
     }
 }

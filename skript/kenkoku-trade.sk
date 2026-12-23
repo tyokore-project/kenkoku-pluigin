@@ -24,13 +24,55 @@ function openTradeMenu(p: player, npc: number, entity: text):
     set {_i} to 1
     loop {_rows::*}:
         set {_parts::*} to loop-value split at "|"
-        set slot ({_i} - 1) of {_menu} to paper named "&b%{_parts::2}%" with lore "&7種別: %{_parts::3}%" and "&7支払い: %{_parts::4}%" and "&7受取: %{_parts::5}%" and "&7上限: %{_parts::6}%" and "&aクリックで取引"
+        set {_item} to kenkoku item {_parts::7}
+        if {_item} is not set:
+            set {_item} to paper
+        set name of {_item} to "&b%{_parts::2}%"
+        set lore of {_item} to "&7種別: %{_parts::3}%" and "&7支払い: %{_parts::4}%" and "&7受取: %{_parts::5}%" and "&7上限: %{_parts::6}%" and "&aクリックで回数選択"
+        set slot ({_i} - 1) of {_menu} to {_item}
         set {kenkoku.trade::%{_u}%::offer::%{_i}%} to {_parts::1} parsed as integer
         add 1 to {_i}
         if {_i} > 45:
             exit loop
     set {kenkoku.trade::%{_u}%::npc} to {_npc}
     set {kenkoku.trade::%{_u}%::entity} to {_entity}
+    set {kenkoku.trade::%{_u}%::screen} to "list"
+    set {kenkoku.trade::%{_u}%::menu} to {_menu}
+    open {_menu} to {_p}
+
+# 回数選択。取引の内容は開くたびに引き直し、上限などの表示を最新にする。
+function openCountMenu(p: player, npc: number, trade: number, entity: text):
+    set {_u} to uuid of {_p}
+    set {_row} to ""
+    loop trade entries of npc {_npc}:
+        set {_candidate::*} to loop-value split at "|"
+        if {_candidate::1} parsed as integer is {_trade}:
+            set {_row} to loop-value
+            exit loop
+    if {_row} is "":
+        send "&eこの取引は表示できなくなりました。" to {_p}
+        openTradeMenu({_p}, {_npc}, {_entity})
+        stop
+    set {_parts::*} to {_row} split at "|"
+    set {_menu} to a new chest inventory with 3 rows named "取引回数 ｜ %{_parts::2}%"
+    set {_item} to kenkoku item {_parts::7}
+    if {_item} is not set:
+        set {_item} to paper
+    set name of {_item} to "&b%{_parts::2}%"
+    set lore of {_item} to "&7種別: %{_parts::3}%" and "&7支払い（1回）: %{_parts::4}%" and "&7受取（1回）: %{_parts::5}%" and "&7回数上限: %{_parts::6}%" and "&7選んだ回数だけまとめて取引します。"
+    set slot 4 of {_menu} to {_item}
+    delete {kenkoku.trade::%{_u}%::count::*}
+    set {_counts::*} to 1, 8, 16, 32 and 64
+    set {_slot} to 10
+    loop {_counts::*}:
+        set slot {_slot} of {_menu} to paper named "&e%loop-value%回" with lore "&7%loop-value%回 まとめて取引する"
+        set {kenkoku.trade::%{_u}%::count::%{_slot}%} to loop-value
+        add 1 to {_slot}
+    set slot 22 of {_menu} to arrow named "&e戻る"
+    set {kenkoku.trade::%{_u}%::selected} to {_trade}
+    set {kenkoku.trade::%{_u}%::npc} to {_npc}
+    set {kenkoku.trade::%{_u}%::entity} to {_entity}
+    set {kenkoku.trade::%{_u}%::screen} to "count"
     set {kenkoku.trade::%{_u}%::menu} to {_menu}
     open {_menu} to {_p}
 
@@ -42,20 +84,59 @@ on inventory click:
     cancel event
     clicked inventory is {_menu}
     click type is left mouse button or right mouse button
-    set {_key} to (index of event-slot) + 1
+    # 前のクリックの決済が終わるまでは受け付けない（連打防止）。
+    # busy には処理中のメニューを入れ、閉じて開き直した別の取引と区別する。
+    {kenkoku.trade::%{_u}%::busy} is not set
+    set {_slot} to index of event-slot
+    # 回数選択画面。
+    if {kenkoku.trade::%{_u}%::screen} is "count":
+        if {_slot} is 22:
+            set {kenkoku.trade::%{_u}%::busy} to {_menu}
+            wait 1 tick
+            if {kenkoku.trade::%{_u}%::menu} is {_menu}:
+                if player is online:
+                    openTradeMenu(player, {kenkoku.trade::%{_u}%::npc}, {kenkoku.trade::%{_u}%::entity})
+            if {kenkoku.trade::%{_u}%::busy} is {_menu}:
+                delete {kenkoku.trade::%{_u}%::busy}
+            stop
+        set {_count} to {kenkoku.trade::%{_u}%::count::%{_slot}%}
+        {_count} is set
+        set {_trade} to {kenkoku.trade::%{_u}%::selected}
+        set {_npc} to {kenkoku.trade::%{_u}%::npc}
+        set {_entity} to {kenkoku.trade::%{_u}%::entity}
+        set {kenkoku.trade::%{_u}%::busy} to {_menu}
+        # イベント処理中に決済しないよう、1 tick 待ってから実行する。
+        wait 1 tick
+        # 1回ごとに決済・回数制限・残高チェックがプラグイン側で働く。
+        # 失敗したらそこで止め、同じ取引を繰り返さない。
+        loop {_count} times:
+            if {kenkoku.trade::%{_u}%::menu} is not {_menu}:
+                exit loop
+            if player is not online:
+                exit loop
+            kenkoku execute trade {_trade} at npc {_npc} with entity {_entity} for player
+            if last trade result of player is not "SUCCESS":
+                exit loop
+            wait 1 tick
+        # 待機中に閉じて開き直し、新しい取引が busy を立てていたら消さない。
+        if {kenkoku.trade::%{_u}%::busy} is {_menu}:
+            delete {kenkoku.trade::%{_u}%::busy}
+        # 画面がそのままなら回数選択を最新の内容で開き直す。
+        if player is online:
+            if {kenkoku.trade::%{_u}%::menu} is {_menu}:
+                openCountMenu(player, {_npc}, {_trade}, {_entity})
+        stop
+    # 一覧画面。取引はすぐ実行せず、回数選択を開く。
+    set {_key} to {_slot} + 1
     set {_trade} to {kenkoku.trade::%{_u}%::offer::%{_key}%}
     {_trade} is set
-    set {_npc} to {kenkoku.trade::%{_u}%::npc}
-    set {_entity} to {kenkoku.trade::%{_u}%::entity}
-    # イベント処理中に決済しないよう、1 tick 待ってから実行する。
+    set {kenkoku.trade::%{_u}%::busy} to {_menu}
     wait 1 tick
-    {kenkoku.trade::%{_u}%::menu} is {_menu}
-    player is online
-    kenkoku execute trade {_trade} at npc {_npc} with entity {_entity} for player
-    wait 1 tick
-    {kenkoku.trade::%{_u}%::menu} is {_menu}
-    player is online
-    openTradeMenu(player, {_npc}, {_entity})
+    if {kenkoku.trade::%{_u}%::menu} is {_menu}:
+        if player is online:
+            openCountMenu(player, {kenkoku.trade::%{_u}%::npc}, {_trade}, {kenkoku.trade::%{_u}%::entity})
+    if {kenkoku.trade::%{_u}%::busy} is {_menu}:
+        delete {kenkoku.trade::%{_u}%::busy}
 
 on inventory drag:
     event-inventory is {kenkoku.trade::%uuid of player%::menu}

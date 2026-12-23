@@ -48,7 +48,7 @@ public final class TradeEntriesExpression extends SimpleExpression<String> {
             if (trade == null) continue;
             rows.add(offer.tradeId() + "|" + trade.title().replace("|", "/") + "|" + type(trade.type()) + "|"
                     + cost(trade.costs(), currency) + "|" + reward(trade, currency) + "|"
-                    + (trade.limit() == null ? "-" : trade.limit()));
+                    + (trade.limit() == null ? "-" : trade.limit()) + "|" + offer.viewItemId());
         }
         return rows.toArray(String[]::new);
     }

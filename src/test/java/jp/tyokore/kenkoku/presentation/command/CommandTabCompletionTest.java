@@ -13,7 +13,6 @@ import jp.tyokore.kenkoku.application.point.PointListService;
 import jp.tyokore.kenkoku.application.point.TeleportService;
 import jp.tyokore.kenkoku.domain.item.OriginalItemDefinitions;
 import jp.tyokore.kenkoku.domain.point.TeleportPoint;
-import jp.tyokore.kenkoku.infrastructure.country.CountryDefinitionWriter;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
 import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
@@ -32,6 +31,7 @@ import jp.tyokore.kenkoku.presentation.country.CountryUpdateCommand;
 import jp.tyokore.kenkoku.presentation.country.NationalityAdminCommand;
 import jp.tyokore.kenkoku.presentation.currency.BalanceAdminCommand;
 import jp.tyokore.kenkoku.presentation.item.EmbeddedCommandCommand;
+import jp.tyokore.kenkoku.presentation.item.KItemCommand;
 import jp.tyokore.kenkoku.presentation.item.OriginalItemGiveCommand;
 import jp.tyokore.kenkoku.presentation.npc.KUpdateCommand;
 import jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand;
@@ -98,9 +98,9 @@ class CommandTabCompletionTest {
     @Test void countryCompletesSubcommandsCountryIdsKingAndPlayerUuid() throws Exception {
         var countries = mock(CountryRepository.class);
         when(countries.all()).thenReturn(List.of(new Country(1, "Alpha", List.of()), new Country(2, "Beta", List.of())));
-        var command = new CountryAdminCommand(countries, mock(CountryService.class));
+        var command = new CountryAdminCommand(countries, mock(CountryService.class), mock(CountryUpdateCommand.class));
         try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
-            assertEquals(List.of("create", "rename", "delete", "king", "item", "manage"),
+            assertEquals(List.of("create", "rename", "delete", "king", "item", "manage", "import", "export"),
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {""}));
             assertEquals(List.of("Alice", "@p", "@s"),
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {"item", ""}));
@@ -131,17 +131,6 @@ class CommandTabCompletionTest {
                     command.onTabComplete(permitted(), null, "knationality", new String[] {"set", "Alice", ""}));
             assertTrue(command.onTabComplete(denied(), null, "knationality", new String[] {""}).isEmpty());
         }
-    }
-
-    @Test void countryUpdateCompletesImportExport() {
-        var command = new CountryUpdateCommand(mock(NpcReloadService.class), mock(CountryRepository.class),
-                mock(CountryDefinitionWriter.class), Path.of("."), "hocon");
-        assertEquals(List.of("import", "export"),
-                command.onTabComplete(permitted(), null, "countryupdate", new String[] {""}));
-        assertEquals(List.of("import"),
-                command.onTabComplete(permitted(), null, "countryupdate", new String[] {"im"}));
-        assertTrue(command.onTabComplete(denied(), null, "countryupdate", new String[] {""}).isEmpty());
-        assertTrue(command.onTabComplete(permitted(), null, "countryupdate", new String[] {"import", ""}).isEmpty());
     }
 
     @Test void npcSpawnCompletesModesAndNpcIds() throws Exception {
@@ -206,7 +195,7 @@ class CommandTabCompletionTest {
         var countries = mock(jp.tyokore.kenkoku.infrastructure.country.CountryRepository.class);
         when(countries.all()).thenReturn(List.of(new jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country(
                 5, "建国", List.of())));
-        var command = new PtsCommand(points, countries);
+        var command = new PtsCommand(points, countries, () -> { });
         var sender = mock(Player.class);
         when(sender.hasPermission(anyString())).thenReturn(true);
         assertEquals(List.of("remove", "spawn"),
@@ -238,18 +227,21 @@ class CommandTabCompletionTest {
         assertTrue(command.onTabComplete(mock(CommandSender.class), null, "ptlist", new String[] {""}).isEmpty());
     }
 
-    @Test void kgiveCompletesPlayerSelfAndItemIdentifiers() throws Exception {
+    @Test void kitemCompletesGivePlayerAndItemIdentifiers() throws Exception {
         var items = mock(OriginalItemRepository.class);
         when(items.all()).thenReturn(new OriginalItemDefinitions(List.of(
                 new OriginalItemDefinitions.Definition(1, "apple_item", "minecraft:apple", "Apple",
                         List.of(), Map.of(), List.of()))));
-        var command = new OriginalItemGiveCommand(items, mock(OriginalItemFactory.class));
+        var command = new KItemCommand(new OriginalItemGiveCommand(items, mock(OriginalItemFactory.class)),
+                mock(jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory.class));
         try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
+            assertEquals(List.of("give"),
+                    command.onTabComplete(permitted(), null, "kitem", new String[] {""}));
             assertEquals(List.of("Alice", "@p", "@s"),
-                    command.onTabComplete(permitted(), null, "kgive", new String[] {""}));
-            assertEquals(List.of("apple_item"),
-                    command.onTabComplete(permitted(), null, "kgive", new String[] {"Alice", ""}));
-            assertTrue(command.onTabComplete(denied(), null, "kgive", new String[] {""}).isEmpty());
+                    command.onTabComplete(permitted(), null, "kitem", new String[] {"give", ""}));
+            assertEquals(List.of("apple_item", "wallet", "banknote", "spawn_egg", "country_invitation"),
+                    command.onTabComplete(permitted(), null, "kitem", new String[] {"give", "Alice", ""}));
+            assertTrue(command.onTabComplete(denied(), null, "kitem", new String[] {""}).isEmpty());
         }
     }
 

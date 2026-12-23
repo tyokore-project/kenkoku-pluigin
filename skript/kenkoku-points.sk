@@ -66,6 +66,12 @@ command /kenkoku-points [<text>]:
         set {kenkoku.points::%{_u}%::menu} to {_menu}
         set {kenkoku.points::%{_u}%::rows::*} to {_rows::*}
         set {kenkoku.points::%{_u}%::page} to 0
+        set {kenkoku.points::%{_u}%::radius} to {_radius}
+        # 表示中のクリック先がずれないよう、開いた時点の ID 順を固定する。
+        loop {_rows::*}:
+            set {_parts::*} to loop-value split at "|"
+            add {_parts::1} to {_ids::*}
+        set {kenkoku.points::%{_u}%::ids::*} to {_ids::*}
 
 on inventory drag:
     event-inventory is {kenkoku.points::%uuid of player%::menu}
@@ -95,7 +101,10 @@ on inventory click:
     {_id} is set
     # 連打を止め、クリック処理が終わってから画面を閉じる。
     delete {kenkoku.points::%{_u}%::page}
+    # 再描画と競合しないよう、待機中は定期更新を止める。
+    set {kenkoku.points::%{_u}%::busy} to true
     wait 1 tick
+    delete {kenkoku.points::%{_u}%::busy}
     {kenkoku.points::%{_u}%::menu} is {_menu}
     close player's inventory
     teleport player to point {_id}
@@ -103,6 +112,36 @@ on inventory click:
 on inventory close:
     event-inventory is {kenkoku.points::%uuid of player%::menu}
     delete {kenkoku.points::%uuid of player%::*}
+
+# メニューを開いている間だけ、料金やポイントの変化を反映する。
+# 並びは開いた時点の ID 順のまま、同じスロットの表示だけを更新する。
+every 1 second:
+    loop all players:
+        set {_u} to uuid of loop-player
+        if {kenkoku.points::%{_u}%::menu} is set:
+            if {kenkoku.points::%{_u}%::busy} is not true:
+                if loop-player's current inventory is {kenkoku.points::%{_u}%::menu}:
+                    redrawPoints(loop-player)
+
+# イベント内の二重ループを避けるため、再描画は関数に分ける。
+function redrawPoints(p: player):
+    set {_u} to uuid of {_p}
+    delete {_byId::*}
+    loop nearby point entries of {_p} within {kenkoku.points::%{_u}%::radius} blocks:
+        set {_parts::*} to loop-value split at "|"
+        set {_byId::%{_parts::1}%} to loop-value
+    delete {_rows::*}
+    set {_i} to 0
+    loop {kenkoku.points::%{_u}%::ids::*}:
+        add 1 to {_i}
+        set {_row} to {_byId::%loop-value%}
+        # 消えた ID はスロットを残す。クリック時に再検証される。
+        if {_row} is not set:
+            set {_row} to {kenkoku.points::%{_u}%::rows::%{_i}%}
+        add {_row} to {_rows::*}
+    delete {kenkoku.points::%{_u}%::rows::*}
+    set {kenkoku.points::%{_u}%::rows::*} to {_rows::*}
+    kenkokuPointPage({kenkoku.points::%{_u}%::menu}, {_rows::*}, {kenkoku.points::%{_u}%::page})
 
 on load:
     delete {kenkoku.points::*}

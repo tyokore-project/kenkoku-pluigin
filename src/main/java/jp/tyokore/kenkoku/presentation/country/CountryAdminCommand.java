@@ -3,6 +3,7 @@ package jp.tyokore.kenkoku.presentation.country;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import jp.tyokore.kenkoku.application.country.CountryService;
 import jp.tyokore.kenkoku.infrastructure.country.CountryManagementItem;
@@ -22,10 +23,12 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
 
     private final CountryRepository countries;
     private final CountryService service;
+    private final CountryUpdateCommand update;
 
-    public CountryAdminCommand(CountryRepository countries, CountryService service) {
+    public CountryAdminCommand(CountryRepository countries, CountryService service, CountryUpdateCommand update) {
         this.countries = countries;
         this.service = service;
+        this.update = update;
     }
 
     @Override
@@ -33,7 +36,7 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
         if (!sender.hasPermission(PERMISSION)) return List.of();
         try {
             return switch (args.length) {
-                case 1 -> CommandCompletions.filter(List.of("create", "rename", "delete", "king", "item", "manage"), args[0]);
+                case 1 -> CommandCompletions.filter(List.of("create", "rename", "delete", "king", "item", "manage", "import", "export"), args[0]);
                 case 2 -> args[0].equals("king")
                         ? CommandCompletions.filter(List.of("add", "remove"), args[1])
                         : args[0].equals("item") ? CommandCompletions.onlinePlayers(args[1])
@@ -61,7 +64,8 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
         }
         try {
             if (args.length == 0) throw new IllegalArgumentException();
-            switch (args[0]) {
+            String action = args[0].toLowerCase(Locale.ROOT);
+            switch (action) {
                 case "create" -> {
                     if (args.length != 3) throw new IllegalArgumentException();
                     countries.save(new Country(Integer.parseInt(args[1]), args[2], List.of()));
@@ -118,6 +122,11 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
                     player.performCommand(CountryManagementListener.KING_COMMAND);
                     return true;
                 }
+                case "import", "export" -> {
+                    if (args.length != 1) throw new IllegalArgumentException();
+                    update.run(sender, action);
+                    return true;
+                }
                 default -> throw new IllegalArgumentException();
             }
             sender.sendMessage("§a国を更新しました。");
@@ -125,7 +134,7 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
             sender.sendMessage("§cID は整数で指定してください。");
         } catch (IllegalArgumentException e) {
             sender.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /kcountry <create|rename|delete> <ID> [名前] | /kcountry king <add|remove> <ID> <プレイヤー> | /kcountry item [プレイヤー] | /kcountry manage"
+                    ? "使い方: /kcountry <create|rename|delete> <ID> [名前] | /kcountry king <add|remove> <ID> <プレイヤー> | /kcountry item [プレイヤー] | /kcountry manage | /kcountry import|export"
                     : e.getMessage()));
         } catch (SQLException e) {
             sender.sendMessage("§c国の保存に失敗しました。");

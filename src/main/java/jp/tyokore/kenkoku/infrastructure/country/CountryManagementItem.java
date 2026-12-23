@@ -30,6 +30,6 @@ public final class CountryManagementItem {
     }
 
     public static boolean isManagementItem(ItemStack item) {
-        return item != null && item.getType() == MATERIAL && IDENTIFIER.equals(ItemIdentity.get(item));
+        return IDENTIFIER.equals(ItemIdentity.get(item));
     }
 }

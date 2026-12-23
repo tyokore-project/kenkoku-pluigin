@@ -43,6 +43,7 @@ import jp.tyokore.kenkoku.presentation.point.PointMerchantListener;
 import jp.tyokore.kenkoku.presentation.point.PointSelection;
 import jp.tyokore.kenkoku.presentation.item.OriginalItemGiveCommand;
 import jp.tyokore.kenkoku.presentation.item.EmbeddedCommandCommand;
+import jp.tyokore.kenkoku.presentation.item.KItemCommand;
 import jp.tyokore.kenkoku.presentation.npc.NpcTradeListener;
 import jp.tyokore.kenkoku.presentation.trade.MerchantTradeListener;
 import jp.tyokore.kenkoku.presentation.trade.TradeTicketListener;
@@ -69,7 +70,9 @@ import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.country.CountryInvitationRepository;
 import jp.tyokore.kenkoku.application.country.CountryInvitationService;
 import jp.tyokore.kenkoku.presentation.country.CountryManagementListener;
+import jp.tyokore.kenkoku.presentation.country.CountryInvitationListener;
 import jp.tyokore.kenkoku.presentation.country.skript.CountrySkript;
+import jp.tyokore.kenkoku.presentation.item.skript.ItemExpression;
 import jp.tyokore.kenkoku.presentation.trade.skript.TradeSkript;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor;
 import jp.tyokore.kenkoku.infrastructure.item.EmbeddedCommandEditor.EmbeddedCommand;
@@ -114,11 +117,10 @@ public class KenkokuPlugin extends JavaPlugin {
             PluginCommand npcspawn = Objects.requireNonNull(getCommand("npcspawn"), "Missing command in plugin.yml: npcspawn");
             PluginCommand npcupdate = Objects.requireNonNull(getCommand("npcupdate"), "Missing command in plugin.yml: npcupdate");
             PluginCommand kupdate = Objects.requireNonNull(getCommand("kupdate"), "Missing command in plugin.yml: kupdate");
-            PluginCommand kgive = Objects.requireNonNull(getCommand("kgive"), "Missing command in plugin.yml: kgive");
+            PluginCommand kitem = Objects.requireNonNull(getCommand("kitem"), "Missing command in plugin.yml: kitem");
             PluginCommand kembed = Objects.requireNonNull(getCommand("kembed"), "Missing command in plugin.yml: kembed");
             PluginCommand kcountry = Objects.requireNonNull(getCommand("kcountry"), "Missing command in plugin.yml: kcountry");
             PluginCommand knationality = Objects.requireNonNull(getCommand("knationality"), "Missing command in plugin.yml: knationality");
-            PluginCommand countryupdate = Objects.requireNonNull(getCommand("countryupdate"), "Missing command in plugin.yml: countryupdate");
             PluginCommand ptlist = Objects.requireNonNull(getCommand("ptlist"), "Missing command in plugin.yml: ptlist");
             PluginCommand krecovery = Objects.requireNonNull(getCommand("krecovery"), "Missing command in plugin.yml: krecovery");
             PluginCommand krole = Objects.requireNonNull(getCommand("krole"), "Missing command in plugin.yml: krole");
@@ -177,9 +179,11 @@ public class KenkokuPlugin extends JavaPlugin {
                     new NpcRefreshLoader(getServer()::getWorld), npcReload,
                     () -> List.copyOf(getServer().getOnlinePlayers()));
             var itemFactory = new OriginalItemFactory();
-            var kgiveCommand = new OriginalItemGiveCommand(itemRepository, itemFactory);
-            kgive.setExecutor(kgiveCommand);
-            kgive.setTabCompleter(kgiveCommand);
+            var banknoteFactory = new BanknoteFactory(currencySettings);
+            var kitemCommand = new KItemCommand(
+                    new OriginalItemGiveCommand(itemRepository, itemFactory), banknoteFactory);
+            kitem.setExecutor(kitemCommand);
+            kitem.setTabCompleter(kitemCommand);
             var tradeDispatcher = new TradeEventDispatcher(
                     new StoredTradeProcessor(npcDefinitions, itemRepository, itemFactory, new TradeService(balances)),
                     getServer().getPluginManager(), getLogger(), tradeRecovery);
@@ -194,12 +198,6 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(merchantTrades, this);
             getServer().getPluginManager().registerEvents(new NpcInteractionListener(TradeTicket::create), this);
             getServer().getPluginManager().registerEvents(new TradeTicketListener(), this);
-            var banknoteFactory = new BanknoteFactory(currencySettings);
-            PluginCommand ksystemitem = Objects.requireNonNull(getCommand("ksystemitem"),
-                    "Missing command in plugin.yml: ksystemitem");
-            var systemItemCommand = new jp.tyokore.kenkoku.presentation.item.SystemItemCommand(banknoteFactory);
-            ksystemitem.setExecutor(systemItemCommand);
-            ksystemitem.setTabCompleter(systemItemCommand);
             var walletUse = new WalletUseListener(new WalletService(balances, banknoteFactory, banknoteRecovery, getLogger()));
             getServer().getPluginManager().registerEvents(walletUse, this);
             getServer().getPluginManager().registerEvents(
@@ -237,12 +235,18 @@ public class KenkokuPlugin extends JavaPlugin {
                     new AcquisitionTracker(getServer()::getCurrentTick));
             getServer().getPluginManager().registerEvents(itemTriggers, this);
             var countryRepository = new CountryRepository(store);
-            var ptsCommand = new PtsCommand(pointRepository, countryRepository);
+            var ptsCommand = new PtsCommand(pointRepository, countryRepository,
+                    () -> pointMerchants.closeViews(getServer().getOnlinePlayers()));
             pts.setExecutor(ptsCommand);
             pts.setTabCompleter(ptsCommand);
             var nationalityRepository = new NationalityRepository(store);
             var countryService = new CountryService(countryRepository);
-            var kcountryCommand = new CountryAdminCommand(countryRepository, countryService);
+            String definitionFormat = definitionFormat(getConfig());
+            var countryUpdate = new CountryUpdateCommand(npcReload, countryRepository,
+                    new CountryDefinitionWriter(),
+                    getDataFolder().toPath().resolve(getConfig().getString("countries.directory", "countries")),
+                    definitionFormat);
+            var kcountryCommand = new CountryAdminCommand(countryRepository, countryService, countryUpdate);
             kcountry.setExecutor(kcountryCommand);
             kcountry.setTabCompleter(kcountryCommand);
             var knationalityCommand = new NationalityAdminCommand(nationalityRepository, countryRepository);
@@ -259,12 +263,17 @@ public class KenkokuPlugin extends JavaPlugin {
                     getLogger().log(Level.WARNING, "Failed to purge expired country invitations", e);
                 }
             }, 20L * 60 * 60 * 6, 20L * 60 * 60 * 6);
+            var roleSettings = RoleSettings.from(getConfig(), getDataFolder().toPath());
+            var roleReader = new RoleDefinitionReader();
+            roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());
+            roleService.reloadFrom(roleReader.load(roleSettings.directory(), roleSettings.legacyFile()));
             boolean skriptAvailable = false;
             if (KenkokuSkriptAddon.isAvailable(getServer().getPluginManager())) {
                 // Skript is optional: a failed registration must not disable the plugin.
                 try {
                     KenkokuSkriptAddon.register(this, pointListService);
-                    CountrySkript.register(countryRepository, nationalityRepository, invitationService);
+                    CountrySkript.register(countryRepository, nationalityRepository, invitationService, roleService);
+                    ItemExpression.register(itemRepository, itemFactory);
                     skriptAvailable = true;
                 } catch (NoClassDefFoundError | RuntimeException e) {
                     getLogger().log(Level.WARNING, "Skript integration is disabled", e);
@@ -272,7 +281,8 @@ public class KenkokuPlugin extends JavaPlugin {
             }
             getServer().getPluginManager().registerEvents(
                     new CountryManagementListener(guiSettings, skriptAvailable), this);
-            String definitionFormat = definitionFormat(getConfig());
+            getServer().getPluginManager().registerEvents(
+                    new CountryInvitationListener(guiSettings, skriptAvailable), this);
             var kupdateCommand = new KUpdateCommand(npcRefresh, npcReload,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
@@ -286,21 +296,12 @@ public class KenkokuPlugin extends JavaPlugin {
                     definitionFormat);
             npcupdate.setExecutor(npcupdateCommand);
             npcupdate.setTabCompleter(npcupdateCommand);
-            var countryupdateCommand = new CountryUpdateCommand(npcReload, countryRepository,
-                    new CountryDefinitionWriter(),
-                    getDataFolder().toPath().resolve(getConfig().getString("countries.directory", "countries")),
-                    definitionFormat);
-            countryupdate.setExecutor(countryupdateCommand);
-            countryupdate.setTabCompleter(countryupdateCommand);
-            var roleSettings = RoleSettings.from(getConfig(), getDataFolder().toPath());
-            var roleReader = new RoleDefinitionReader();
-            roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());
-            roleService.reloadFrom(roleReader.load(roleSettings.directory()));
             roleApplier = new RolePermissionApplier(this, roleService, roleSettings.applyPermissions(), getLogger());
             getServer().getPluginManager().registerEvents(roleApplier, this);
             getServer().getOnlinePlayers().forEach(roleApplier::apply);
             var kroleCommand = new RoleAdminCommand(roleService, roleApplier,
-                    () -> List.copyOf(getServer().getOnlinePlayers()), this::reloadRoles);
+                    () -> List.copyOf(getServer().getOnlinePlayers()), this::reloadRoles,
+                    nationalityRepository, countryRepository);
             krole.setExecutor(kroleCommand);
             krole.setTabCompleter(kroleCommand);
             migrateIfConfigured();
@@ -316,7 +317,8 @@ public class KenkokuPlugin extends JavaPlugin {
     private boolean reloadRoles() {
         try {
             var settings = RoleSettings.from(getConfig(), getDataFolder().toPath());
-            boolean reloaded = roleService.reloadFrom(new RoleDefinitionReader().load(settings.directory()));
+            boolean reloaded = roleService.reloadFrom(
+                    new RoleDefinitionReader().load(settings.directory(), settings.legacyFile()));
             if (reloaded) roleApplier.refreshAll(List.copyOf(getServer().getOnlinePlayers()));
             return reloaded;
         } catch (SQLException e) {
@@ -356,9 +358,9 @@ public class KenkokuPlugin extends JavaPlugin {
             getConfig().set("migration.source-file", "");
             saveConfig();
         } catch (IOException | SQLException | RuntimeException e) {
-            // Keep the setting so the admin can fix the cause; never disable the whole plugin.
-            getLogger().log(Level.SEVERE,
-                    "Database migration failed; migration.source-file is kept for a retry", e);
+            // Do not keep running: later writes would fill the target and make a retry impossible.
+            throw new IllegalStateException(
+                    "Database migration failed; fix migration.source-file and restart", e);
         }
     }
 
