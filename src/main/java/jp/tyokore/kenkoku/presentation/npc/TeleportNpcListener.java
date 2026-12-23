@@ -93,9 +93,15 @@ public final class TeleportNpcListener implements Listener {
     private static void command(Player player, String command) {
         if (command == null || command.isBlank()) {
             player.sendMessage("§c" + UNAVAILABLE);
-            return;
+        } else {
+            player.performCommand(command);
         }
-        player.performCommand(command);
+        // Skript opens its GUI synchronously. When nothing opened, the top inventory is the player's
+        // own crafting grid (held by the player), so drop the context instead of leaking it into a
+        // later /kenkoku-points that would inherit this NPC's radius and fee.
+        if (player.getOpenInventory().getTopInventory().getHolder() == player) {
+            TeleportContext.take(player.getUniqueId());
+        }
     }
 
     private void openMerchant(Player player, Villager npc, NpcFileDefinition stored) {
