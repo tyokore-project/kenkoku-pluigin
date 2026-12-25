@@ -5,6 +5,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.function.IntConsumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
@@ -31,9 +32,16 @@ public final class BanknoteService {
         this.logger = Objects.requireNonNull(logger);
     }
 
+    public void forget(UUID player) {
+        lastUseTick.remove(player);
+    }
+
     /** Reads one note's value, ignoring a repeated event for the same player and tick. */
-    public Use use(UUID player, ItemStack note, int tick) {
+    public Use use(UUID player, ItemStack note, int tick, IntConsumer saveStack) {
         Objects.requireNonNull(player);
+        Objects.requireNonNull(saveStack);
+        int amount = note.getAmount();
+        if (amount < 1) throw new IllegalArgumentException("Empty banknote stack");
         long value = BanknoteFactory.value(note);
         if (Objects.equals(lastUseTick.put(player, tick), tick)) return new Use(DepositResult.DUPLICATE, 0, -1);
         try {
@@ -42,11 +50,14 @@ public final class BanknoteService {
             return new Use(DepositResult.SAVE_FAILED, 0, -1);
         }
         try {
+            // Save the smaller stack before crediting. Only a definite rejection permits restoration.
+            saveStack.accept(amount - 1);
             if (!balances.deposit(player, value)) {
+                saveStack.accept(amount);
                 confirm(player);
                 return new Use(DepositResult.LIMIT_REACHED, 0, -1);
             }
-        } catch (SQLException e) {
+        } catch (SQLException | RuntimeException e) {
             // The deposit may or may not have committed; the pending entry blocks a retry.
             logger.log(Level.SEVERE, "Banknote deposit outcome is uncertain for " + player + " value " + value, e);
             return new Use(DepositResult.SAVE_FAILED, 0, -1);
@@ -60,7 +71,7 @@ public final class BanknoteService {
         return new Use(DepositResult.DEPOSITED, value, balance);
     }
 
-    /** Clears the pending entry after the deposited banknote was removed from the inventory. */
+    /** Clears the pending entry after the stack and balance have both been updated. */
     public void confirm(UUID player) {
         Objects.requireNonNull(player);
         try {

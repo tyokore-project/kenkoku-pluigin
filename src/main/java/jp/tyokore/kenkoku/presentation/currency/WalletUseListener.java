@@ -11,6 +11,7 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
 
 /**
@@ -25,6 +26,11 @@ public final class WalletUseListener implements Listener {
 
     public WalletUseListener(WalletService wallets) {
         this.wallets = wallets;
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        stages.remove(event.getPlayer().getUniqueId());
     }
 
     @EventHandler

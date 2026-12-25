@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import jp.tyokore.kenkoku.application.country.CountryInvitationService;
-import jp.tyokore.kenkoku.application.country.CountryInvitationService.AcceptResult;
+import jp.tyokore.kenkoku.domain.country.CountryInvitation.AcceptResult;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
 import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;

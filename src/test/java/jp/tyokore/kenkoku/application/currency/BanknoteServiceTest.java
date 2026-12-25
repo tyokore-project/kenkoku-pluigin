@@ -29,7 +29,10 @@ class BanknoteServiceTest {
             var balances = new BalanceRepository(store);
             var service = new BanknoteService(balances, new BanknoteRecovery(store), logger);
 
-            var use = service.use(player, note(100, 5), 1);
+            var use = service.use(player, note(100, 5), 1, remaining -> {
+                assertEquals(4, remaining);
+                assertDoesNotThrow(() -> { assertEquals(0, balances.get(player)); });
+            });
 
             assertEquals(new BanknoteService.Use(DepositResult.DEPOSITED, 100, 100), use);
             assertEquals(100, balances.get(player));
@@ -42,10 +45,10 @@ class BanknoteServiceTest {
             var service = new BanknoteService(balances, new BanknoteRecovery(store), logger);
             ItemStack note = note(100, 1);
 
-            assertEquals(DepositResult.DEPOSITED, service.use(player, note, 7).result());
-            assertEquals(DepositResult.DUPLICATE, service.use(player, note, 7).result());
+            assertEquals(DepositResult.DEPOSITED, service.use(player, note, 7, ignored -> {}).result());
+            assertEquals(DepositResult.DUPLICATE, service.use(player, note, 7, ignored -> {}).result());
             service.confirm(player);
-            assertEquals(DepositResult.DEPOSITED, service.use(player, note, 8).result());
+            assertEquals(DepositResult.DEPOSITED, service.use(player, note, 8, ignored -> {}).result());
             assertEquals(200, balances.get(player));
         }
     }
@@ -56,11 +59,11 @@ class BanknoteServiceTest {
             var service = new BanknoteService(balances, new BanknoteRecovery(store), logger);
             ItemStack note = note(100, 1);
 
-            assertEquals(DepositResult.DEPOSITED, service.use(player, note, 1).result());
-            assertEquals(DepositResult.PENDING_RECOVERY, service.use(player, note, 2).result());
+            assertEquals(DepositResult.DEPOSITED, service.use(player, note, 1, ignored -> {}).result());
+            assertEquals(DepositResult.PENDING_RECOVERY, service.use(player, note, 2, ignored -> {}).result());
             assertEquals(100, balances.get(player));
             service.confirm(player);
-            assertEquals(DepositResult.DEPOSITED, service.use(player, note, 3).result());
+            assertEquals(DepositResult.DEPOSITED, service.use(player, note, 3, ignored -> {}).result());
             assertEquals(200, balances.get(player));
         }
     }
@@ -73,9 +76,9 @@ class BanknoteServiceTest {
             var service = new BanknoteService(balances, recovery, logger);
             ItemStack note = note(100, 1);
 
-            assertEquals(DepositResult.SAVE_FAILED, service.use(player, note, 1).result());
+            assertEquals(DepositResult.SAVE_FAILED, service.use(player, note, 1, ignored -> {}).result());
             assertTrue(recovery.pending(player).isPresent());
-            assertEquals(DepositResult.PENDING_RECOVERY, service.use(player, note, 2).result());
+            assertEquals(DepositResult.PENDING_RECOVERY, service.use(player, note, 2, ignored -> {}).result());
         }
     }
 
@@ -86,7 +89,7 @@ class BanknoteServiceTest {
             when(balances.get(player)).thenThrow(new SQLException("lost connection"));
             var service = new BanknoteService(balances, new BanknoteRecovery(store), logger);
 
-            var use = service.use(player, note(100, 1), 1);
+            var use = service.use(player, note(100, 1), 1, ignored -> {});
 
             assertEquals(DepositResult.DEPOSITED, use.result());
             assertEquals(100, use.value());
@@ -95,12 +98,30 @@ class BanknoteServiceTest {
         }
     }
 
+    @Test void failedInventorySaveNeverCreditsAndKeepsPending() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            var balances = new BalanceRepository(store);
+            var recovery = new BanknoteRecovery(store);
+            var service = new BanknoteService(balances, recovery, logger);
+            var result = service.use(player, note(100, 1), 1, remaining -> {
+                assertEquals(0, remaining);
+                throw new IllegalStateException("save failed");
+            });
+            assertEquals(DepositResult.SAVE_FAILED, result.result());
+            assertEquals(0, balances.get(player));
+            assertTrue(recovery.pending(player).isPresent());
+            service.forget(player);
+            assertEquals(DepositResult.PENDING_RECOVERY,
+                    service.use(player, note(100, 1), 1, ignored -> fail()).result());
+        }
+    }
+
     @Test void reportsSaveFailures() throws Exception {
         var store = JdbcStore.open(directory);
         var service = new BanknoteService(new BalanceRepository(store), new BanknoteRecovery(store), logger);
         store.close();
 
-        assertEquals(DepositResult.SAVE_FAILED, service.use(player, note(100, 1), 1).result());
+        assertEquals(DepositResult.SAVE_FAILED, service.use(player, note(100, 1), 1, ignored -> {}).result());
     }
 
     @Test void reportsTheBalanceLimit() throws Exception {
@@ -110,7 +131,9 @@ class BanknoteServiceTest {
             var recovery = new BanknoteRecovery(store);
             var service = new BanknoteService(balances, recovery, logger);
 
-            assertEquals(DepositResult.LIMIT_REACHED, service.use(player, note(100, 1), 1).result());
+            var amounts = new java.util.ArrayList<Integer>();
+            assertEquals(DepositResult.LIMIT_REACHED, service.use(player, note(100, 1), 1, amounts::add).result());
+            assertEquals(java.util.List.of(0, 1), amounts);
             assertEquals(Long.MAX_VALUE, balances.get(player));
             assertTrue(recovery.pending(player).isEmpty());
         }

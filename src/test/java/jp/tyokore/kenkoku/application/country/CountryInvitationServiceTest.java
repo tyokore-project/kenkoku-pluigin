@@ -4,7 +4,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.OptionalInt;
 import java.util.UUID;
-import jp.tyokore.kenkoku.application.country.CountryInvitationService.AcceptResult;
+import jp.tyokore.kenkoku.domain.country.CountryInvitation.AcceptResult;
 import jp.tyokore.kenkoku.application.country.CountryInvitationService.InviteResult;
 import jp.tyokore.kenkoku.domain.country.CountryInvitation;
 import jp.tyokore.kenkoku.infrastructure.country.CountryInvitationRepository;
@@ -18,6 +18,27 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CountryInvitationServiceTest {
     @TempDir Path directory;
+
+    @Test void failedInvitationCleanupRollsBackMembership() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            var countries = new CountryRepository(store);
+            countries.save(new Country(1, "建国", List.of()));
+            var members = new NationalityRepository(store);
+            var service = service(store, members, countries);
+            var player = UUID.randomUUID();
+            service.invite(1, player, UUID.randomUUID(), 100);
+            store.execute(connection -> {
+                try (var statement = connection.createStatement()) {
+                    statement.execute("CREATE TRIGGER fail_cleanup BEFORE DELETE ON country_invitations "
+                            + "BEGIN SELECT RAISE(ABORT, 'cleanup failed'); END");
+                }
+                return null;
+            });
+            assertThrows(java.sql.SQLException.class, () -> service.accept(player, 1, 150));
+            assertTrue(members.countryOf(player).isEmpty());
+            assertEquals(1, service.pending(player, 150).size());
+        }
+    }
 
     @Test void inviteValidatesTheCountryAndMembership() throws Exception {
         try (var store = JdbcStore.open(directory)) {
