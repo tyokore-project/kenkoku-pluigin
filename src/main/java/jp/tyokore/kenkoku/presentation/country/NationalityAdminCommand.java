@@ -48,11 +48,17 @@ public final class NationalityAdminCommand implements CommandExecutor, TabComple
 
     private int countryId(String name) throws SQLException {
         // Preserve numeric arguments used by existing administration scripts.
+        Integer numericId;
+        try {
+            numericId = Integer.parseInt(name);
+        } catch (NumberFormatException ignored) {
+            numericId = null;
+        }
         Integer legacyId = null;
         Integer namedId = null;
         for (var country : countries.all()) {
             if (country.name().equalsIgnoreCase(name)) namedId = country.id();
-            if (String.valueOf(country.id()).equals(name)) legacyId = country.id();
+            if (numericId != null && country.id() == numericId) legacyId = country.id();
         }
         if (namedId != null && legacyId != null && !namedId.equals(legacyId)) {
             throw new IllegalArgumentException("国名と別の国のIDが重複しています: " + name);

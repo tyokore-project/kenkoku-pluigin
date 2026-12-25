@@ -32,12 +32,20 @@ class NationalityAdminCommandTest {
     private final CommandSender sender = mock(CommandSender.class);
     private final UUID player = UUID.randomUUID();
 
-    @Test void rejectsAmbiguousNumericNameWithoutChangingMembership() throws Exception {
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"7", "007", "+7"})
+    void rejectsAmbiguousNumericNameWithoutChangingMembership(String name) throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
-        when(countries.all()).thenReturn(List.of(new Country(2, "7", List.of()), new Country(7, "East", List.of())));
-        command.onCommand(sender, null, "knationality", new String[] {"set", player.toString(), "7"});
+        when(countries.all()).thenReturn(List.of(new Country(2, name, List.of()), new Country(7, "East", List.of())));
+        command.onCommand(sender, null, "knationality", new String[] {"set", player.toString(), name});
         verifyNoInteractions(nationalities);
         verify(sender).sendMessage(contains("重複"));
+    }
+
+    @Test void acceptsPaddedLegacyIdWhenUnambiguous() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        command.onCommand(sender, null, "knationality", new String[] {"set", player.toString(), "002"});
+        verify(nationalities).assign(player, 2);
     }
 
     @Test void requiresPermission() throws Exception {
