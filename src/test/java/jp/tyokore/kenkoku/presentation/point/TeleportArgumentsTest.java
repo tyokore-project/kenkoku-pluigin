@@ -31,9 +31,20 @@ class TeleportArgumentsTest {
         when(player.hasPermission(anyString())).thenReturn(false);
 
         assertThrows(IllegalArgumentException.class,
-                () -> TeleportArguments.parse(player, new String[] {"spawn", "0"}, points));
+                () -> TeleportArguments.parse(player, new String[] {"spawn", "Bob"}, points));
         assertThrows(IllegalArgumentException.class,
-                () -> TeleportArguments.parse(player, new String[] {"spawn", "1000", "Bob"}, points));
+                () -> TeleportArguments.parse(player, new String[] {"spawn", "Bob", "1000"}, points));
+    }
+
+    @Test void readsTheTargetBeforeTheFee() throws Exception {
+        when(player.hasPermission(anyString())).thenReturn(true);
+        when(points.find("spawn")).thenReturn(Optional.of(stored));
+
+        // Second argument is the target, third is the fee.
+        assertEquals(new Parsed(stored, null, "Bob"),
+                TeleportArguments.parse(player, new String[] {"spawn", "Bob"}, points));
+        assertEquals(new Parsed(stored, 50L, "Bob"),
+                TeleportArguments.parse(player, new String[] {"spawn", "Bob", "50"}, points));
     }
 
     @Test void letsOperatorsPickAFeeAndTargetWithinRange() throws Exception {
@@ -41,7 +52,7 @@ class TeleportArgumentsTest {
         when(points.find("spawn")).thenReturn(Optional.of(stored));
 
         assertEquals(new Parsed(stored, 0L, "Bob"),
-                TeleportArguments.parse(player, new String[] {"spawn", "0", "Bob"}, points));
+                TeleportArguments.parse(player, new String[] {"spawn", "Bob", "0"}, points));
     }
 
     @Test void rejectsNegativeAndTooLargeFees() throws Exception {
@@ -49,9 +60,9 @@ class TeleportArgumentsTest {
         when(points.find("spawn")).thenReturn(Optional.of(stored));
 
         assertThrows(IllegalArgumentException.class,
-                () -> TeleportArguments.parse(player, new String[] {"spawn", "-1"}, points));
+                () -> TeleportArguments.parse(player, new String[] {"spawn", "Bob", "-1"}, points));
         assertThrows(IllegalArgumentException.class,
-                () -> TeleportArguments.parse(player, new String[] {"spawn", String.valueOf(TeleportArguments.MAX_FEE + 1)}, points));
+                () -> TeleportArguments.parse(player, new String[] {"spawn", "Bob", String.valueOf(TeleportArguments.MAX_FEE + 1)}, points));
     }
 
     @Test void rejectsUnknownPoints() throws Exception {

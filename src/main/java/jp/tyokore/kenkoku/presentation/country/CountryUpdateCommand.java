@@ -39,10 +39,13 @@ public final class CountryUpdateCommand {
             switch (action) {
                 case "import" -> {
                     var result = reload.reloadCountries(directory, format);
-                    String ids = result.applied().isEmpty() ? ""
-                            : "・ID: " + result.applied().stream().map(String::valueOf).collect(Collectors.joining(", "));
-                    sender.sendMessage("§a国 更新: 成功 " + result.applied().size() + "件、不正 "
-                            + result.failed().size() + "件" + ids);
+                    sender.sendMessage("§a=== 国 更新 ===");
+                    sender.sendMessage("§7成功: §a" + result.applied().size() + "件 §7不正: §c"
+                            + result.failed().size() + "件");
+                    if (!result.applied().isEmpty()) {
+                        sender.sendMessage("§7ID: §a" + result.applied().stream()
+                                .map(String::valueOf).collect(Collectors.joining(", ")));
+                    }
                 }
                 case "export" -> {
                     int written = 0;
@@ -51,7 +54,8 @@ public final class CountryUpdateCommand {
                                 country, format);
                         written++;
                     }
-                    sender.sendMessage("§a国 書き出し: " + written + "件");
+                    sender.sendMessage("§a=== 国 書き出し ===");
+                    sender.sendMessage("§7書き出し: §a" + written + "件");
                 }
                 default -> sender.sendMessage("§c使い方: /kcountry import|export");
             }

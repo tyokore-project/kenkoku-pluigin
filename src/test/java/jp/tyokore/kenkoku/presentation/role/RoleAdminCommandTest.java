@@ -88,6 +88,20 @@ class RoleAdminCommandTest {
         verify(sender).sendMessage(contains("再読込しました"));
     }
 
+    @Test void listUsesTheUnifiedDisplayFormat() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        when(service.allAssignments()).thenReturn(List.of(new RoleRepository.Assignment(aliceId, "king")));
+        when(nationalities.countryOf(aliceId)).thenReturn(OptionalInt.of(1));
+        var command = command();
+        command.onCommand(sender, null, "krole", new String[] {"list"});
+        var messages = org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(sender, times(3)).sendMessage(messages.capture());
+        assertEquals(List.of(
+                "§a=== 役職一覧 ===",
+                "§7commoner (平民): §eなし",
+                "§7king (国王): §aAlice (建国)"), messages.getAllValues());
+    }
+
     @Test void listsOfflineHoldersAndResolvesEachNameOnce() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
         UUID carolId = UUID.randomUUID();
@@ -113,7 +127,8 @@ class RoleAdminCommandTest {
         when(nationalities.countryOf(aliceId)).thenReturn(OptionalInt.of(2));
         var command = command();
         command.onCommand(sender, null, "krole", new String[] {"list"});
-        verify(sender).sendMessage(contains("former_king (定義なし): Alice (秋津)"));
+        verify(sender).sendMessage(contains("former_king (定義なし)"));
+        verify(sender).sendMessage(contains("Alice (秋津)"));
     }
 
     @Test void listsStoredAssignmentsEvenWithoutDefinitions() throws Exception {
@@ -123,7 +138,8 @@ class RoleAdminCommandTest {
         var command = command();
         when(service.definitions()).thenReturn(Map.of());
         command.onCommand(sender, null, "krole", new String[] {"list"});
-        verify(sender).sendMessage(contains("king (定義なし): Alice (建国)"));
+        verify(sender).sendMessage(contains("king (定義なし)"));
+        verify(sender).sendMessage(contains("Alice (建国)"));
         verify(sender, never()).sendMessage(contains("役職が登録されていません"));
     }
 
@@ -133,7 +149,7 @@ class RoleAdminCommandTest {
         var command = command();
         when(service.definitions()).thenReturn(Map.of());
         command.onCommand(sender, null, "krole", new String[] {"list"});
-        verify(sender).sendMessage(contains("役職が登録されていません"));
+        verify(sender).sendMessage(contains("登録されていません"));
     }
 
     @Test void filtersListByExactCountryName() throws Exception {

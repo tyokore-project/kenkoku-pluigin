@@ -34,13 +34,14 @@ public final class PointListCommand implements CommandExecutor, TabCompleter {
         try {
             double radius = args.length == 1 ? Double.parseDouble(args[0]) : DEFAULT_RADIUS;
             var entries = service.list(player, radius);
+            player.sendMessage("§a=== 近くのポイント ===");
             if (entries.isEmpty()) {
-                player.sendMessage("§e近くにポイントはありません");
+                player.sendMessage("§7ポイント: §aなし");
                 return true;
             }
             for (var entry : entries) {
-                player.sendMessage("§e[" + entry.id() + "] " + entry.name() + " ("
-                        + (int) entry.x() + ", " + (int) entry.y() + ", " + (int) entry.z() + ") "
+                player.sendMessage("§7[" + entry.id() + "] " + entry.name() + ": §a("
+                        + (int) entry.x() + ", " + (int) entry.y() + ", " + (int) entry.z() + ") §7料金: §a"
                         + entry.fee());
             }
         } catch (NumberFormatException e) {
