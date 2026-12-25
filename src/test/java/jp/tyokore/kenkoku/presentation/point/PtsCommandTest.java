@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Optional;
 import jp.tyokore.kenkoku.domain.point.TeleportPoint;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
-import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository.StoredPoint;
 import org.bukkit.Location;
@@ -56,7 +55,7 @@ class PtsCommandTest {
         when(player.getLocation()).thenReturn(new Location(world, 0, 64, 0));
         when(points.find("spawn")).thenReturn(Optional.of(new StoredPoint(3,
                 new TeleportPoint("spawn", "world", "minecraft:overworld", 0, 0, 0, 0, 0, null, 70))));
-        when(countries.all()).thenReturn(List.of(new Country(5, "建国", List.of())));
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(5, "建国")));
 
         command.onCommand(player, null, "pts", new String[] {"spawn", "-", "建国"});
 
@@ -68,7 +67,7 @@ class PtsCommandTest {
         when(player.hasPermission(anyString())).thenReturn(true);
         when(player.getLocation()).thenReturn(new Location(mock(World.class), 0, 64, 0));
         when(points.find("spawn")).thenReturn(Optional.empty());
-        when(countries.all()).thenReturn(List.of());
+        when(countries.activeNames()).thenReturn(List.of());
 
         command.onCommand(player, null, "pts", new String[] {"spawn", "10", "どこか"});
 

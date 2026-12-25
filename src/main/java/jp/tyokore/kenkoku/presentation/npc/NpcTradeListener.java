@@ -70,7 +70,7 @@ public final class NpcTradeListener implements Listener {
         if (id == null) return;
         NpcFileDefinition stored;
         try {
-            stored = definitions.npc(id).orElse(null);
+            stored = definitions.npcForDisplay(id).orElse(null);
         } catch (SQLException e) {
             return;
         }
@@ -144,16 +144,32 @@ public final class NpcTradeListener implements Listener {
 
     /** The display list of one NPC, skipping entries whose display item or trade cannot be built. */
     private List<MerchantView.Offer> offers(NpcFileDefinition npc) throws SQLException {
+        var keys = new java.util.HashSet<String>();
+        for (var offer : npc.offers()) {
+            var trade = offer.definition();
+            if (trade == null) continue;
+            keys.add(offer.viewItemId());
+            trade.costs().items().forEach(item -> keys.add(item.key()));
+            trade.itemRewards().forEach(item -> keys.add(item.key()));
+        }
+        keys.removeIf(key -> Material.matchMaterial(key) != null);
+        var custom = items.forDisplay(keys);
         var offers = new ArrayList<MerchantView.Offer>();
         int order = 0;
         for (var offer : npc.offers()) {
-            var trade = offer.definition() != null
-                    ? offer.definition()
-                    : definitions.trade(offer.tradeId()).orElse(null);
+            var trade = offer.definition();
             if (trade == null) continue;
-            ItemStack item = display(offer.viewItemId());
+            Material material = Material.matchMaterial(offer.viewItemId());
+            var definition = custom.get(offer.viewItemId());
+            ItemStack item = material != null ? new ItemStack(material)
+                    : definition == null ? null : factory.create(definition);
             if (item == null) continue;
-            offers.add(new MerchantView.Offer(offer.tradeId(), order++, decorate(item, trade, currency, this::itemName, offer.viewName())));
+            offers.add(new MerchantView.Offer(offer.tradeId(), order++, decorate(item, trade, currency, key -> {
+                var original = custom.get(key);
+                if (original != null) return Component.text(original.displayName());
+                Material vanilla = Material.matchMaterial(key);
+                return vanilla == null ? Component.text(key) : itemName(vanilla);
+            }, offer.viewName())));
         }
         return offers;
     }
@@ -201,29 +217,7 @@ public final class NpcTradeListener implements Listener {
      * A vanilla item is a translatable component, so every client shows its own language.
      * Original identifiers have no client translation and stay as written.
      */
-    private Component itemName(String key) {
-        Material material = Material.matchMaterial(key);
-        if (material != null) return itemName(material);
-        try {
-            return items.find(key)
-                    .<Component>map(definition -> Component.text(definition.displayName()))
-                    .orElseGet(() -> Component.text(key));
-        } catch (SQLException e) {
-            return Component.text(key);
-        }
-    }
-
     static Component itemName(Material material) {
         return Component.translatable(material.translationKey());
-    }
-
-    private ItemStack display(String key) {
-        Material material = Material.matchMaterial(key);
-        if (material != null) return new ItemStack(material);
-        try {
-            return items.find(key).map(factory::create).orElse(null);
-        } catch (SQLException e) {
-            return null;
-        }
     }
 }

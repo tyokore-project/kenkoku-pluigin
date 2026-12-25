@@ -15,6 +15,12 @@ import org.bukkit.inventory.ItemStack;
 
 /** Runs a stored trade for an accepted request: definition, rewards, settlement. */
 public final class StoredTradeProcessor implements TradeEventDispatcher.Processor {
+    static final class MissingDefinition extends IllegalStateException {
+        MissingDefinition(String message) {
+            super(message);
+        }
+    }
+
     private final NpcDefinitionRepository definitions;
     private final OriginalItemRepository items;
     private final OriginalItemFactory factory;
@@ -31,13 +37,13 @@ public final class StoredTradeProcessor implements TradeEventDispatcher.Processo
     @Override
     public Result execute(TradeRequest request) throws SQLException {
         var npc = definitions.npc(request.npcDefinitionId()).orElseThrow(
-                () -> new IllegalStateException("NPC definition is missing: " + request.npcDefinitionId()));
+                () -> new MissingDefinition("NPC definition is missing: " + request.npcDefinitionId()));
         var offer = npc.offers().stream().filter(o -> o.tradeId() == request.tradeId()).findFirst()
-                .orElseThrow(() -> new IllegalStateException("Trade is not part of the NPC: " + request.tradeId()));
+                .orElseThrow(() -> new MissingDefinition("Trade is not part of the NPC: " + request.tradeId()));
         var definition = offer.definition() != null
                 ? offer.definition()
                 : definitions.trade(request.tradeId()).orElseThrow(
-                        () -> new IllegalStateException("Trade definition is missing: " + request.tradeId()));
+                        () -> new MissingDefinition("Trade definition is missing: " + request.tradeId()));
         var rewards = new ArrayList<ItemStack>();
         for (ItemAmount amount : definition.itemRewards()) rewards.add(item(amount));
         return definition.type() == TradeFileDefinition.Type.QUEST
@@ -49,7 +55,7 @@ public final class StoredTradeProcessor implements TradeEventDispatcher.Processo
         Material material = Material.matchMaterial(amount.key());
         if (material != null) return new ItemStack(material, amount.amount());
         var original = items.find(amount.key()).orElseThrow(
-                () -> new IllegalStateException("Unknown item identifier: " + amount.key()));
+                () -> new MissingDefinition("Unknown item identifier: " + amount.key()));
         ItemStack stack = factory.create(original);
         stack.setAmount(amount.amount());
         return stack;

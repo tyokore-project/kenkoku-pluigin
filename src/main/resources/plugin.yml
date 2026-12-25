@@ -60,7 +60,7 @@ commands:
 
   krecovery:
     description: List or manually clear pending trade and banknote recoveries
-    usage: /krecovery list | /krecovery trade <player|@selector|UUID> <trade ID> | /krecovery banknote <player|@selector|UUID> <DEPOSIT|WITHDRAWAL> <value>
+    usage: /krecovery list | /krecovery trade <player|@selector|UUID> <trade ID> [--reason text...] | /krecovery banknote <player|@selector|UUID> <DEPOSIT|WITHDRAWAL> <value> [--reason text...]
     permission: kenkoku.recovery.admin
 
   krole:

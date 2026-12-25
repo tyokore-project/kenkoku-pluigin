@@ -35,6 +35,8 @@ public final class PendingInvitationsExpression extends SimpleExpression<String>
             return entries(CountrySkript.invitations(), CountrySkript.countries(), target,
                     System.currentTimeMillis());
         } catch (SQLException e) {
+            java.util.logging.Logger.getLogger(PendingInvitationsExpression.class.getName()).log(
+                    java.util.logging.Level.WARNING, "Skript database operation failed", e);
             return new String[0];
         }
     }

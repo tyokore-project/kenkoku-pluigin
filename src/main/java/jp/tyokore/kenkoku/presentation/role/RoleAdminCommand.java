@@ -56,7 +56,7 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
             return switch (args.length) {
                 case 1 -> CommandCompletions.filter(SUBCOMMANDS, args[0]);
                 case 2 -> switch (args[0]) {
-                    case "assign", "remove" -> CommandCompletions.players(onlinePlayerNames(), args[1]);
+                    case "assign", "remove" -> CommandCompletions.players(CommandCompletions.visibleNames(sender, onlinePlayers.get()), args[1]);
                     case "list" -> CommandCompletions.filter(countryNames(), args[1]);
                     default -> List.of();
                 };
@@ -74,15 +74,9 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
         return new ArrayList<>(service.definitions().keySet());
     }
 
-    private List<String> onlinePlayerNames() {
-        var names = new ArrayList<String>();
-        for (Player player : onlinePlayers.get()) names.add(player.getName());
-        return names;
-    }
-
     private List<String> countryNames() throws SQLException {
         var names = new LinkedHashSet<String>();
-        for (var country : countries.all()) names.add(country.name());
+        for (var country : countries.activeNames()) names.add(country.name());
         return new ArrayList<>(names);
     }
 
@@ -141,7 +135,7 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
         boolean hasAssignments = false;
         try {
             var countryNames = new HashMap<Integer, String>();
-            for (var country : countries.all()) countryNames.put(country.id(), country.name());
+            for (var country : countries.activeNames()) countryNames.put(country.id(), country.name());
             if (countryFilter != null && !countryNames.containsValue(countryFilter)) {
                 sender.sendMessage("§c存在しない国名です: " + countryFilter);
                 return;

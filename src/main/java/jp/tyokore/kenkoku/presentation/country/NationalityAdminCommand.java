@@ -30,7 +30,7 @@ public final class NationalityAdminCommand implements CommandExecutor, TabComple
             return switch (args.length) {
                 case 0 -> List.of();
                 case 1 -> CommandCompletions.filter(List.of("set", "leave"), args[0]);
-                case 2 -> CommandCompletions.onlinePlayers(args[1]);
+                case 2 -> CommandCompletions.onlinePlayers(sender, args[1]);
                 default -> args[0].equals("set") ? countryNames(args) : List.of();
             };
         } catch (SQLException e) {

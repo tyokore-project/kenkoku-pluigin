@@ -29,11 +29,13 @@ class BanknoteServiceTest {
             var balances = new BalanceRepository(store);
             var service = new BanknoteService(balances, new BanknoteRecovery(store), logger);
 
+            var amounts = new java.util.ArrayList<Integer>();
             var use = service.use(player, note(100, 5), 1, remaining -> {
-                assertEquals(4, remaining);
+                amounts.add(remaining);
                 assertDoesNotThrow(() -> { assertEquals(0, balances.get(player)); });
             });
 
+            assertEquals(java.util.List.of(4), amounts);
             assertEquals(new BanknoteService.Use(DepositResult.DEPOSITED, 100, 100), use);
             assertEquals(100, balances.get(player));
         }

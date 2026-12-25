@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import org.bukkit.Bukkit;
+import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /** Shared tab-completion filtering for commands; candidates stay in the caller's order. */
@@ -32,13 +33,16 @@ public final class CommandCompletions {
         return filter(candidates, prefix);
     }
 
-    public static List<String> onlinePlayers(String prefix) {
-        return players(onlinePlayerNames(), prefix);
+    public static List<String> onlinePlayers(CommandSender sender, String prefix) {
+        return players(visibleNames(sender, Bukkit.getOnlinePlayers()), prefix);
     }
 
-    public static List<String> onlinePlayerNames() {
+    public static List<String> visibleNames(CommandSender sender, Collection<? extends Player> online) {
         var names = new ArrayList<String>();
-        for (Player player : Bukkit.getOnlinePlayers()) names.add(player.getName());
+        for (Player player : online) {
+            if (sender instanceof Player viewer && !viewer.canSee(player)) continue;
+            names.add(player.getName());
+        }
         return names;
     }
 

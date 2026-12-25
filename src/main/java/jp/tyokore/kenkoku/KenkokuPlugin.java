@@ -206,7 +206,7 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getScheduler().runTaskTimer(this, () -> {
                 for (Player online : getServer().getOnlinePlayers()) {
                     try {
-                        walletDisplay.tick(online, currencySettings.balance(balances.get(online.getUniqueId())),
+                        walletDisplay.tick(online, balances, currencySettings,
                                 walletUse.amount(online.getUniqueId()));
                     } catch (SQLException e) {
                         getLogger().log(Level.WARNING, "Failed to read a balance", e);

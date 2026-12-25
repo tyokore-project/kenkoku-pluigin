@@ -51,7 +51,7 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
                         ? CommandCompletions.filter(List.of("add", "remove"), args[1])
                         : (args[0].equals("rename") || args[0].equals("delete")) ? countryIds(args[1]) : List.of();
                 case 3 -> args[0].equals("king") ? countryNames(args[2]) : List.of();
-                default -> args[0].equals("king") ? CommandCompletions.onlinePlayers(args[args.length - 1]) : List.of();
+                default -> args[0].equals("king") ? CommandCompletions.onlinePlayers(sender, args[args.length - 1]) : List.of();
             };
         } catch (SQLException e) {
             return List.of();
@@ -60,13 +60,13 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
 
     private List<String> countryIds(String prefix) throws SQLException {
         var ids = new ArrayList<String>();
-        for (var country : countries.all()) ids.add(String.valueOf(country.id()));
+        for (var country : countries.activeNames()) ids.add(String.valueOf(country.id()));
         return CommandCompletions.filter(ids, prefix);
     }
 
     private List<String> countryNames(String prefix) throws SQLException {
         var names = new ArrayList<String>();
-        for (var country : countries.all()) names.add(country.name());
+        for (var country : countries.activeNames()) names.add(country.name());
         return CommandCompletions.filter(names, prefix);
     }
 
@@ -157,8 +157,8 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
         return countries.find(id).orElseThrow(() -> new IllegalArgumentException("存在しない国 ID です: " + id));
     }
 
-    private Country existing(String name) throws SQLException {
-        for (var country : countries.all()) {
+    private CountryRepository.CountryName existing(String name) throws SQLException {
+        for (var country : countries.activeNames()) {
             if (country.name().equalsIgnoreCase(name)) return country;
         }
         throw new IllegalArgumentException("存在しない国名です: " + name);

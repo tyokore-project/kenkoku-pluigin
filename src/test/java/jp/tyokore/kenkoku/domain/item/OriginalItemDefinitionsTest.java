@@ -49,6 +49,8 @@ class OriginalItemDefinitionsTest {
             var repository = new OriginalItemRepository(store);
             repository.save(sword);
             assertEquals(sword, repository.find(5).orElseThrow());
+            assertEquals(Map.of(sword.identifier(), sword),
+                    repository.forDisplay(java.util.Set.of(sword.identifier(), "missing")));
 
             var updated = new Definition(5, "miner_potato", "minecraft:diamond_sword", "新しい名前",
                     List.of(), Map.of(), List.of());

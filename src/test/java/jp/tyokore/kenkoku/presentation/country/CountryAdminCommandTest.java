@@ -111,7 +111,7 @@ class CountryAdminCommandTest {
         var king = UUID.randomUUID();
         when(countries.find(1)).thenReturn(Optional.of(new Country(1, "建国", List.of(king))));
         when(countries.find(99)).thenReturn(Optional.empty());
-        when(countries.all()).thenReturn(List.of(country(1, "建国", king)));
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(1, "建国")));
         doThrow(new IllegalArgumentException("既に国王です。")).when(countries).addKing(eq(1), eq(king), anyBoolean());
         doThrow(new IllegalArgumentException("国王ではありません。")).when(countries).removeKing(eq(1), any());
         doThrow(new java.sql.SQLException("duplicate")).when(countries).save(new Country(3, "建国", List.of()));
@@ -131,7 +131,7 @@ class CountryAdminCommandTest {
     @Test void kingAcceptsNameAndSingleSelectorButRejectsMultiple() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
         UUID kingId = UUID.randomUUID();
-        when(countries.all()).thenReturn(List.of(country(1, "建国")));
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(1, "建国")));
         Player alice = mock(Player.class);
         when(alice.getUniqueId()).thenReturn(kingId);
         Player bob = mock(Player.class);
@@ -145,7 +145,7 @@ class CountryAdminCommandTest {
         verify(countries).addKing(1, kingId, false);
         verify(sender).sendMessage(contains("1人だけ"));
 
-        when(countries.all()).thenReturn(List.of(country(1, "建国", kingId)));
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(1, "建国")));
         try (var bukkit = mockStatic(Bukkit.class)) {
             bukkit.when(() -> Bukkit.selectEntities(sender, "@p")).thenReturn(List.of(alice));
             command.onCommand(sender, null, "kcountry", new String[] {"king", "remove", "建国", "@p"});
@@ -158,7 +158,7 @@ class CountryAdminCommandTest {
         UUID kingId = UUID.randomUUID();
         Player alice = mock(Player.class);
         when(alice.getUniqueId()).thenReturn(kingId);
-        when(countries.all()).thenReturn(List.of(country(1, "建国")));
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(1, "建国")));
         when(roles.find("king")).thenReturn(Optional.of(new RoleDefinition("king", "国王", Set.of("kenkoku.role.king"))));
         when(applier.apply(alice)).thenReturn(true);
         try (var bukkit = mockStatic(Bukkit.class)) {
@@ -175,7 +175,7 @@ class CountryAdminCommandTest {
         when(sender.hasPermission(anyString())).thenReturn(true);
         UUID id = UUID.randomUUID();
         var player = mock(Player.class);
-        when(countries.all()).thenReturn(List.of(country(1, "New Town", id)));
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(1, "New Town")));
         try (var bukkit = mockStatic(Bukkit.class)) {
             bukkit.when(() -> Bukkit.getPlayer(id)).thenReturn(player);
             command.onCommand(sender, null, "kcountry", new String[] {"king", "remove", "New", "Town", id.toString()});
@@ -189,7 +189,7 @@ class CountryAdminCommandTest {
     @Test void kingAddSucceedsWithAWarningWhenTheKingRoleIsUndefined() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
         UUID kingId = UUID.randomUUID();
-        when(countries.all()).thenReturn(List.of(country(1, "建国")));
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(1, "建国")));
         when(roles.find("king")).thenReturn(Optional.empty());
 
         command.onCommand(sender, null, "kcountry", new String[] {"king", "add", "建国", kingId.toString()});
@@ -202,7 +202,7 @@ class CountryAdminCommandTest {
 
     @Test void kingRejectsAnUnknownCountryName() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
-        when(countries.all()).thenReturn(List.of(country(1, "建国")));
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(1, "建国")));
 
         command.onCommand(sender, null, "kcountry", new String[] {"king", "add", "無い国", UUID.randomUUID().toString()});
 
