@@ -3,7 +3,7 @@ package jp.tyokore.kenkoku.presentation.country;
 import java.util.List;
 import java.util.UUID;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
-import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.CountryName;
 import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -18,7 +18,7 @@ class NationalityAdminCommandTest {
     private final NationalityAdminCommand command = new NationalityAdminCommand(nationalities, countries);
 
     @org.junit.jupiter.api.BeforeEach void countries() throws Exception {
-        when(countries.all()).thenReturn(List.of(new Country(2, "New Town", List.of())));
+        when(countries.activeNames()).thenReturn(List.of(new CountryName(2, "New Town")));
     }
 
     @Test void acceptsMultiWordNamesAndRejectsUnknownNames() throws Exception {
@@ -36,7 +36,7 @@ class NationalityAdminCommandTest {
     @org.junit.jupiter.params.provider.ValueSource(strings = {"7", "007", "+7"})
     void rejectsAmbiguousNumericNameWithoutChangingMembership(String name) throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
-        when(countries.all()).thenReturn(List.of(new Country(2, name, List.of()), new Country(7, "East", List.of())));
+        when(countries.activeNames()).thenReturn(List.of(new CountryName(2, name), new CountryName(7, "East")));
         command.onCommand(sender, null, "knationality", new String[] {"set", player.toString(), name});
         verifyNoInteractions(nationalities);
         verify(sender).sendMessage(contains("重複"));
