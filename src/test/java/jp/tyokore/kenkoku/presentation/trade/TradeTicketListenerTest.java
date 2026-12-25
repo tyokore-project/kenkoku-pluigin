@@ -51,7 +51,6 @@ class TradeTicketListenerTest {
         ItemStack item = mock(ItemStack.class);
         ItemMeta meta = mock(ItemMeta.class);
         PersistentDataContainer data = mock(PersistentDataContainer.class);
-        when(item.getType()).thenReturn(TradeTicket.MATERIAL);
         when(item.hasItemMeta()).thenReturn(true);
         when(item.getItemMeta()).thenReturn(meta);
         when(meta.getPersistentDataContainer()).thenReturn(data);

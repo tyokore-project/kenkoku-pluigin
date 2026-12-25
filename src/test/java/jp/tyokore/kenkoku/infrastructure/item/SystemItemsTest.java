@@ -25,6 +25,34 @@ class SystemItemsTest {
         assertEquals(Material.PAPER, SystemItems.countryInvitation().material());
         assertEquals("招待状", SystemItems.countryInvitation().name());
         assertEquals(List.of("右クリック / タップで招待を確認"), SystemItems.countryInvitation().lore());
+        assertEquals(Material.BOOK, SystemItems.countryManagement().material());
+        assertEquals("国管理の帳簿", SystemItems.countryManagement().name());
+        assertEquals(List.of("右クリック / タップで国を管理"), SystemItems.countryManagement().lore());
+        assertEquals(Material.WANDERING_TRADER_SPAWN_EGG, SystemItems.tradeTicket().material());
+        assertEquals("取引チケット", SystemItems.tradeTicket().name());
+        assertEquals(List.of(), SystemItems.tradeTicket().lore());
+    }
+
+    @Test void readsTheCountryManagementAndTradeTicketDefinitions() throws Exception {
+        Files.writeString(directory.resolve("country_management.conf"), """
+            material = "minecraft:written_book"
+            name = "帳簿"
+            lore = ["国を開く"]
+            """);
+        Files.writeString(directory.resolve("trade_ticket.conf"), """
+            material = "minecraft:paper"
+            name = "チケット"
+            lore = ["取引する"]
+            """);
+
+        SystemItems.load(directory);
+
+        assertEquals(Material.WRITTEN_BOOK, SystemItems.countryManagement().material());
+        assertEquals("帳簿", SystemItems.countryManagement().name());
+        assertEquals(List.of("国を開く"), SystemItems.countryManagement().lore());
+        assertEquals(Material.PAPER, SystemItems.tradeTicket().material());
+        assertEquals("チケット", SystemItems.tradeTicket().name());
+        assertEquals(List.of("取引する"), SystemItems.tradeTicket().lore());
     }
 
     @Test void readsTheInvitationDefinition() throws Exception {

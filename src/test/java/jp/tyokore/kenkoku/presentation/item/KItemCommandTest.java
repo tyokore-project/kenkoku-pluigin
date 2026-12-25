@@ -3,8 +3,10 @@ package jp.tyokore.kenkoku.presentation.item;
 import java.util.HashMap;
 import java.util.List;
 import jp.tyokore.kenkoku.infrastructure.country.CountryInvitationItem;
+import jp.tyokore.kenkoku.infrastructure.country.CountryManagementItem;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
 import jp.tyokore.kenkoku.infrastructure.currency.WalletFactory;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
 import jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -85,6 +87,46 @@ class KItemCommandTest {
         command.onCommand(sender, null, "kitem", new String[] {"give", "Alice", "country_invitation", "5"});
 
         verify(sender).sendMessage(contains("値"));
+    }
+
+    @Test void givesACountryManagementBook() {
+        permittedTarget();
+        ItemStack book = mock(ItemStack.class);
+        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class);
+                MockedStatic<CountryManagementItem> books = mockStatic(CountryManagementItem.class)) {
+            bukkit.when(() -> Bukkit.getPlayerExact("Alice")).thenReturn(target);
+            books.when(CountryManagementItem::create).thenReturn(book);
+
+            command.onCommand(sender, null, "kitem", new String[] {"give", "Alice", "country_management"});
+
+            verify(inventory).addItem(book);
+            verify(sender).sendMessage(contains("country_management"));
+        }
+    }
+
+    @Test void givesATradeTicket() {
+        permittedTarget();
+        ItemStack ticket = mock(ItemStack.class);
+        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class);
+                MockedStatic<TradeTicket> tickets = mockStatic(TradeTicket.class)) {
+            bukkit.when(() -> Bukkit.getPlayerExact("Alice")).thenReturn(target);
+            tickets.when(TradeTicket::create).thenReturn(ticket);
+
+            command.onCommand(sender, null, "kitem", new String[] {"give", "Alice", "trade_ticket"});
+
+            verify(inventory).addItem(ticket);
+            verify(sender).sendMessage(contains("trade_ticket"));
+        }
+    }
+
+    @Test void countryManagementAndTradeTicketRejectAValue() {
+        permittedTarget();
+
+        command.onCommand(sender, null, "kitem", new String[] {"give", "Alice", "country_management", "5"});
+        command.onCommand(sender, null, "kitem", new String[] {"give", "Alice", "trade_ticket", "5"});
+
+        verify(inventory, never()).addItem(any());
+        verify(sender, times(2)).sendMessage(contains("値"));
     }
 
     @Test void givesABanknoteWithItsValue() {
@@ -172,7 +214,8 @@ class KItemCommandTest {
 
         assertEquals(List.of("give"),
                 command.onTabComplete(sender, null, "kitem", new String[] {""}));
-        assertEquals(List.of("miner_potato", "wallet", "banknote", "spawn_egg", "country_invitation"),
+        assertEquals(List.of("miner_potato", "wallet", "banknote", "spawn_egg", "country_invitation",
+                        "country_management", "trade_ticket"),
                 command.onTabComplete(sender, null, "kitem", new String[] {"give", "Alice", ""}));
         assertEquals(List.of("miner_potato"),
                 command.onTabComplete(sender, null, "kitem", new String[] {"give", "Alice", "miner_potato", ""}));

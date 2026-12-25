@@ -1,30 +1,35 @@
 package jp.tyokore.kenkoku.infrastructure.trade;
 
 import net.kyori.adventure.text.Component;
-import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
 import jp.tyokore.kenkoku.infrastructure.item.ItemIdentity;
+import jp.tyokore.kenkoku.infrastructure.item.SystemItems;
 
 /**
- * The ticket that the custom trade view asks for. A spawn egg is used so the
- * item cannot be a crafting ingredient, and it is never a banknote.
+ * The ticket that the custom trade view asks for. Its material is configured,
+ * with a spawn egg as the default so the item cannot be a crafting ingredient
+ * and is never a banknote.
  */
 public final class TradeTicket {
     public static final String IDENTIFIER = "trade_ticket";
-    public static final Material MATERIAL = Material.WANDERING_TRADER_SPAWN_EGG;
 
     private TradeTicket() {}
 
     public static ItemStack create() {
-        ItemStack ticket = new ItemStack(MATERIAL, 1);
+        var definition = SystemItems.tradeTicket();
+        ItemStack ticket = new ItemStack(definition.material(), 1);
         var meta = ticket.getItemMeta();
-        meta.displayName(Component.text("取引チケット"));
+        if (meta == null) throw new IllegalArgumentException("Item does not support metadata");
+        meta.displayName(Component.text(definition.name()));
+        if (!definition.lore().isEmpty()) {
+            meta.lore(definition.lore().stream().map(Component::text).toList());
+        }
         ticket.setItemMeta(meta);
         ItemIdentity.set(ticket, IDENTIFIER);
         return ticket;
     }
 
     public static boolean isTicket(ItemStack item) {
-        return item != null && item.getType() == MATERIAL && IDENTIFIER.equals(ItemIdentity.get(item));
+        return IDENTIFIER.equals(ItemIdentity.get(item));
     }
 }

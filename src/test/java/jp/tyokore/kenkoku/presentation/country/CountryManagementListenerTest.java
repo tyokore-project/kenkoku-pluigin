@@ -65,7 +65,7 @@ class CountryManagementListenerTest {
     }
 
     @Test void ignoresTheConfiguredMaterialWithoutTheIdentifier() {
-        var event = interact(item(CountryManagementItem.MATERIAL, null));
+        var event = interact(item(Material.BOOK, null));
 
         new CountryManagementListener(settings(NpcGuiType.NORMAL), true).onInteract(event);
 
@@ -78,7 +78,7 @@ class CountryManagementListenerTest {
     }
 
     private static ItemStack managementItem() {
-        return item(CountryManagementItem.MATERIAL, CountryManagementItem.IDENTIFIER);
+        return item(Material.BOOK, CountryManagementItem.IDENTIFIER);
     }
 
     private static ItemStack item(Material material, String identifier) {
