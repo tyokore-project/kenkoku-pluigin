@@ -34,7 +34,7 @@ public final class PtpCommand implements CommandExecutor, TabCompleter {
                 case 1 -> CommandCompletions.filter(pointNames(), args[0]);
                 // Target is operator-only (see TeleportArguments); the fee is numeric.
                 case 2 -> sender.hasPermission(TeleportArguments.PERMISSION)
-                        ? CommandCompletions.onlinePlayers(args[1]) : List.of();
+                        ? CommandCompletions.onlinePlayers(sender, args[1]) : List.of();
                 default -> List.of();
             };
         } catch (SQLException e) {

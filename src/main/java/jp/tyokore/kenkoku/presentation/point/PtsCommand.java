@@ -58,7 +58,7 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
 
     private List<String> countryNames(String prefix) throws SQLException {
         var names = new ArrayList<String>();
-        for (var country : countries.all()) names.add(country.name());
+        for (var country : countries.activeNames()) names.add(country.name());
         return CommandCompletions.filter(names, prefix);
     }
 
@@ -115,7 +115,7 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
     }
 
     private Integer resolveCountryId(String name) throws SQLException {
-        for (var country : countries.all()) {
+        for (var country : countries.activeNames()) {
             if (country.name().equals(name)) return country.id();
         }
         throw new IllegalArgumentException("国が見つかりません: " + name);

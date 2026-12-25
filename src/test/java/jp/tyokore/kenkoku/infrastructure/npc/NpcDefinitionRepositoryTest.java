@@ -36,9 +36,31 @@ class NpcDefinitionRepositoryTest {
 
             assertEquals(quest, repository.trade(5).orElseThrow());
             assertEquals(owner, repository.npc(1).orElseThrow());
+            var display = repository.npcForDisplay(1).orElseThrow().offers();
+            assertEquals(List.of(quest, quest), display.stream().map(Offer::definition).toList());
+            assertEquals("表示のみ", display.get(1).viewName());
+            assertEquals(quest, repository.npcForDisplay(2).orElseThrow().offers().getFirst().definition());
             assertEquals(sharer, repository.npc(2).orElseThrow());
             assertTrue(repository.npc(3).isEmpty());
             assertTrue(repository.trade(6).isEmpty());
+        }
+    }
+
+    @Test void referencesDoNotReadTradeItemsUntilResolved() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            var repository = new NpcDefinitionRepository(store);
+            repository.saveTrade(5, quest);
+            var npc = new NpcFileDefinition(2, "Sharer", NpcFileDefinition.Type.TRADE, null, 1, null,
+                    List.of(new Offer(5, 3, "minecraft:paper", null)));
+            repository.save(npc);
+            store.execute(connection -> {
+                try (var statement = connection.createStatement()) {
+                    statement.execute("ALTER TABLE trade_cost_items RENAME TO hidden_costs");
+                    statement.execute("ALTER TABLE trade_reward_items RENAME TO hidden_rewards");
+                }
+                return null;
+            });
+            assertEquals(npc, repository.npc(2).orElseThrow());
         }
     }
 

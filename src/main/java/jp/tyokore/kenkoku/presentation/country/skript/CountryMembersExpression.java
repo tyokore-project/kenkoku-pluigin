@@ -41,6 +41,8 @@ public final class CountryMembersExpression extends SimpleExpression<String> {
         try {
             return entries(CountrySkript.nationalities(), CountrySkript.roles(), id.intValue());
         } catch (SQLException e) {
+            java.util.logging.Logger.getLogger(CountryMembersExpression.class.getName()).log(
+                    java.util.logging.Level.WARNING, "Skript database operation failed", e);
             return new String[0];
         }
     }

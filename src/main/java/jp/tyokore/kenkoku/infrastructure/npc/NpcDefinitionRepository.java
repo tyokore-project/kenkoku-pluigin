@@ -134,6 +134,15 @@ public final class NpcDefinitionRepository {
     }
 
     public Optional<NpcFileDefinition> npc(int id) throws SQLException {
+        return npc(id, false);
+    }
+
+    /** Display only: resolve shared trades too, without changing the editable inline/reference distinction. */
+    public Optional<NpcFileDefinition> npcForDisplay(int id) throws SQLException {
+        return npc(id, true);
+    }
+
+    private Optional<NpcFileDefinition> npc(int id, boolean resolveReferences) throws SQLException {
         if (id <= 0) throw new IllegalArgumentException("NPC ID must be positive");
         return store.execute(connection -> {
             String name;
@@ -164,14 +173,29 @@ public final class NpcDefinitionRepository {
                 }
             }
             var offers = new ArrayList<Offer>();
+            Map<Integer, List<ItemAmount>> costs = null;
+            Map<Integer, List<ItemAmount>> rewards = null;
             try (var statement = connection.prepareStatement(
-                    "SELECT slot, trade_id, view_item_id, view_name, inline FROM npc_offers WHERE npc_id = ? ORDER BY slot")) {
+                    "SELECT o.slot, o.trade_id, o.view_item_id, o.view_name, o.inline, t.title, t.type, "
+                            + "t.currency_cost, t.currency_reward, t.completion_limit FROM npc_offers o "
+                            + "LEFT JOIN trades t ON t.id = o.trade_id WHERE o.npc_id = ? ORDER BY o.slot")) {
                 statement.setInt(1, id);
                 try (var result = statement.executeQuery()) {
                     while (result.next()) {
                         int tradeId = result.getInt(2);
-                        offers.add(new Offer(tradeId, result.getInt(1), result.getString(3), result.getString(4),
-                                result.getInt(5) == 1 ? trade(connection, tradeId) : null));
+                        TradeFileDefinition trade = null;
+                        if ((resolveReferences || result.getInt(5) == 1) && result.getString(6) != null) {
+                            if (costs == null) {
+                                costs = offerItems(connection, "trade_cost_items", id, resolveReferences);
+                                rewards = offerItems(connection, "trade_reward_items", id, resolveReferences);
+                            }
+                            trade = new TradeFileDefinition(result.getString(6),
+                                    TradeFileDefinition.Type.valueOf(result.getString(7)),
+                                    new TradeTerms(result.getLong(8), costs.getOrDefault(tradeId, List.of())),
+                                    result.getLong(9), rewards.getOrDefault(tradeId, List.of()),
+                                    result.getObject(10) == null ? null : result.getInt(10));
+                        }
+                        offers.add(new Offer(tradeId, result.getInt(1), result.getString(3), result.getString(4), trade));
                     }
                 }
             }
@@ -179,6 +203,24 @@ public final class NpcDefinitionRepository {
                     new NpcFileDefinition.Option(pointRadius,
                             distancePricing == null ? null : distancePricing != 0, baseFee, perBlock, rankStep)));
         });
+    }
+
+    private static Map<Integer, List<ItemAmount>> offerItems(Connection connection, String table, int npcId, boolean resolveReferences)
+            throws SQLException {
+        var items = new LinkedHashMap<Integer, List<ItemAmount>>();
+        try (var statement = connection.prepareStatement(
+                "SELECT trade_id, item_key, amount FROM " + table
+                        + " WHERE trade_id IN (SELECT trade_id FROM npc_offers WHERE npc_id = ?"
+                        + (resolveReferences ? "" : " AND inline = 1") + ") ORDER BY trade_id, position")) {
+            statement.setInt(1, npcId);
+            try (var result = statement.executeQuery()) {
+                while (result.next()) {
+                    items.computeIfAbsent(result.getInt(1), ignored -> new ArrayList<>())
+                            .add(new ItemAmount(result.getString(2), result.getInt(3)));
+                }
+            }
+        }
+        return items;
     }
 
     /** Saves or updates one trade definition by ID. */

@@ -56,9 +56,9 @@ class RoleAdminCommandTest {
                 "king", new RoleDefinition("king", "国王", Set.of("kenkoku.role.king")),
                 "commoner", new RoleDefinition("commoner", "平民", Set.of()))));
         when(service.find("king")).thenReturn(java.util.Optional.of(new RoleDefinition("king", "国王", Set.of())));
-        when(countries.all()).thenReturn(List.of(
-                new CountryRepository.Country(1, "建国", List.of()),
-                new CountryRepository.Country(2, "秋津", List.of())));
+        when(countries.activeNames()).thenReturn(List.of(
+                new CountryRepository.CountryName(1, "建国"),
+                new CountryRepository.CountryName(2, "秋津")));
         Supplier<Collection<Player>> online = () -> List.of(alice);
         return new RoleAdminCommand(service, applier, online, reload, nationalities, countries);
     }

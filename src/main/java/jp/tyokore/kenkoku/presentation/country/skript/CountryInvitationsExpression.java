@@ -40,6 +40,8 @@ public final class CountryInvitationsExpression extends SimpleExpression<String>
             return entries(CountrySkript.invitations(), id.intValue(), System.currentTimeMillis(),
                     ZoneId.systemDefault());
         } catch (SQLException e) {
+            java.util.logging.Logger.getLogger(CountryInvitationsExpression.class.getName()).log(
+                    java.util.logging.Level.WARNING, "Skript database operation failed", e);
             return new String[0];
         }
     }

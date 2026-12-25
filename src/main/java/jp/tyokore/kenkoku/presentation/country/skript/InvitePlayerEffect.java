@@ -56,6 +56,8 @@ public final class InvitePlayerEffect extends Effect {
                 case ALREADY_MEMBER -> invitee.getName() + " は既に国に所属しています。";
             };
         } catch (SQLException e) {
+            java.util.logging.Logger.getLogger(InvitePlayerEffect.class.getName()).log(
+                    java.util.logging.Level.WARNING, "Skript database operation failed", e);
             return "招待の保存に失敗しました。";
         }
     }

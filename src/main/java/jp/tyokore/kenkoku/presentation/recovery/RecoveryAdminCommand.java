@@ -26,8 +26,8 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
     public static final String PERMISSION = "kenkoku.recovery.admin";
 
     private static final String USAGE = "使い方: /krecovery list"
-            + " | /krecovery trade <プレイヤー> <取引ID>"
-            + " | /krecovery banknote <プレイヤー> <DEPOSIT|WITHDRAWAL> <金額>";
+            + " | /krecovery trade <プレイヤー> <取引ID> [--reason 理由...]"
+            + " | /krecovery banknote <プレイヤー> <DEPOSIT|WITHDRAWAL> <金額> [--reason 理由...]";
 
     private final TradeRecovery trades;
     private final BanknoteRecovery notes;
@@ -45,7 +45,7 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
         try {
             return switch (args.length) {
                 case 1 -> CommandCompletions.filter(List.of("list", "trade", "banknote"), args[0]);
-                case 2 -> CommandCompletions.onlinePlayers(args[1]);
+                case 2 -> CommandCompletions.onlinePlayers(sender, args[1]);
                 case 3 -> args[0].equals("trade") ? tradeIds(sender, args[1], args[2])
                         : args[0].equals("banknote") ? banknoteKinds(sender, args[1], args[2]) : List.of();
                 case 4 -> args[0].equals("banknote") ? banknoteValues(sender, args[1], args[2], args[3]) : List.of();
@@ -100,7 +100,7 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
                     list(sender);
                 }
                 case "trade" -> {
-                    if (args.length != 3) throw new IllegalArgumentException();
+                    String reason = reason(args, 3);
                     UUID player;
                     try {
                         player = PlayerTargets.uuid(sender, args[1]);
@@ -108,10 +108,10 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
                         sender.sendMessage("§c" + e.getMessage());
                         return true;
                     }
-                    resolveTrade(sender, player, Integer.parseInt(args[2]));
+                    resolveTrade(sender, player, Integer.parseInt(args[2]), reason);
                 }
                 case "banknote" -> {
-                    if (args.length != 4) throw new IllegalArgumentException();
+                    String reason = reason(args, 4);
                     UUID player;
                     try {
                         player = PlayerTargets.uuid(sender, args[1]);
@@ -120,7 +120,7 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
                         return true;
                     }
                     resolveBanknote(sender, player,
-                            BanknoteRecovery.Kind.valueOf(args[2]), Long.parseLong(args[3]));
+                            BanknoteRecovery.Kind.valueOf(args[2]), Long.parseLong(args[3]), reason);
                 }
                 default -> throw new IllegalArgumentException();
             }
@@ -153,18 +153,28 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
         }
     }
 
-    private void resolveTrade(CommandSender sender, UUID player, int tradeId) throws SQLException {
+    private static String reason(String[] args, int start) {
+        if (args.length == start) return "未指定";
+        if (args.length <= start + 1 || !args[start].equals("--reason")) throw new IllegalArgumentException();
+        String reason = String.join(" ", java.util.Arrays.copyOfRange(args, start + 1, args.length)).strip();
+        if (reason.isEmpty() || reason.length() > 200 || reason.chars().anyMatch(Character::isISOControl)) {
+            throw new IllegalArgumentException();
+        }
+        return reason;
+    }
+
+    private void resolveTrade(CommandSender sender, UUID player, int tradeId, String reason) throws SQLException {
         if (!trades.isPending(player, tradeId)) {
             sender.sendMessage("§c該当する保留はありません。取引: " + PlayerTargets.displayName(player) + " trade=" + tradeId);
             return;
         }
         trades.resolve(player, tradeId);
         logger.info("Recovery resolved by " + sender.getName()
-                + ": trade player=" + player + " tradeId=" + tradeId + " at " + Instant.now());
+                + ": trade player=" + player + " tradeId=" + tradeId + " at " + Instant.now() + " reason=" + reason);
         sender.sendMessage("§a保留を解除しました。取引: " + PlayerTargets.displayName(player) + " trade=" + tradeId);
     }
 
-    private void resolveBanknote(CommandSender sender, UUID player, BanknoteRecovery.Kind kind, long value)
+    private void resolveBanknote(CommandSender sender, UUID player, BanknoteRecovery.Kind kind, long value, String reason)
             throws SQLException {
         var pending = notes.pending(player);
         if (pending.isEmpty() || pending.get().kind() != kind || pending.get().value() != value) {
@@ -174,7 +184,7 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
         }
         notes.complete(player);
         logger.info("Recovery resolved by " + sender.getName()
-                + ": banknote player=" + player + " kind=" + kind + " value=" + value + " at " + Instant.now());
+                + ": banknote player=" + player + " kind=" + kind + " value=" + value + " at " + Instant.now() + " reason=" + reason);
         sender.sendMessage("§a保留を解除しました。紙幣: " + PlayerTargets.displayName(player) + " kind=" + kind + " value=" + value);
     }
 }

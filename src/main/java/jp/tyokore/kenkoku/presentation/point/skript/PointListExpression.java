@@ -37,6 +37,8 @@ public final class PointListExpression extends SimpleExpression<String> {
         try {
             return entries(KenkokuSkriptAddon.service(), target, range.doubleValue(), option);
         } catch (SQLException e) {
+            java.util.logging.Logger.getLogger(PointListExpression.class.getName()).log(
+                    java.util.logging.Level.WARNING, "Skript database operation failed", e);
             return new String[0];
         }
     }

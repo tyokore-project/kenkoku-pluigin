@@ -39,7 +39,11 @@ public final class TeleportPointEffect extends Effect {
     static String teleport(PointListService service, Player player, int id) {
         try {
             return service.select(player, id).result().name();
-        } catch (SQLException | IllegalArgumentException e) {
+        } catch (SQLException e) {
+            java.util.logging.Logger.getLogger(TeleportPointEffect.class.getName()).log(
+                    java.util.logging.Level.WARNING, "Skript database operation failed", e);
+            return "ERROR";
+        } catch (IllegalArgumentException e) {
             return "ERROR";
         }
     }

@@ -52,6 +52,7 @@ public final class AcceptInvitationEffect extends Effect {
                 case ALREADY_MEMBER -> "既に国に所属しています。";
             };
         } catch (SQLException e) {
+            LOGGER.log(Level.WARNING, "Invitation acceptance failed", e);
             return "参加に失敗しました。";
         }
     }

@@ -33,18 +33,19 @@ public final class TradeEntriesExpression extends SimpleExpression<String> {
         try {
             return entries(TradeSkript.definitions(), TradeSkript.currency(), id.intValue());
         } catch (SQLException e) {
+            java.util.logging.Logger.getLogger(TradeEntriesExpression.class.getName()).log(
+                    java.util.logging.Level.WARNING, "Skript database operation failed", e);
             return new String[0];
         }
     }
 
     static String[] entries(NpcDefinitionRepository definitions, CurrencySettings currency, int npcId)
             throws SQLException {
-        var npc = definitions.npc(npcId).orElse(null);
+        var npc = definitions.npcForDisplay(npcId).orElse(null);
         if (npc == null) return new String[0];
         var rows = new ArrayList<String>();
         for (var offer : npc.offers()) {
-            var trade = offer.definition() != null ? offer.definition()
-                    : definitions.trade(offer.tradeId()).orElse(null);
+            var trade = offer.definition();
             if (trade == null) continue;
             rows.add(offer.tradeId() + "|" + trade.title().replace("|", "/") + "|" + type(trade.type()) + "|"
                     + cost(trade.costs(), currency) + "|" + reward(trade, currency) + "|"

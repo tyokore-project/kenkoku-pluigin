@@ -48,6 +48,8 @@ public final class ItemExpression extends SimpleExpression<ItemStack> {
                     .map(definition -> new ItemStack[] {factory.create(definition)})
                     .orElseGet(() -> new ItemStack[0]);
         } catch (SQLException e) {
+            java.util.logging.Logger.getLogger(ItemExpression.class.getName()).log(
+                    java.util.logging.Level.WARNING, "Skript database operation failed", e);
             return new ItemStack[0];
         }
     }
