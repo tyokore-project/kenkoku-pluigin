@@ -18,7 +18,7 @@ on load:
         send "FAIL: 帳簿に前の招待先が残っています" to console
     if uncolored name of slot 0 of {_menu} is not "国民46 ｜ 大臣 ...":
         send "FAIL: 帳簿の代表役職" to console
-    if uncolored line 4 of lore of slot 0 of {_menu} is not "・ 商人":
+    if uncolored line 4 of lore of slot 0 of {_menu} is not "- 商人":
         send "FAIL: 帳簿の役職詳細" to console
     if slot 1 of {_menu} is not air:
         send "FAIL: 帳簿に前のページが残っています" to console

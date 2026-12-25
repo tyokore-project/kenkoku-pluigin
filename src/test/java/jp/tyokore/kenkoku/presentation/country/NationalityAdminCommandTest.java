@@ -2,6 +2,8 @@ package jp.tyokore.kenkoku.presentation.country;
 
 import java.util.List;
 import java.util.UUID;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
 import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -12,9 +14,39 @@ import static org.mockito.Mockito.*;
 
 class NationalityAdminCommandTest {
     private final NationalityRepository nationalities = mock(NationalityRepository.class);
-    private final NationalityAdminCommand command = new NationalityAdminCommand(nationalities);
+    private final CountryRepository countries = mock(CountryRepository.class);
+    private final NationalityAdminCommand command = new NationalityAdminCommand(nationalities, countries);
+
+    @org.junit.jupiter.api.BeforeEach void countries() throws Exception {
+        when(countries.all()).thenReturn(List.of(new Country(2, "New Town", List.of())));
+    }
+
+    @Test void acceptsMultiWordNamesAndRejectsUnknownNames() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        command.onCommand(sender, null, "knationality", new String[] {"set", player.toString(), "new", "Town"});
+        command.onCommand(sender, null, "knationality", new String[] {"set", player.toString(), "Unknown"});
+        verify(nationalities).assign(player, 2);
+        verifyNoMoreInteractions(nationalities);
+        verify(sender).sendMessage(contains("存在しない国名"));
+    }
     private final CommandSender sender = mock(CommandSender.class);
     private final UUID player = UUID.randomUUID();
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"7", "007", "+7"})
+    void rejectsAmbiguousNumericNameWithoutChangingMembership(String name) throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        when(countries.all()).thenReturn(List.of(new Country(2, name, List.of()), new Country(7, "East", List.of())));
+        command.onCommand(sender, null, "knationality", new String[] {"set", player.toString(), name});
+        verifyNoInteractions(nationalities);
+        verify(sender).sendMessage(contains("重複"));
+    }
+
+    @Test void acceptsPaddedLegacyIdWhenUnambiguous() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        command.onCommand(sender, null, "knationality", new String[] {"set", player.toString(), "002"});
+        verify(nationalities).assign(player, 2);
+    }
 
     @Test void requiresPermission() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(false);

@@ -175,10 +175,8 @@ public final class NpcTradeListener implements Listener {
             case SELL -> "販売";
             case BUY -> "買取";
         }, NamedTextColor.AQUA)));
-        lore.add(Component.text("■ 支払い: ", NamedTextColor.GRAY)
-                .append(terms(trade.costs().currencyCost(), trade.costs().items(), currency, itemNames).color(NamedTextColor.WHITE)));
-        lore.add(Component.text("■ 受取: ", NamedTextColor.GRAY)
-                .append(terms(trade.currencyReward(), trade.itemRewards(), currency, itemNames).color(NamedTextColor.WHITE)));
+        appendTerms(lore, "支払い", trade.costs().currencyCost(), trade.costs().items(), currency, itemNames);
+        appendTerms(lore, "受取", trade.currencyReward(), trade.itemRewards(), currency, itemNames);
         if (trade.type() == TradeFileDefinition.Type.QUEST) {
             lore.add(Component.text("■ 回数上限: ", NamedTextColor.GRAY)
                     .append(Component.text(String.valueOf(trade.limit()), NamedTextColor.YELLOW)));
@@ -188,19 +186,15 @@ public final class NpcTradeListener implements Listener {
         return item;
     }
 
-    private static Component terms(long currencyAmount, List<ItemAmount> items, CurrencySettings currency,
-            Function<String, Component> itemNames) {
-        var parts = new ArrayList<Component>();
-        if (currencyAmount > 0) parts.add(Component.text(currency.display(currencyAmount)));
+    private static void appendTerms(List<Component> lore, String label, long amount, List<ItemAmount> items,
+            CurrencySettings currency, Function<String, Component> itemNames) {
+        lore.add(Component.text("## " + label, NamedTextColor.YELLOW));
+        var bullet = Component.text("- ", NamedTextColor.WHITE);
+        if (amount > 0) lore.add(bullet.append(Component.text(currency.display(amount))));
         for (ItemAmount item : items) {
-            parts.add(itemNames.apply(item.key()).append(Component.text(" x" + item.amount())));
+            lore.add(bullet.append(itemNames.apply(item.key())).append(Component.text(" x" + item.amount())));
         }
-        var line = Component.text("");
-        for (int i = 0; i < parts.size(); i++) {
-            if (i > 0) line = line.append(Component.text(", "));
-            line = line.append(parts.get(i));
-        }
-        return parts.isEmpty() ? Component.text("なし") : line;
+        if (amount == 0 && items.isEmpty()) lore.add(bullet.append(Component.text("なし")));
     }
 
     /**
