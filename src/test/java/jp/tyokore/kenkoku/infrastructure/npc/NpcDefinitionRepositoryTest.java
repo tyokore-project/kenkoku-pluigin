@@ -36,6 +36,10 @@ class NpcDefinitionRepositoryTest {
 
             assertEquals(quest, repository.trade(5).orElseThrow());
             assertEquals(owner, repository.npc(1).orElseThrow());
+            var display = repository.npcForDisplay(1).orElseThrow().offers();
+            assertEquals(List.of(quest, quest), display.stream().map(Offer::definition).toList());
+            assertEquals("表示のみ", display.get(1).viewName());
+            assertEquals(quest, repository.npcForDisplay(2).orElseThrow().offers().getFirst().definition());
             assertEquals(sharer, repository.npc(2).orElseThrow());
             assertTrue(repository.npc(3).isEmpty());
             assertTrue(repository.trade(6).isEmpty());

@@ -67,11 +67,14 @@ class RecoveryAdminCommandTest {
             assertTrue(trades.isPending(player, 7));
             verify(sender, atLeast(2)).sendMessage(contains("保留はありません"));
 
-            command.onCommand(sender, null, "krecovery", new String[] {"trade", player.toString(), "7"});
+            command.onCommand(sender, null, "krecovery", new String[] {"trade", player.toString(), "7", "--reason"});
+            assertTrue(trades.isPending(player, 7));
+            command.onCommand(sender, null, "krecovery",
+                    new String[] {"trade", player.toString(), "7", "--reason", "確認済み", "返金なし"});
             assertFalse(trades.isPending(player, 7));
             verify(logger).info(argThat((String message) -> message.contains("Admin")
                     && message.contains(player.toString()) && message.contains("trade")
-                    && message.contains("7")));
+                    && message.contains("7") && message.contains("reason=確認済み 返金なし")));
             verify(sender).sendMessage(contains("解除しました"));
         }
     }
@@ -96,7 +99,7 @@ class RecoveryAdminCommandTest {
             assertTrue(notes.pending(player).isEmpty());
             verify(logger).info(argThat((String message) -> message.contains("Admin")
                     && message.contains(player.toString()) && message.contains("banknote")
-                    && message.contains("WITHDRAWAL") && message.contains("40")));
+                    && message.contains("WITHDRAWAL") && message.contains("40") && message.contains("reason=未指定")));
         }
     }
 

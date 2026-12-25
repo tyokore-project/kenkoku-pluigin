@@ -11,7 +11,7 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 | `/ptlist [半径]` | 近隣ポイントを一覧します | なし |
 | `/kenkoku-points [raw]` | 近隣ポイントのチェストを開きます。`raw` で式の戻り値を表示します | なし（下記スクリプト導入時のみ） |
 | `/kbalance <get\|set\|add\|take> <プレイヤー> [金額]` | 共通通貨の残高を確認・補正します。プレイヤーは名前・セレクタ・UUID で指定できます | `kenkoku.balance.admin` |
-| `/krecovery list` / `/krecovery trade <プレイヤー> <取引ID>` / `/krecovery banknote <プレイヤー> <DEPOSIT\|WITHDRAWAL> <金額>` | 国の招待は帳簿の「保留中の招待」で確認します。このコマンドは復旧待ちの取引・紙幣を一覧し、対象を完全一致で指定した場合だけ保留を解除します（決済・返金・再実行は行いません） | `kenkoku.recovery.admin` |
+| `/krecovery list` / `/krecovery trade <プレイヤー> <取引ID> [--reason 理由...]` / `/krecovery banknote <プレイヤー> <DEPOSIT\|WITHDRAWAL> <金額> [--reason 理由...]` | 国の招待は帳簿の「保留中の招待」で確認します。このコマンドは復旧待ちの取引・紙幣を一覧し、対象を完全一致で指定した場合だけ保留を解除します（決済・返金・再実行は行いません） | `kenkoku.recovery.admin` |
 | `/npcspawn <egg\|place> <NPC ID>` | NPC のスポーンエッグを取得、または配置します | `kenkoku.npc.spawn` |
 | `/npcupdate` | 定義ファイルを再読込し、配置済み NPC を置き換えます | `kenkoku.npc.spawn` |
 | `/kitem give <プレイヤー> <識別子> [値] [データ...]` | アイテムを付与します。対象は名前・セレクタ（`@s` は実行者自身）・UUID で指定できます。識別子が `wallet` ならお財布（値は指定不可）、`banknote` なら金額（正の整数）、`spawn_egg` なら NPC ID（正の整数）、`country_invitation` なら招待状（値は指定不可）、`country_management` なら国王用の帳簿（値は指定不可）、`trade_ticket` なら取引チケット（値は指定不可）を渡し、それ以外はオリジナルアイテムとして `[値]` を個数、以降をデータとして扱います | `kenkoku.item.admin` |
@@ -116,7 +116,7 @@ permissions = ["kenkoku.role.king", "kenkoku.country.admin"]
 - 取引画面の結果は表示用です。標準の取引イベントをキャンセルし、登録済みNPC・画面・取引ID・チケットを検証した要求だけを専用処理へ渡します。
 - 国・国籍は `/kcountry`・`/knationality` で管理します。国を削除すると所属者は解除され、`nationality_history` に履歴が残ります。
 - テレポートの料金・権限制御は `/ptp`・`/pts`・Skript エフェクトで共通の処理を通ります。移動成功後に課金し、未課金・課金不明はログに残します。
-- 取引と紙幣の不確定状態は DB に保留として記録し、同じ操作の再実行を拒否します。自動照合は行わず、運営は `/krecovery list` で保留を確認し、`/krecovery trade <プレイヤー> <取引ID>` / `/krecovery banknote <プレイヤー> <DEPOSIT\|WITHDRAWAL> <金額>` で対象を完全一致で指定して解除します。プレイヤーは名前・セレクタ・UUID で指定できます。解除だけでは決済・返金・再実行を行わないため、結果を確認してから解除してください。解除時は実行者・対象・日時が INFO ログに残ります。
+- 取引と紙幣の不確定状態は DB に保留として記録し、同じ操作の再実行を拒否します。自動照合は行わず、運営は `/krecovery list` で保留を確認し、`/krecovery trade <プレイヤー> <取引ID> [--reason 理由...]` / `/krecovery banknote <プレイヤー> <DEPOSIT\|WITHDRAWAL> <金額> [--reason 理由...]` で対象を完全一致で指定して解除します。プレイヤーは名前・セレクタ・UUID で指定できます。解除だけでは決済・返金・再実行を行わないため、結果を確認してから解除してください。解除時は実行者・対象・日時・理由が INFO ログに残ります。理由は200文字以内で、省略時は「未指定」です。
 
 ## 取引の支払いと受渡し（P019〜P021）
 

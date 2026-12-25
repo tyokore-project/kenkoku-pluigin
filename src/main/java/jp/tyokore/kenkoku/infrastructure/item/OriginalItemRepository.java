@@ -144,6 +144,58 @@ public final class OriginalItemRepository {
         });
     }
 
+    /** One query per table for all custom items used on a trade screen. */
+    public Map<String, Definition> forDisplay(java.util.Set<String> identifiers) throws SQLException {
+        if (identifiers.isEmpty()) return Map.of();
+        return store.execute(connection -> {
+            String filter = " WHERE identifier IN (" + String.join(",", java.util.Collections.nCopies(identifiers.size(), "?")) + ")";
+            String children = " WHERE item_id IN (SELECT id FROM original_items" + filter + ")";
+            var lore = new LinkedHashMap<Integer, List<String>>();
+            var data = new LinkedHashMap<Integer, Map<String, String>>();
+            var enchants = new LinkedHashMap<Integer, List<Enchantment>>();
+            try (var statement = connection.prepareStatement("SELECT item_id, line FROM original_item_lore"
+                    + children + " ORDER BY item_id, position")) {
+                bindNames(statement, identifiers);
+                try (var rows = statement.executeQuery()) {
+                    while (rows.next()) lore.computeIfAbsent(rows.getInt(1), k -> new ArrayList<>()).add(rows.getString(2));
+                }
+            }
+            try (var statement = connection.prepareStatement("SELECT item_id, data_key, data_value FROM original_item_data"
+                    + children + " ORDER BY item_id, data_key")) {
+                bindNames(statement, identifiers);
+                try (var rows = statement.executeQuery()) {
+                    while (rows.next()) data.computeIfAbsent(rows.getInt(1), k -> new LinkedHashMap<>())
+                            .put(rows.getString(2), rows.getString(3));
+                }
+            }
+            try (var statement = connection.prepareStatement("SELECT item_id, enchant_key, level FROM original_item_enchants"
+                    + children + " ORDER BY item_id, enchant_key")) {
+                bindNames(statement, identifiers);
+                try (var rows = statement.executeQuery()) {
+                    while (rows.next()) enchants.computeIfAbsent(rows.getInt(1), k -> new ArrayList<>())
+                            .add(new Enchantment(rows.getString(2), rows.getInt(3)));
+                }
+            }
+            var definitions = new LinkedHashMap<String, Definition>();
+            try (var statement = connection.prepareStatement("SELECT id, identifier, material, display_name FROM original_items" + filter)) {
+                bindNames(statement, identifiers);
+                try (var rows = statement.executeQuery()) {
+                    while (rows.next()) {
+                        int id = rows.getInt(1);
+                        definitions.put(rows.getString(2), new Definition(id, rows.getString(2), rows.getString(3), rows.getString(4),
+                                lore.getOrDefault(id, List.of()), data.getOrDefault(id, Map.of()), enchants.getOrDefault(id, List.of())));
+                    }
+                }
+            }
+            return definitions;
+        });
+    }
+
+    private static void bindNames(java.sql.PreparedStatement statement, java.util.Set<String> names) throws SQLException {
+        int index = 1;
+        for (String name : names) statement.setString(index++, name);
+    }
+
     public List<Integer> ids() throws SQLException {
         return store.execute(connection -> {
             var ids = new ArrayList<Integer>();

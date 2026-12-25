@@ -1,6 +1,5 @@
 package jp.tyokore.kenkoku.presentation.currency;
 
-import java.util.UUID;
 import jp.tyokore.kenkoku.infrastructure.item.ItemIdentity;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
@@ -12,32 +11,47 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class WalletBalanceDisplayTest {
-    private final WalletBalanceDisplay display = new WalletBalanceDisplay();
-    private final UUID player = UUID.randomUUID();
-
     @Test void showsWhileEitherHandHoldsAWallet() {
         ItemStack wallet = wallet();
         ItemStack plain = mock(ItemStack.class);
 
-        assertTrue(display.update(player, true, wallet, plain));
-        assertTrue(display.update(player, true, plain, wallet));
-        assertTrue(display.update(player, true, wallet, wallet));
-        assertFalse(display.update(player, true, plain, plain));
-        assertFalse(display.isShowing(player));
+        assertTrue(WalletBalanceDisplay.holdsWallet(true, wallet, plain));
+        assertTrue(WalletBalanceDisplay.holdsWallet(true, plain, wallet));
+        assertTrue(WalletBalanceDisplay.holdsWallet(true, wallet, wallet));
+        assertFalse(WalletBalanceDisplay.holdsWallet(true, plain, plain));
     }
 
     @Test void stopsAfterSwitchingAwayLeavingOrLosingTheWallet() {
         ItemStack wallet = wallet();
         ItemStack plain = mock(ItemStack.class);
         ItemStack empty = mock(ItemStack.class);
-        assertTrue(display.update(player, true, wallet, empty));
+        assertTrue(WalletBalanceDisplay.holdsWallet(true, wallet, empty));
 
-        assertFalse(display.update(player, true, plain, plain));
-        assertFalse(display.isShowing(player));
+        assertFalse(WalletBalanceDisplay.holdsWallet(true, plain, plain));
 
-        assertTrue(display.update(player, true, wallet, empty));
-        assertFalse(display.update(player, false, wallet, empty));
-        assertFalse(display.isShowing(player));
+        assertTrue(WalletBalanceDisplay.holdsWallet(true, wallet, empty));
+        assertFalse(WalletBalanceDisplay.holdsWallet(false, wallet, empty));
+    }
+
+    @Test void readsBalanceOnlyWhenDisplayingIt() throws Exception {
+        var display = new WalletBalanceDisplay();
+        var balances = mock(jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository.class);
+        var currency = new jp.tyokore.kenkoku.infrastructure.currency.CurrencySettings("通貨", "G");
+        var player = mock(org.bukkit.entity.Player.class);
+        var inventory = mock(org.bukkit.inventory.PlayerInventory.class);
+        var id = java.util.UUID.randomUUID();
+        when(player.getUniqueId()).thenReturn(id);
+        when(player.isOnline()).thenReturn(true);
+        when(player.getInventory()).thenReturn(inventory);
+        display.tick(player, balances, currency, 10);
+        var wallet = wallet();
+        when(inventory.getItemInMainHand()).thenReturn(wallet);
+        when(player.isSneaking()).thenReturn(true);
+        display.tick(player, balances, currency, 10);
+        verifyNoInteractions(balances);
+        when(player.isSneaking()).thenReturn(false);
+        display.tick(player, balances, currency, 10);
+        verify(balances).get(id);
     }
 
     @Test void prefersTheWithdrawAmountWhileSneaking() {

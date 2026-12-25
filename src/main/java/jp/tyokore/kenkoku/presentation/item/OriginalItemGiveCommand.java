@@ -34,7 +34,7 @@ public final class OriginalItemGiveCommand implements CommandExecutor, TabComple
         if (!sender.hasPermission(PERMISSION)) return List.of();
         try {
             return switch (args.length) {
-                case 1 -> CommandCompletions.onlinePlayers(args[0]);
+                case 1 -> CommandCompletions.onlinePlayers(sender, args[0]);
                 case 2 -> identifiers(args[1]);
                 default -> List.of();
             };

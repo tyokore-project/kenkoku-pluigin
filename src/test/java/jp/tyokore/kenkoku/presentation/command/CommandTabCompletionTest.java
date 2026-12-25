@@ -15,7 +15,6 @@ import jp.tyokore.kenkoku.application.role.RoleService;
 import jp.tyokore.kenkoku.domain.item.OriginalItemDefinitions;
 import jp.tyokore.kenkoku.domain.point.TeleportPoint;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
-import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
 import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteRecovery;
@@ -99,7 +98,7 @@ class CommandTabCompletionTest {
 
     @Test void countryCompletesSubcommandsCountryNamesKingAndPlayerUuid() throws Exception {
         var countries = mock(CountryRepository.class);
-        when(countries.all()).thenReturn(List.of(new Country(1, "Alpha", List.of()), new Country(2, "Beta", List.of())));
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(1, "Alpha"), new CountryRepository.CountryName(2, "Beta")));
         var command = new CountryAdminCommand(countries, mock(CountryService.class), mock(CountryUpdateCommand.class),
                 mock(RoleService.class), mock(RolePermissionApplier.class));
         try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
@@ -117,6 +116,17 @@ class CommandTabCompletionTest {
             assertEquals(List.of("@s"),
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", "add", "Alpha", "@s"}));
             assertTrue(command.onTabComplete(denied(), null, "kcountry", new String[] {""}).isEmpty());
+        }
+    }
+
+    @Test void hidesVanishedPlayersOnlyFromViewersWhoCannotSeeThem() {
+        var viewer = mock(Player.class);
+        var visible = online("Alice", ALICE_ID);
+        var hidden = online("Hidden", UUID.randomUUID());
+        when(viewer.canSee(visible)).thenReturn(true);
+        try (var bukkit = onlinePlayers(visible, hidden)) {
+            assertEquals(List.of("Alice", "@p", "@s"), CommandCompletions.onlinePlayers(viewer, ""));
+            assertEquals(List.of("Alice", "Hidden"), CommandCompletions.onlinePlayers(permitted(), "").subList(0, 2));
         }
     }
 
@@ -198,8 +208,7 @@ class CommandTabCompletionTest {
         when(points.all()).thenReturn(List.of(new StoredPoint(1,
                 new TeleportPoint("spawn", "world", "minecraft:overworld", 0, 0, 0, 0, 0, null))));
         var countries = mock(jp.tyokore.kenkoku.infrastructure.country.CountryRepository.class);
-        when(countries.all()).thenReturn(List.of(new jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country(
-                5, "建国", List.of())));
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(5, "建国")));
         var command = new PtsCommand(points, countries, () -> { });
         var sender = mock(Player.class);
         when(sender.hasPermission(anyString())).thenReturn(true);

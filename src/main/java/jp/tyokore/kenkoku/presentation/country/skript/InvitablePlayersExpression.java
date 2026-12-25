@@ -24,6 +24,8 @@ public final class InvitablePlayersExpression extends SimpleExpression<Player> {
         try {
             return entries(CountrySkript.nationalities(), Bukkit.getOnlinePlayers());
         } catch (SQLException e) {
+            java.util.logging.Logger.getLogger(InvitablePlayersExpression.class.getName()).log(
+                    java.util.logging.Level.WARNING, "Skript database operation failed", e);
             return new Player[0];
         }
     }

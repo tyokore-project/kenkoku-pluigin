@@ -37,6 +37,8 @@ public final class DenyInvitationEffect extends Effect {
                     ? "招待を拒否しました。"
                     : "招待が見つかりません。";
         } catch (SQLException e) {
+            java.util.logging.Logger.getLogger(DenyInvitationEffect.class.getName()).log(
+                    java.util.logging.Level.WARNING, "Skript database operation failed", e);
             return "拒否に失敗しました。";
         }
     }
