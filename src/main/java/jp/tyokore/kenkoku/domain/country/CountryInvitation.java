@@ -5,6 +5,8 @@ import java.util.UUID;
 
 /** A pending invitation for one player to join one country. */
 public record CountryInvitation(int countryId, UUID invitee, UUID inviter, long createdAt, long expiresAt) {
+    public enum AcceptResult { ACCEPTED, NOT_FOUND, EXPIRED, COUNTRY_NOT_FOUND, ALREADY_MEMBER }
+
     public CountryInvitation {
         if (countryId <= 0) throw new IllegalArgumentException("Country ID must be positive");
         Objects.requireNonNull(invitee);

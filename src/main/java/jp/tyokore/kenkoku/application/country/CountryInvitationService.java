@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import jp.tyokore.kenkoku.domain.country.CountryInvitation;
+import jp.tyokore.kenkoku.domain.country.CountryInvitation.AcceptResult;
 import jp.tyokore.kenkoku.infrastructure.country.CountryInvitationRepository;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
@@ -15,8 +16,6 @@ public final class CountryInvitationService {
     public static final long DEFAULT_TTL_MILLIS = 7L * 24 * 60 * 60 * 1000;
 
     public enum InviteResult { INVITED, COUNTRY_NOT_FOUND, ALREADY_MEMBER }
-
-    public enum AcceptResult { ACCEPTED, NOT_FOUND, EXPIRED, COUNTRY_NOT_FOUND, ALREADY_MEMBER }
 
     private final CountryInvitationRepository invitations;
     private final NationalityRepository nationalities;
@@ -40,33 +39,7 @@ public final class CountryInvitationService {
 
     public AcceptResult accept(UUID invitee, int countryId, long now) throws SQLException {
         Objects.requireNonNull(invitee);
-        var invitation = invitations.find(countryId, invitee);
-        if (invitation.isEmpty()) return AcceptResult.NOT_FOUND;
-        if (invitation.get().expired(now)) {
-            invitations.remove(countryId, invitee);
-            return AcceptResult.EXPIRED;
-        }
-        if (countries.find(countryId).isEmpty()) {
-            invitations.remove(countryId, invitee);
-            return AcceptResult.COUNTRY_NOT_FOUND;
-        }
-        if (nationalities.countryOf(invitee).isPresent()) {
-            invitations.removeForInvitee(invitee);
-            return AcceptResult.ALREADY_MEMBER;
-        }
-        try {
-            nationalities.assign(invitee, countryId);
-        } catch (IllegalArgumentException e) {
-            // assign() also rejects a country deleted meanwhile, so check before blaming membership.
-            if (countries.find(countryId).isPresent()) {
-                invitations.removeForInvitee(invitee);
-                return AcceptResult.ALREADY_MEMBER;
-            }
-            invitations.remove(countryId, invitee);
-            return AcceptResult.COUNTRY_NOT_FOUND;
-        }
-        invitations.removeForInvitee(invitee);
-        return AcceptResult.ACCEPTED;
+        return invitations.accept(countryId, invitee, now);
     }
 
     public boolean deny(UUID invitee, int countryId) throws SQLException {

@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.infrastructure.country;
 
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -7,6 +8,7 @@ import java.util.Objects;
 import java.util.OptionalInt;
 import java.util.UUID;
 import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
+import jp.tyokore.kenkoku.infrastructure.storage.SqlDialect;
 
 /** One active country membership per player. */
 public final class NationalityRepository {
@@ -32,23 +34,34 @@ public final class NationalityRepository {
     public void assign(UUID player, int countryId) throws SQLException {
         Objects.requireNonNull(player);
         if (countryId <= 0) throw new IllegalArgumentException("Country ID must be positive");
-        store.execute(connection -> {
-            try (var check = connection.prepareStatement("SELECT 1 FROM countries WHERE id = ? AND deleted = 0")) {
-                check.setInt(1, countryId);
-                try (var result = check.executeQuery()) {
-                    if (!result.next()) throw new IllegalArgumentException("Country does not exist: " + countryId);
-                }
+        store.transaction(connection -> {
+            if (!lockActiveCountry(connection, store.dialect(), countryId)) {
+                throw new IllegalArgumentException("Country does not exist: " + countryId);
             }
-            try (var statement = connection.prepareStatement(store.dialect().insertIgnoringDuplicates(
-                    "INSERT INTO nationalities (player_uuid, country_id) VALUES (?, ?)"))) {
-                statement.setString(1, player.toString());
-                statement.setInt(2, countryId);
-                if (statement.executeUpdate() == 0) {
-                    throw new IllegalArgumentException("Player already belongs to a country");
-                }
+            if (!insert(connection, store.dialect(), player, countryId)) {
+                throw new IllegalArgumentException("Player already belongs to a country");
             }
             return null;
         });
+    }
+
+    static boolean lockActiveCountry(Connection connection, SqlDialect dialect, int countryId) throws SQLException {
+        try (var check = connection.prepareStatement(
+                "SELECT 1 FROM countries WHERE id = ? AND deleted = 0" + dialect.forUpdate())) {
+            check.setInt(1, countryId);
+            try (var result = check.executeQuery()) {
+                return result.next();
+            }
+        }
+    }
+
+    static boolean insert(Connection connection, SqlDialect dialect, UUID player, int countryId) throws SQLException {
+        try (var statement = connection.prepareStatement(dialect.insertIgnoringDuplicates(
+                "INSERT INTO nationalities (player_uuid, country_id) VALUES (?, ?)"))) {
+            statement.setString(1, player.toString());
+            statement.setInt(2, countryId);
+            return statement.executeUpdate() > 0;
+        }
     }
 
     public void leave(UUID player) throws SQLException {
