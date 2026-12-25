@@ -173,8 +173,8 @@ public final class NpcDefinitionRepository {
                 }
             }
             var offers = new ArrayList<Offer>();
-            var costs = offerItems(connection, "trade_cost_items", id);
-            var rewards = offerItems(connection, "trade_reward_items", id);
+            Map<Integer, List<ItemAmount>> costs = null;
+            Map<Integer, List<ItemAmount>> rewards = null;
             try (var statement = connection.prepareStatement(
                     "SELECT o.slot, o.trade_id, o.view_item_id, o.view_name, o.inline, t.title, t.type, "
                             + "t.currency_cost, t.currency_reward, t.completion_limit FROM npc_offers o "
@@ -185,6 +185,10 @@ public final class NpcDefinitionRepository {
                         int tradeId = result.getInt(2);
                         TradeFileDefinition trade = null;
                         if ((resolveReferences || result.getInt(5) == 1) && result.getString(6) != null) {
+                            if (costs == null) {
+                                costs = offerItems(connection, "trade_cost_items", id, resolveReferences);
+                                rewards = offerItems(connection, "trade_reward_items", id, resolveReferences);
+                            }
                             trade = new TradeFileDefinition(result.getString(6),
                                     TradeFileDefinition.Type.valueOf(result.getString(7)),
                                     new TradeTerms(result.getLong(8), costs.getOrDefault(tradeId, List.of())),
@@ -201,12 +205,13 @@ public final class NpcDefinitionRepository {
         });
     }
 
-    private static Map<Integer, List<ItemAmount>> offerItems(Connection connection, String table, int npcId)
+    private static Map<Integer, List<ItemAmount>> offerItems(Connection connection, String table, int npcId, boolean resolveReferences)
             throws SQLException {
         var items = new LinkedHashMap<Integer, List<ItemAmount>>();
         try (var statement = connection.prepareStatement(
                 "SELECT trade_id, item_key, amount FROM " + table
-                        + " WHERE trade_id IN (SELECT trade_id FROM npc_offers WHERE npc_id = ?) ORDER BY trade_id, position")) {
+                        + " WHERE trade_id IN (SELECT trade_id FROM npc_offers WHERE npc_id = ?"
+                        + (resolveReferences ? "" : " AND inline = 1") + ") ORDER BY trade_id, position")) {
             statement.setInt(1, npcId);
             try (var result = statement.executeQuery()) {
                 while (result.next()) {

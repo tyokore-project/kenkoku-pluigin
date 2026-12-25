@@ -46,6 +46,24 @@ class NpcDefinitionRepositoryTest {
         }
     }
 
+    @Test void referencesDoNotReadTradeItemsUntilResolved() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            var repository = new NpcDefinitionRepository(store);
+            repository.saveTrade(5, quest);
+            var npc = new NpcFileDefinition(2, "Sharer", NpcFileDefinition.Type.TRADE, null, 1, null,
+                    List.of(new Offer(5, 3, "minecraft:paper", null)));
+            repository.save(npc);
+            store.execute(connection -> {
+                try (var statement = connection.createStatement()) {
+                    statement.execute("ALTER TABLE trade_cost_items RENAME TO hidden_costs");
+                    statement.execute("ALTER TABLE trade_reward_items RENAME TO hidden_rewards");
+                }
+                return null;
+            });
+            assertEquals(npc, repository.npc(2).orElseThrow());
+        }
+    }
+
     @Test void keepsQuestCountsIndependentOfDefinitions() throws Exception {
         var player = java.util.UUID.randomUUID();
         try (var store = JdbcStore.open(directory)) {
