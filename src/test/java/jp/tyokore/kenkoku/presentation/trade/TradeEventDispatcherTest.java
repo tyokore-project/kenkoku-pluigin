@@ -34,6 +34,16 @@ class TradeEventDispatcherTest {
         verify(plugins).callEvent(any());
     }
 
+    @Test void unexpectedFailureKeepsTheWriteAheadRecord() throws Exception {
+        var dispatcher = new TradeEventDispatcher(r -> {
+            throw new IllegalStateException("unknown outcome");
+        }, plugins, mock(Logger.class), recovery);
+        dispatcher.accept(request);
+        verify(recovery).markPending(player.getUniqueId(), 10, "PROCESSING");
+        verify(recovery, never()).resolve(any(), anyInt());
+        verify(player).sendMessage(contains("決済の結果が不明"));
+    }
+
     @Test void reportsExecutionErrorsToThePlayerAndTheLog() throws Exception {
         Logger logger = mock(Logger.class);
         var dispatcher = new TradeEventDispatcher(r -> {

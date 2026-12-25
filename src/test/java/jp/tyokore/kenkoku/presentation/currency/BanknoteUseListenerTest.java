@@ -29,10 +29,30 @@ class BanknoteUseListenerTest {
         String message = sentMessage();
         assertTrue(message.contains("結果が不明"), message);
         assertTrue(message.contains("運営に連絡"), message);
-        verify(event.event(), never()).setCancelled(anyBoolean());
+        verify(event.event()).setCancelled(true);
         verify(service, never()).confirm(any());
         verify(player, never()).swingMainHand();
         verify(player, never()).swingOffHand();
+    }
+
+    @Test void persistsTheReducedStackBeforeConfirmation() {
+        var fixture = event(DepositResult.DEPOSITED);
+        var original = fixture.event().getItem();
+        var smaller = mock(ItemStack.class);
+        when(original.clone()).thenReturn(smaller);
+        var inventory = player.getInventory();
+        var hand = fixture.event().getHand();
+        when(inventory.getItem(hand)).thenReturn(original, smaller);
+        when(service.use(eq(id), eq(original), eq(1), any())).thenAnswer(call -> {
+            call.<java.util.function.IntConsumer>getArgument(3).accept(2);
+            return new BanknoteService.Use(DepositResult.DEPOSITED, 100, 100);
+        });
+        new BanknoteUseListener(service, () -> 1, currency).onInteract(fixture.event());
+        var order = inOrder(smaller, inventory, player, service);
+        order.verify(smaller).setAmount(2);
+        order.verify(inventory).setItem(hand, smaller);
+        order.verify(player).saveData();
+        order.verify(service).confirm(id);
     }
 
     @Test void swingsTheMainHandAfterADeposit() {
@@ -83,7 +103,8 @@ class BanknoteUseListenerTest {
 
         new BanknoteUseListener(service, () -> 1, currency).onInteract(event.event());
 
-        verify(service).use(id, event.event().getItem(), 1);
+        var item = event.event().getItem();
+        verify(service).use(eq(id), eq(item), eq(1), any());
         assertEquals("所持金: 500 G", sentActionBar());
     }
 
@@ -93,7 +114,7 @@ class BanknoteUseListenerTest {
 
         new BanknoteUseListener(service, () -> 1, currency).onInteract(event.event());
 
-        verify(service, never()).use(any(), any(), anyInt());
+        verify(service, never()).use(any(), any(), anyInt(), any());
         verify(event.event(), never()).setCancelled(anyBoolean());
     }
 
@@ -130,7 +151,10 @@ class BanknoteUseListenerTest {
                     org.bukkit.persistence.PersistentDataType.STRING)).thenReturn(identifier);
         }
         when(player.getUniqueId()).thenReturn(id);
-        when(service.use(id, item, 1)).thenReturn(new BanknoteService.Use(result, 100, balance));
+        var inventory = mock(org.bukkit.inventory.PlayerInventory.class);
+        when(player.getInventory()).thenReturn(inventory);
+        when(inventory.getItem(hand)).thenReturn(item);
+        when(service.use(eq(id), eq(item), eq(1), any())).thenReturn(new BanknoteService.Use(result, 100, balance));
         var event = mock(PlayerInteractEvent.class);
         when(event.getAction()).thenReturn(Action.RIGHT_CLICK_AIR);
         when(event.getItem()).thenReturn(item);

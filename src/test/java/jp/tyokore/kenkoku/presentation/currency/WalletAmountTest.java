@@ -23,6 +23,18 @@ class WalletAmountTest {
     private final WalletUseListener listener = new WalletUseListener(wallets);
     private final UUID player = UUID.randomUUID();
 
+    @Test void resetsTheSelectedAmountOnQuit() {
+        listener.use(player, wallet(), true);
+        listener.use(player, wallet(), true);
+        assertEquals(10, listener.amount(player));
+        var quit = mock(org.bukkit.event.player.PlayerQuitEvent.class);
+        var viewer = mock(Player.class);
+        when(quit.getPlayer()).thenReturn(viewer);
+        when(viewer.getUniqueId()).thenReturn(player);
+        listener.onQuit(quit);
+        assertEquals(1, listener.amount(player));
+    }
+
     @Test void cyclesAllStagesAndWraps() {
         ItemStack wallet = wallet();
         for (long expected : WalletUseListener.AMOUNTS) {

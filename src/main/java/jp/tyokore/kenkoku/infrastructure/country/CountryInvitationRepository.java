@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import jp.tyokore.kenkoku.domain.country.CountryInvitation;
+import jp.tyokore.kenkoku.domain.country.CountryInvitation.AcceptResult;
 import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 
 /** Pending country invitations, one row per country and invitee. */
@@ -55,6 +56,30 @@ public final class CountryInvitationRepository {
                     return result.next() ? Optional.of(read(result)) : Optional.empty();
                 }
             }
+        });
+    }
+
+    public AcceptResult accept(int countryId, UUID invitee, long now) throws SQLException {
+        return store.transaction(connection -> {
+            boolean active = NationalityRepository.lockActiveCountry(connection, store.dialect(), countryId);
+            CountryInvitation invitation;
+            try (var statement = connection.prepareStatement(
+                    "SELECT " + COLUMNS + " FROM country_invitations WHERE country_id = ? AND invitee_uuid = ?"
+                            + store.dialect().forUpdate())) {
+                statement.setInt(1, countryId);
+                statement.setString(2, invitee.toString());
+                try (var result = statement.executeQuery()) {
+                    if (!result.next()) return AcceptResult.NOT_FOUND;
+                    invitation = read(result);
+                }
+            }
+            if (invitation.expired(now) || !active) {
+                remove(countryId, invitee);
+                return invitation.expired(now) ? AcceptResult.EXPIRED : AcceptResult.COUNTRY_NOT_FOUND;
+            }
+            boolean joined = NationalityRepository.insert(connection, store.dialect(), invitee, countryId);
+            removeForInvitee(invitee);
+            return joined ? AcceptResult.ACCEPTED : AcceptResult.ALREADY_MEMBER;
         });
     }
 

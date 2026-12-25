@@ -160,7 +160,7 @@ public final class CountryRepository {
         if (id <= 0) throw new IllegalArgumentException("Country ID must be positive");
         return store.transaction(connection -> {
             try (var statement = connection.prepareStatement(
-                    "SELECT 1 FROM countries WHERE id = ? AND deleted = 0")) {
+                    "SELECT 1 FROM countries WHERE id = ? AND deleted = 0" + store.dialect().forUpdate())) {
                 statement.setInt(1, id);
                 try (var result = statement.executeQuery()) {
                     if (!result.next()) throw new IllegalArgumentException("存在しない国 ID です: " + id);

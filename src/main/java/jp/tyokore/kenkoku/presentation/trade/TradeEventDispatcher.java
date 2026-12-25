@@ -75,8 +75,10 @@ public final class TradeEventDispatcher implements Consumer<TradeRequest> {
         } catch (TradeService.DeliveryException e) {
             markPending(request, Result.DELIVERY_UNCERTAIN, e);
             return report(request, Result.DELIVERY_UNCERTAIN, e);
-        } catch (SQLException | RuntimeException e) {
-            // Invariant: a plain exception here means no settlement committed, so resolving the pending row is safe.
+        } catch (RuntimeException e) {
+            // An unexpected processor failure may come after settlement. Keep the write-ahead row.
+            return report(request, Result.PAYMENT_UNCERTAIN, e);
+        } catch (SQLException e) {
             resolvePending(request, e);
             return report(request, Result.EXECUTION_ERROR, e);
         }
