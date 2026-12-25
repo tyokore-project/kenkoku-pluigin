@@ -57,7 +57,7 @@ public final class BalanceAdminCommand implements CommandExecutor, TabCompleter 
             if (args[0].equals("get")) {
                 if (args.length != 2) throw new IllegalArgumentException();
                 sender.sendMessage("§a=== 残高 ===");
-                sender.sendMessage("§7" + player + ": §a" + currency.display(balances.get(player)));
+                sender.sendMessage("§7" + PlayerTargets.displayName(player) + ": §a" + currency.display(balances.get(player)));
                 return true;
             }
             if (args.length != 3) throw new IllegalArgumentException();

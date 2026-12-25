@@ -4,6 +4,7 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.inventory.ItemStack;
 import jp.tyokore.kenkoku.infrastructure.item.ItemIdentity;
 import jp.tyokore.kenkoku.infrastructure.item.SystemItems;
+import jp.tyokore.kenkoku.infrastructure.item.OriginalItemFactory;
 
 /**
  * The ticket that the custom trade view asks for. Its material is configured,
@@ -22,7 +23,7 @@ public final class TradeTicket {
         if (meta == null) throw new IllegalArgumentException("Item does not support metadata");
         meta.displayName(Component.text(definition.name()));
         if (!definition.lore().isEmpty()) {
-            meta.lore(definition.lore().stream().map(Component::text).toList());
+            meta.lore(definition.lore().stream().map(OriginalItemFactory::loreLine).toList());
         }
         ticket.setItemMeta(meta);
         ItemIdentity.set(ticket, IDENTIFIER);

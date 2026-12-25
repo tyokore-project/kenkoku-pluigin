@@ -10,6 +10,13 @@ import org.bukkit.entity.Player;
 public final class PlayerTargets {
     private PlayerTargets() {}
 
+    public static String displayName(UUID id) {
+        var online = Bukkit.getPlayer(id);
+        var profile = online != null ? online : Bukkit.getOfflinePlayer(id);
+        String name = profile == null ? null : profile.getName();
+        return name == null ? id.toString() : name;
+    }
+
     public static Player online(CommandSender sender, String arg) {
         if (arg != null && arg.startsWith("@")) return selector(sender, arg);
         if (arg != null) {

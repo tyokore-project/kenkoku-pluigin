@@ -49,8 +49,6 @@ function countryInvitePage(p: player, country: number):
     set {_menu} to {kenkoku.country::%{_u}%::menu}
     set {_view} to {kenkoku.country::%{_u}%::view}
     set {_page} to {kenkoku.country::%{_u}%::page}
-    clear slots (integers between 0 and 53) of {_menu}
-    delete {kenkoku.country::%{_u}%::target::*}
     delete {_rows::*}
     if {_view} is "invitable":
         loop invitable players:
@@ -59,6 +57,11 @@ function countryInvitePage(p: player, country: number):
         set {_rows::*} to country invitations of {_country}
     else:
         set {_rows::*} to country members of {_country}
+    countryRenderPage({_menu}, "%{_u}%", {_view}, {_page}, {_rows::*})
+
+function countryRenderPage(menu: inventory, u: text, view: text, page: number, rows: objects):
+    clear slots (integers between 0 and 53) of {_menu}
+    delete {kenkoku.country::%{_u}%::target::*}
     set {_pages} to ceil(size of {_rows::*} / 45)
     if {_pages} < 1:
         set {_pages} to 1
@@ -84,10 +87,17 @@ function countryInvitePage(p: player, country: number):
             set {_state} to "オフライン"
             if {_parts::3} is "true":
                 set {_state} to "オンライン"
-            set {_roles} to {_parts::4}
-            if {_roles} is "":
-                set {_roles} to "なし"
-            set slot {_slot} of {_menu} to player head of {_parts::1} named "&b%{_parts::2}%" with lore "&7役職: %{_roles}%" and "&7状態: %{_state}%"
+            set {_summary} to {_parts::4}
+            if {_parts::5} is set:
+                set {_summary} to "%{_summary}% ..."
+            set {_head} to player head of {_parts::1}
+            set name of {_head} to "&b%{_parts::2}% &7｜ &a%{_summary}%"
+            set {_details::*} to "&7状態: &f%{_state}%" and "&a=== 役職一覧 ==="
+            loop {_parts::*}:
+                if loop-index parsed as integer >= 4:
+                    add "&7・ &f%loop-value-2%" to {_details::*}
+            set lore of {_head} to {_details::*}
+            set slot {_slot} of {_menu} to {_head}
     if {_rows::*} is not set:
         set slot 22 of {_menu} to paper named "&7表示するものがありません"
     if {_view} is "invitable":

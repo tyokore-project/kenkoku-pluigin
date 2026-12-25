@@ -55,6 +55,7 @@ class RoleAdminCommandTest {
         when(service.definitions()).thenReturn(new java.util.TreeMap<>(Map.of(
                 "king", new RoleDefinition("king", "国王", Set.of("kenkoku.role.king")),
                 "commoner", new RoleDefinition("commoner", "平民", Set.of()))));
+        when(service.find("king")).thenReturn(java.util.Optional.of(new RoleDefinition("king", "国王", Set.of())));
         when(countries.all()).thenReturn(List.of(
                 new CountryRepository.Country(1, "建国", List.of()),
                 new CountryRepository.Country(2, "秋津", List.of())));
@@ -71,7 +72,7 @@ class RoleAdminCommandTest {
         command.onCommand(sender, null, "krole", new String[] {"remove", "Alice", "king"});
         verify(service).remove(aliceId, "king");
         verify(applier, times(2)).apply(alice);
-        verify(sender, times(2)).sendMessage(contains("king"));
+        verify(sender, times(2)).sendMessage(contains("国王"));
     }
 
     @Test void listsStoredHoldersWithCountryAndReloads() throws Exception {
@@ -80,7 +81,7 @@ class RoleAdminCommandTest {
         when(nationalities.countryOf(aliceId)).thenReturn(OptionalInt.of(1));
         var command = command();
         command.onCommand(sender, null, "krole", new String[] {"list"});
-        verify(sender).sendMessage(contains("king"));
+        verify(sender).sendMessage(contains("国王"));
         verify(sender).sendMessage(contains("Alice (建国)"));
         verify(service, times(1)).allAssignments();
         command.onCommand(sender, null, "krole", new String[] {"reload"});
@@ -98,8 +99,8 @@ class RoleAdminCommandTest {
         verify(sender, times(3)).sendMessage(messages.capture());
         assertEquals(List.of(
                 "§a=== 役職一覧 ===",
-                "§7commoner (平民): §eなし",
-                "§7king (国王): §aAlice (建国)"), messages.getAllValues());
+                "§7平民: §eなし",
+                "§7国王: §aAlice (建国)"), messages.getAllValues());
     }
 
     @Test void listsOfflineHoldersAndResolvesEachNameOnce() throws Exception {

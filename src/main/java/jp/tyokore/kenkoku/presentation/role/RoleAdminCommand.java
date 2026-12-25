@@ -95,8 +95,7 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
             if (args.length == 0) throw new IllegalArgumentException();
             switch (args[0]) {
                 case "list" -> {
-                    if (args.length > 2) throw new IllegalArgumentException();
-                    list(sender, args.length == 2 ? args[1] : null);
+                    list(sender, args.length == 1 ? null : String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)));
                 }
                 case "assign", "remove" -> {
                     if (args.length != 3) throw new IllegalArgumentException();
@@ -107,7 +106,8 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
                     if (target != null && !applier.apply(target)) {
                         sender.sendMessage("§c権限の反映に失敗しました。");
                     } else {
-                        sender.sendMessage("§a" + args[2] + " を " + displayName(target, targetId) + " に"
+                        String name = service.find(args[2]).map(role -> role.name()).orElse(args[2]);
+                        sender.sendMessage("§a" + name + " を " + PlayerTargets.displayName(targetId) + " に"
                                 + (args[0].equals("assign") ? "付与" : "解除") + "しました。");
                     }
                 }
@@ -127,13 +127,6 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage("§c役職の保存に失敗しました。");
         }
         return true;
-    }
-
-    private static String displayName(Player online, UUID id) {
-        if (online != null) return online.getName();
-        var offline = Bukkit.getOfflinePlayer(id);
-        var name = offline == null ? null : offline.getName();
-        return name != null ? name : id.toString();
     }
 
     /**
@@ -179,7 +172,7 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
         }
         for (var definition : definitions.values()) {
             var holders = holdersByRole.get(definition.id());
-            sender.sendMessage("§7" + definition.id() + " (" + definition.name() + "): "
+            sender.sendMessage("§7" + definition.name() + ": "
                     + (holders.isEmpty() ? "§eなし" : "§a" + String.join(", ", holders)));
         }
         var undefinedIds = new java.util.TreeSet<>(holdersByRole.keySet());
@@ -191,6 +184,6 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
 
     /** Resolves each UUID at most once per command run; offline names come from the server profile. */
     private static String playerName(UUID id, Map<UUID, String> cache) {
-        return cache.computeIfAbsent(id, key -> displayName(Bukkit.getPlayer(key), key));
+        return cache.computeIfAbsent(id, PlayerTargets::displayName);
     }
 }

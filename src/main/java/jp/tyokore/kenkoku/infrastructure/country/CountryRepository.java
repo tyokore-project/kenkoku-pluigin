@@ -37,6 +37,61 @@ public final class CountryRepository {
         });
     }
 
+    public void addKing(int countryId, UUID player, boolean grantRole) throws SQLException {
+        store.transaction(connection -> {
+            var country = find(countryId).orElseThrow(() -> new IllegalArgumentException("国が存在しません。"));
+            if (country.kings().contains(player)) throw new IllegalArgumentException("既に国王です。");
+            try (var insert = connection.prepareStatement(
+                    "INSERT INTO country_kings (country_id, player_uuid) VALUES (?, ?)")) {
+                insert.setInt(1, countryId);
+                insert.setString(2, player.toString());
+                insert.executeUpdate();
+            }
+            var membership = NationalityRepository.countryOf(connection, player);
+            if (membership.isEmpty()) {
+                try (var join = connection.prepareStatement(
+                        "INSERT INTO nationalities (player_uuid, country_id) VALUES (?, ?)")) {
+                    join.setString(1, player.toString());
+                    join.setInt(2, countryId);
+                    join.executeUpdate();
+                }
+            } else if (membership.getAsInt() != countryId) {
+                String name = find(membership.getAsInt()).map(Country::name).orElse("不明");
+                throw new IllegalArgumentException("既に別の国に所属しています（" + name + "）。先に所属を解除してください。");
+            }
+            if (grantRole) {
+                try (var grant = connection.prepareStatement(store.dialect().insertIgnoringDuplicates(
+                        "INSERT INTO player_roles (player_uuid, role_id) VALUES (?, 'king')"))) {
+                    grant.setString(1, player.toString());
+                    grant.executeUpdate();
+                }
+            }
+            return null;
+        });
+    }
+
+    public void removeKing(int countryId, UUID player) throws SQLException {
+        store.transaction(connection -> {
+            try (var remove = connection.prepareStatement(
+                    "DELETE FROM country_kings WHERE country_id = ? AND player_uuid = ?")) {
+                remove.setInt(1, countryId);
+                remove.setString(2, player.toString());
+                if (remove.executeUpdate() == 0) throw new IllegalArgumentException("国王ではありません。");
+            }
+            // The role is global, so keep it while the player rules another active country.
+            try (var revoke = connection.prepareStatement("""
+                    DELETE FROM player_roles WHERE player_uuid = ? AND role_id = 'king'
+                    AND NOT EXISTS (SELECT 1 FROM country_kings k JOIN countries c ON c.id = k.country_id
+                                    WHERE k.player_uuid = ? AND c.deleted = 0)
+                    """)) {
+                revoke.setString(1, player.toString());
+                revoke.setString(2, player.toString());
+                revoke.executeUpdate();
+            }
+            return null;
+        });
+    }
+
     /** Saves one country and replaces its king list. */
     public void save(Country country) throws SQLException {
         Objects.requireNonNull(country);

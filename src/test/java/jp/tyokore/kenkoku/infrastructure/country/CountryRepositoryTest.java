@@ -13,6 +13,46 @@ import static org.junit.jupiter.api.Assertions.*;
 class CountryRepositoryTest {
     @TempDir Path directory;
 
+    @Test void changesOnlyTheLastKingRoleAndKeepsNationality() throws Exception {
+        var player = UUID.randomUUID();
+        try (var store = JdbcStore.open(directory)) {
+            var countries = new CountryRepository(store);
+            var members = new NationalityRepository(store);
+            var roles = new jp.tyokore.kenkoku.infrastructure.role.RoleRepository(store);
+            countries.save(new Country(1, "New Town", List.of()));
+            countries.save(new Country(2, "隣国", List.of(player)));
+            roles.assign(player, "citizen");
+            countries.addKing(1, player, true);
+            assertEquals(List.of("citizen", "king"), roles.rolesOf(player));
+            assertThrows(IllegalArgumentException.class, () -> countries.addKing(1, player, true));
+            countries.removeKing(2, player);
+            assertThrows(IllegalArgumentException.class, () -> countries.removeKing(2, player));
+            assertTrue(roles.rolesOf(player).contains("king"));
+            countries.removeKing(1, player);
+            assertEquals(List.of("citizen"), roles.rolesOf(player));
+            assertEquals(1, members.countryOf(player).orElseThrow());
+            assertTrue(countries.find(1).orElseThrow().kings().isEmpty());
+            var conflict = assertThrows(IllegalArgumentException.class, () -> countries.addKing(2, player, true));
+            assertTrue(conflict.getMessage().contains("New Town"));
+            assertTrue(countries.find(2).orElseThrow().kings().isEmpty());
+            countries.addKing(1, player, true);
+            assertEquals(List.of("citizen", "king"), roles.rolesOf(player));
+        }
+    }
+
+    @Test void failedRoleWriteRollsBackKingAndMembership() throws Exception {
+        var player = UUID.randomUUID();
+        try (var store = JdbcStore.open(directory)) {
+            var countries = new CountryRepository(store);
+            var members = new NationalityRepository(store);
+            countries.save(new Country(1, "国", List.of()));
+            // No player_roles table: the final write fails.
+            assertThrows(SQLException.class, () -> countries.addKing(1, player, true));
+            assertTrue(countries.find(1).orElseThrow().kings().isEmpty());
+            assertTrue(members.countryOf(player).isEmpty());
+        }
+    }
+
     @Test void keepsCoRulersApartFromOtherCountries() throws Exception {
         var first = UUID.randomUUID();
         var second = UUID.randomUUID();

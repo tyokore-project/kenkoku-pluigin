@@ -24,22 +24,25 @@ class RecoveryAdminCommandTest {
     private final CommandSender sender = mock(CommandSender.class);
 
     @Test void listsPendingTradesAndBanknotesAndReportsEmpty() throws Exception {
-        try (var store = JdbcStore.open(directory)) {
+        try (var store = JdbcStore.open(directory); var bukkit = mockStatic(Bukkit.class)) {
             var trades = new TradeRecovery(store);
             var notes = new BanknoteRecovery(store);
             var command = new RecoveryAdminCommand(trades, notes, logger);
             when(sender.hasPermission(RecoveryAdminCommand.PERMISSION)).thenReturn(true);
 
             command.onCommand(sender, null, "krecovery", new String[] {"list"});
-            verify(sender).sendMessage("§a=== 保留一覧 ===");
-            verify(sender).sendMessage("§7保留: §aなし");
+            verify(sender).sendMessage("§a=== 取引・紙幣の復旧待ち ===");
+            verify(sender).sendMessage("§7復旧待ち: §aなし");
 
+            var online = mock(Player.class);
+            when(online.getName()).thenReturn("Alice");
+            bukkit.when(() -> Bukkit.getPlayer(player)).thenReturn(online);
             trades.markPending(player, 7, "PROCESSING");
             assertTrue(notes.begin(player, BanknoteRecovery.Kind.DEPOSIT, 100));
             command.onCommand(sender, null, "krecovery", new String[] {"list"});
 
-            verify(sender).sendMessage("§7保留: §e取引 1件 §e紙幣 1件");
-            verify(sender, atLeastOnce()).sendMessage(contains(player.toString()));
+            verify(sender).sendMessage("§7復旧待ち: §e取引 1件 §e紙幣 1件");
+            verify(sender, atLeastOnce()).sendMessage(contains("Alice"));
             verify(sender, atLeastOnce()).sendMessage(contains("7"));
             verify(sender, atLeastOnce()).sendMessage(contains("PROCESSING"));
             verify(sender, atLeastOnce()).sendMessage(contains("DEPOSIT"));
@@ -48,7 +51,7 @@ class RecoveryAdminCommandTest {
     }
 
     @Test void resolvesOnlyTheExactlyIdentifiedTrade() throws Exception {
-        try (var store = JdbcStore.open(directory)) {
+        try (var store = JdbcStore.open(directory); var bukkit = mockStatic(Bukkit.class)) {
             var trades = new TradeRecovery(store);
             var command = new RecoveryAdminCommand(trades, new BanknoteRecovery(store), logger);
             when(sender.hasPermission(RecoveryAdminCommand.PERMISSION)).thenReturn(true);
@@ -73,7 +76,7 @@ class RecoveryAdminCommandTest {
     }
 
     @Test void resolvesOnlyTheExactlyIdentifiedBanknote() throws Exception {
-        try (var store = JdbcStore.open(directory)) {
+        try (var store = JdbcStore.open(directory); var bukkit = mockStatic(Bukkit.class)) {
             var notes = new BanknoteRecovery(store);
             var command = new RecoveryAdminCommand(new TradeRecovery(store), notes, logger);
             when(sender.hasPermission(RecoveryAdminCommand.PERMISSION)).thenReturn(true);

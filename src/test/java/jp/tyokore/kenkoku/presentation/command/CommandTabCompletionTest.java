@@ -101,8 +101,9 @@ class CommandTabCompletionTest {
         var countries = mock(CountryRepository.class);
         when(countries.all()).thenReturn(List.of(new Country(1, "Alpha", List.of()), new Country(2, "Beta", List.of())));
         var command = new CountryAdminCommand(countries, mock(CountryService.class), mock(CountryUpdateCommand.class),
-                mock(NationalityRepository.class), mock(RoleService.class), mock(RolePermissionApplier.class));
+                mock(RoleService.class), mock(RolePermissionApplier.class));
         try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
+            assertTrue(command.onTabComplete(permitted(), null, "kcountry", new String[0]).isEmpty());
             assertEquals(List.of("create", "rename", "delete", "king", "manage", "import", "export"),
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {""}));
             assertEquals(List.of("add", "remove"),
