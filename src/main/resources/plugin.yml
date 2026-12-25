@@ -55,7 +55,7 @@ commands:
 
   knationality:
     description: Set or clear a player's country membership
-    usage: /knationality <set|leave> <player|@selector|UUID> [country ID]
+    usage: /knationality <set|leave> <player|@selector|UUID> [country name]
     permission: kenkoku.country.admin
 
   krecovery:

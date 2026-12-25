@@ -13,6 +13,22 @@ command /kenkoku-trade:
             stop
         openTradeMenu(player, {_context::1} parsed as integer, {_context::2})
 
+function tradeDetails(parts: texts, suffix: text, hint: text) :: texts:
+    set {_lines::*} to "&7種別: %{_parts::3}%" and "&e## 支払い%{_suffix}%"
+    loop {_parts::4} split at " / ":
+        if loop-value is "-":
+            add "&7- なし" to {_lines::*}
+        else:
+            add "&7- &f%loop-value%" to {_lines::*}
+    add "&e## 受取%{_suffix}%" to {_lines::*}
+    loop {_parts::5} split at " / ":
+        if loop-value is "-":
+            add "&7- なし" to {_lines::*}
+        else:
+            add "&7- &f%loop-value%" to {_lines::*}
+    add "&7回数上限: %{_parts::6}%" and {_hint} to {_lines::*}
+    return {_lines::*}
+
 function openTradeMenu(p: player, npc: number, entity: text):
     set {_u} to uuid of {_p}
     set {_rows::*} to trade entries of npc {_npc}
@@ -28,7 +44,7 @@ function openTradeMenu(p: player, npc: number, entity: text):
         if {_item} is not set:
             set {_item} to paper
         set name of {_item} to "&b%{_parts::2}%"
-        set lore of {_item} to "&7種別: %{_parts::3}%" and "&7支払い: %{_parts::4}%" and "&7受取: %{_parts::5}%" and "&7上限: %{_parts::6}%" and "&aクリックで回数選択"
+        set lore of {_item} to tradeDetails({_parts::*}, "", "&aクリックで回数選択")
         set slot ({_i} - 1) of {_menu} to {_item}
         set {kenkoku.trade::%{_u}%::offer::%{_i}%} to {_parts::1} parsed as integer
         add 1 to {_i}
@@ -59,7 +75,7 @@ function openCountMenu(p: player, npc: number, trade: number, entity: text):
     if {_item} is not set:
         set {_item} to paper
     set name of {_item} to "&b%{_parts::2}%"
-    set lore of {_item} to "&7種別: %{_parts::3}%" and "&7支払い（1回）: %{_parts::4}%" and "&7受取（1回）: %{_parts::5}%" and "&7回数上限: %{_parts::6}%" and "&7選んだ回数だけまとめて取引します。"
+    set lore of {_item} to tradeDetails({_parts::*}, "（1回）", "&7選んだ回数だけまとめて取引します。")
     set slot 4 of {_menu} to {_item}
     delete {kenkoku.trade::%{_u}%::count::*}
     set {_counts::*} to 1, 8, 16, 32 and 64

@@ -44,7 +44,7 @@ class RecoveryAdminCommandTest {
             verify(sender).sendMessage("§e## 取引（1件）");
             verify(sender).sendMessage("§e## 紙幣（1件）");
             verify(sender, atLeastOnce()).sendMessage(contains("Alice"));
-            verify(sender, atLeastOnce()).sendMessage(contains("7"));
+            verify(sender, atLeastOnce()).sendMessage(contains("ID: §e7"));
             verify(sender, atLeastOnce()).sendMessage(contains("PROCESSING"));
             verify(sender, atLeastOnce()).sendMessage(contains("DEPOSIT"));
             verify(sender, atLeastOnce()).sendMessage(contains("100"));

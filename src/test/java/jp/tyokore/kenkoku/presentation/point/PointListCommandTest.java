@@ -23,8 +23,8 @@ class PointListCommandTest {
         assertTrue(command.onCommand(player, null, "ptlist", new String[0]));
 
         verify(player).sendMessage("§a=== 近くのポイント ===");
-        verify(player).sendMessage("§7spawn: §a(3, 64, 4) §7料金: §a103");
-        verify(player).sendMessage("§7shop: §a(-7, 70, 8) §7料金: §a120");
+        verify(player).sendMessage("§7- §fspawn: §a(3, 64, 4) §7料金: §a103");
+        verify(player).sendMessage("§7- §fshop: §a(-7, 70, 8) §7料金: §a120");
     }
 
     @Test void usesTheGivenRadiusAndReportsNoPoints() throws Exception {
@@ -34,7 +34,7 @@ class PointListCommandTest {
 
         verify(service).list(player, 10);
         verify(player).sendMessage("§a=== 近くのポイント ===");
-        verify(player).sendMessage("§7ポイント: §aなし");
+        verify(player).sendMessage("§7- なし");
     }
 
     @Test void rejectsNonPlayersAndBadRadius() throws Exception {
