@@ -7,6 +7,8 @@ import ch.njol.util.Kleenean;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.UUID;
+import java.util.Comparator;
+import java.math.BigInteger;
 import jp.tyokore.kenkoku.application.role.RoleService;
 import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import org.bukkit.Bukkit;
@@ -14,10 +16,15 @@ import org.bukkit.OfflinePlayer;
 import org.bukkit.event.Event;
 
 /**
- * A country's members as {@code uuid|name|online|roles}, one string per member.
+ * A country's members as {@code uuid|name|online|role name|...}, one string per member.
  * The GUI splits on | and shows each line as a player head.
  */
 public final class CountryMembersExpression extends SimpleExpression<String> {
+    // Numeric IDs precede textual IDs. Never parse long numeric IDs into a fixed-width integer.
+    private static final Comparator<String> ROLE_ORDER = Comparator
+            .comparing((String id) -> id.matches("[0-9]+") ? new BigInteger(id) : BigInteger.valueOf(-1))
+            .thenComparing(Comparator.naturalOrder()).reversed();
+
     private Expression<Number> country;
 
     @SuppressWarnings("unchecked")
@@ -44,8 +51,11 @@ public final class CountryMembersExpression extends SimpleExpression<String> {
         for (UUID member : nationalities.members(countryId)) {
             OfflinePlayer player = Bukkit.getOfflinePlayer(member);
             String name = player.getName() != null ? player.getName() : member.toString();
+            var names = roles.rolesOf(member).stream().sorted(ROLE_ORDER)
+                    .map(id -> roles.find(id).map(role -> role.name()).orElse(id).replace('|', '｜'))
+                    .toList();
             rows.add(member + "|" + name + "|" + player.isOnline() + "|"
-                    + String.join(",", roles.rolesOf(member)));
+                    + (names.isEmpty() ? "なし" : String.join("|", names)));
         }
         return rows.toArray(String[]::new);
     }

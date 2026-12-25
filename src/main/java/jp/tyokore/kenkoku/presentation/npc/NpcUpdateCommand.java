@@ -3,7 +3,6 @@ package jp.tyokore.kenkoku.presentation.npc;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
-import java.util.stream.Collectors;
 import jp.tyokore.kenkoku.application.npc.NpcRefreshService;
 import java.util.List;
 import org.bukkit.command.Command;
@@ -44,8 +43,7 @@ public final class NpcUpdateCommand implements CommandExecutor, TabCompleter {
                     + "件 §7消失: §e" + result.missing() + "件 §7ファイル不正: §c"
                     + result.rejectedFiles() + "件");
             if (!result.applied().isEmpty()) {
-                sender.sendMessage("§7ID: §a" + result.applied().stream()
-                        .map(String::valueOf).collect(Collectors.joining(", ")));
+                sender.sendMessage("§7NPC名: §a" + String.join(", ", result.applied()));
             }
         } catch (IOException | SQLException e) {
             sender.sendMessage("§cNPC の更新に失敗しました。");

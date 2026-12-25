@@ -30,10 +30,10 @@ public final class NpcRefreshService {
     public static final String OLD_TAG = "kenkoku_npc_old";
 
     /**
-     * Counts of one update run and the NPC definition IDs applied from the files.
+     * Counts of one update run and the NPC names applied from the files.
      * Files rejected during the reload are reported separately.
      */
-    public record RefreshResult(int updated, int failed, int missing, int rejectedFiles, List<Integer> applied) {
+    public record RefreshResult(int updated, int failed, int missing, int rejectedFiles, List<String> applied) {
         public RefreshResult {
             applied = List.copyOf(applied);
         }
@@ -90,8 +90,12 @@ public final class NpcRefreshService {
                 failed++;
             }
         }
+        var names = new ArrayList<String>();
+        for (int id : reload.applied()) {
+            names.add(definitions.npc(id).map(npc -> npc.name()).orElse(String.valueOf(id)));
+        }
         return new RefreshResult(updated, failed, missing,
-                reload.failed().size() + reloadedTrades.failed().size(), reload.applied());
+                reload.failed().size() + reloadedTrades.failed().size(), names);
     }
 
     /** Tags and returns the currently managed NPCs among the given entities of every world. */

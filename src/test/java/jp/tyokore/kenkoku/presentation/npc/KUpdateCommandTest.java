@@ -28,7 +28,7 @@ class KUpdateCommandTest {
         when(reload.reloadItems(directory, "hocon")).thenReturn(new NpcReloadService.ReloadResult(
                 List.of(1, 2), List.of(new NpcReloadService.Failure("bad.conf", "invalid"))));
         when(refresh.refresh(directory, directory, "hocon"))
-                .thenReturn(new NpcRefreshService.RefreshResult(3, 1, 2, 4, List.of(7, 8)));
+                .thenReturn(new NpcRefreshService.RefreshResult(3, 1, 2, 4, List.of("駅員", "商人")));
 
         assertTrue(command().onCommand(sender, null, "kupdate", new String[0]));
 
@@ -40,7 +40,7 @@ class KUpdateCommandTest {
                 "§7システムアイテム: §a再読み込みしました",
                 "§7役職: §a再読み込みしました",
                 "§7NPC: §a成功 3件 §c失敗 1件 §e消失 2件 §cファイル不正 4件",
-                "§7適用ID: 7, 8"), messages.getAllValues());
+                "§7NPC名: §a駅員, 商人"), messages.getAllValues());
     }
 
     @Test void omitsTheAppliedIdLineWhenNoIdsWereApplied() throws Exception {

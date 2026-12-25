@@ -40,7 +40,7 @@ class BalanceAdminCommandTest {
     }
 
     @Test void appliesCorrectionsDisplaysConfiguredUnitAndReportsSaveFailure() throws Exception {
-        try (var store = JdbcStore.open(directory)) {
+        try (var store = JdbcStore.open(directory); var bukkit = mockStatic(Bukkit.class)) {
             var repo = new BalanceRepository(store);
             var command = new BalanceAdminCommand(repo, new BalanceService(repo), new CurrencySettings("共通", "円"), mock(Logger.class));
             var sender = mock(CommandSender.class);

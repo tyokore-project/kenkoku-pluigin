@@ -102,7 +102,7 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
             points.save(id, point);
             // The open merchant screens show the old list; they reopen for the new one.
             closePointViews.run();
-            player.sendMessage("§aポイント '" + args[0] + "' を保存しました (ID " + id + ", 料金 " + fee + ")");
+            player.sendMessage("§aポイント '" + args[0] + "' を保存しました (料金 " + fee + ")");
         } catch (NumberFormatException e) {
             player.sendMessage("§c料金と国は数値または名前で指定してください。");
         } catch (IllegalArgumentException e) {

@@ -4,7 +4,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
 import org.bukkit.Material;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.persistence.PersistentDataContainer;
+import static org.mockito.Mockito.*;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -53,6 +58,15 @@ class SystemItemsTest {
         assertEquals(Material.PAPER, SystemItems.tradeTicket().material());
         assertEquals("チケット", SystemItems.tradeTicket().name());
         assertEquals(List.of("取引する"), SystemItems.tradeTicket().lore());
+        var meta = mock(ItemMeta.class);
+        when(meta.getPersistentDataContainer()).thenReturn(mock(PersistentDataContainer.class));
+        try (var items = mockConstruction(ItemStack.class, (item, context) -> {
+            when(item.getItemMeta()).thenReturn(meta);
+            when(item.setItemMeta(meta)).thenReturn(true);
+        })) {
+            TradeTicket.create();
+            verify(meta).lore(List.of(OriginalItemFactory.loreLine("取引する")));
+        }
     }
 
     @Test void readsTheInvitationDefinition() throws Exception {

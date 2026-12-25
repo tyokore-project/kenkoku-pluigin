@@ -43,11 +43,13 @@ class CountryUpdateCommandTest {
         when(reload.reloadCountries(directory, "hocon"))
                 .thenReturn(new NpcReloadService.ReloadResult(List.of(3, 4), List.of()));
 
+        when(countries.findAny(3)).thenReturn(java.util.Optional.of(new Country(3, "東", List.of())));
+        when(countries.findAny(4)).thenReturn(java.util.Optional.of(new Country(4, "西", List.of())));
         command.run(sender, "import");
 
         verify(sender).sendMessage("§a=== 国 更新 ===");
         verify(sender).sendMessage("§7成功: §a2件 §7不正: §c0件");
-        verify(sender).sendMessage("§7ID: §a3, 4");
+        verify(sender).sendMessage("§7国名: §a東, 西");
     }
 
     @Test void exportsEveryActiveCountry() throws Exception {

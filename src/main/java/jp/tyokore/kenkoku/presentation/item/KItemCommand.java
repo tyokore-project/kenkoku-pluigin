@@ -100,7 +100,10 @@ public final class KItemCommand implements CommandExecutor, TabCompleter {
     private static void deliver(CommandSender sender, Player target, String kind, ItemStack item) {
         var leftover = target.getInventory().addItem(item);
         if (leftover.isEmpty()) {
-            sender.sendMessage("§a" + target.getName() + " に " + kind + " を渡しました。");
+            var meta = item.getItemMeta();
+            String name = meta != null && meta.displayName() instanceof net.kyori.adventure.text.TextComponent text
+                    ? text.content() : kind;
+            sender.sendMessage("§a" + target.getName() + " に " + name + " を渡しました。");
         } else {
             sender.sendMessage("§cインベントリが満杯のため渡せませんでした: " + target.getName());
         }

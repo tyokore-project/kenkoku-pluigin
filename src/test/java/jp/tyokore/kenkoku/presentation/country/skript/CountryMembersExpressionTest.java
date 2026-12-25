@@ -25,7 +25,9 @@ class CountryMembersExpressionTest {
         when(offline.isOnline()).thenReturn(false);
         when(nationalities.members(7)).thenReturn(List.of(onlineId, offlineId));
         when(roles.rolesOf(onlineId)).thenReturn(List.of("king"));
-        when(roles.rolesOf(offlineId)).thenReturn(List.of("miner", "builder"));
+        when(roles.rolesOf(offlineId)).thenReturn(List.of("2", "10", "builder"));
+        when(roles.find("10")).thenReturn(java.util.Optional.of(
+                new jp.tyokore.kenkoku.domain.role.RoleDefinition("10", "大臣", java.util.Set.of())));
 
         try (var bukkit = mockStatic(Bukkit.class)) {
             bukkit.when(() -> Bukkit.getOfflinePlayer(onlineId)).thenReturn(online);
@@ -33,7 +35,7 @@ class CountryMembersExpressionTest {
 
             assertArrayEquals(new String[] {
                     onlineId + "|王様|true|king",
-                    offlineId + "|国民|false|miner,builder"
+                    offlineId + "|国民|false|大臣|2|builder"
             }, CountryMembersExpression.entries(nationalities, roles, 7));
         }
     }
@@ -46,7 +48,7 @@ class CountryMembersExpressionTest {
         try (var bukkit = mockStatic(Bukkit.class)) {
             bukkit.when(() -> Bukkit.getOfflinePlayer(offlineId)).thenReturn(unknown);
 
-            assertArrayEquals(new String[] {offlineId + "|" + offlineId + "|false|"},
+            assertArrayEquals(new String[] {offlineId + "|" + offlineId + "|false|なし"},
                     CountryMembersExpression.entries(nationalities, roles, 1));
         }
     }
