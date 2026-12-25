@@ -19,6 +19,7 @@ import jp.tyokore.kenkoku.presentation.command.PlayerTargets;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
+import jp.tyokore.kenkoku.presentation.command.CommandList;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
@@ -167,18 +168,17 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
         }
         sender.sendMessage("§a=== 役職一覧 ===");
         if (definitions.isEmpty() && !hasAssignments) {
-            sender.sendMessage("§7役職: §e登録されていません");
+            sender.sendMessage("§7- §e登録されていません");
             return;
         }
         for (var definition : definitions.values()) {
             var holders = holdersByRole.get(definition.id());
-            sender.sendMessage("§7" + definition.name() + ": "
-                    + (holders.isEmpty() ? "§eなし" : "§a" + String.join(", ", holders)));
+            CommandList.section(sender, definition.name(), holders);
         }
         var undefinedIds = new java.util.TreeSet<>(holdersByRole.keySet());
         undefinedIds.removeAll(definitions.keySet());
         for (String roleId : undefinedIds) {
-            sender.sendMessage("§7" + roleId + " (定義なし): §a" + String.join(", ", holdersByRole.get(roleId)));
+            CommandList.section(sender, roleId + " (定義なし)", holdersByRole.get(roleId));
         }
     }
 
