@@ -26,6 +26,9 @@ public final class CountryRepository {
         }
     }
 
+    public record CountryName(int id, String name) {}
+
+    private static final String ACTIVE_COUNTRIES = "SELECT id, name FROM countries WHERE deleted = 0 ORDER BY id";
     private final JdbcStore store;
 
     public CountryRepository(JdbcStore store) throws SQLException {
@@ -243,11 +246,22 @@ public final class CountryRepository {
         });
     }
 
+    public List<CountryName> activeNames() throws SQLException {
+        return store.execute(connection -> {
+            var names = new ArrayList<CountryName>();
+            try (var statement = connection.createStatement();
+                    var result = statement.executeQuery(ACTIVE_COUNTRIES)) {
+                while (result.next()) names.add(new CountryName(result.getInt(1), result.getString(2)));
+            }
+            return names;
+        });
+    }
+
     public List<Country> all() throws SQLException {
         return store.execute(connection -> {
             var countries = new ArrayList<Country>();
             try (var statement = connection.createStatement();
-                    var result = statement.executeQuery("SELECT id, name FROM countries WHERE deleted = 0 ORDER BY id")) {
+                    var result = statement.executeQuery(ACTIVE_COUNTRIES)) {
                 while (result.next()) {
                     countries.add(new Country(result.getInt(1), result.getString(2), kings(connection, result.getInt(1))));
                 }
