@@ -7,6 +7,7 @@ import jp.tyokore.kenkoku.application.npc.NpcRefreshService;
 import java.util.List;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
+import jp.tyokore.kenkoku.presentation.command.CommandList;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
 
@@ -39,15 +40,18 @@ public final class NpcUpdateCommand implements CommandExecutor, TabCompleter {
         try {
             var result = service.refresh(npcDirectory, tradeDirectory, format);
             sender.sendMessage("§a=== NPC 更新 ===");
-            sender.sendMessage("§7成功: §a" + result.updated() + "件 §7失敗: §c" + result.failed()
-                    + "件 §7消失: §e" + result.missing() + "件 §7ファイル不正: §c"
-                    + result.rejectedFiles() + "件");
-            if (!result.applied().isEmpty()) {
-                sender.sendMessage("§7NPC名: §a" + String.join(", ", result.applied()));
-            }
+            showResult(sender, result);
         } catch (IOException | SQLException e) {
             sender.sendMessage("§cNPC の更新に失敗しました。");
         }
         return true;
+    }
+
+    static void showResult(CommandSender sender, NpcRefreshService.RefreshResult result) {
+        sender.sendMessage("§7- 成功: §a" + result.updated() + "件");
+        sender.sendMessage("§7- 失敗: §c" + result.failed() + "件");
+        sender.sendMessage("§7- 消失: §e" + result.missing() + "件");
+        sender.sendMessage("§7- ファイル不正: §c" + result.rejectedFiles() + "件");
+        if (!result.applied().isEmpty()) CommandList.section(sender, "NPC名", result.applied());
     }
 }

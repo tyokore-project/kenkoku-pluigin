@@ -48,8 +48,11 @@ class CountryUpdateCommandTest {
         command.run(sender, "import");
 
         verify(sender).sendMessage("§a=== 国 更新 ===");
-        verify(sender).sendMessage("§7成功: §a2件 §7不正: §c0件");
-        verify(sender).sendMessage("§7国名: §a東, 西");
+        verify(sender).sendMessage("§7- 成功: §a2件");
+        verify(sender).sendMessage("§7- 不正: §c0件");
+        verify(sender).sendMessage("§e## 国名");
+        verify(sender).sendMessage("§7- §f東");
+        verify(sender).sendMessage("§7- §f西");
     }
 
     @Test void exportsEveryActiveCountry() throws Exception {

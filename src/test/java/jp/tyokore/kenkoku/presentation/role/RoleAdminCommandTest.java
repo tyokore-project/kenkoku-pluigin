@@ -96,11 +96,11 @@ class RoleAdminCommandTest {
         var command = command();
         command.onCommand(sender, null, "krole", new String[] {"list"});
         var messages = org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(sender, times(3)).sendMessage(messages.capture());
+        verify(sender, times(5)).sendMessage(messages.capture());
         assertEquals(List.of(
                 "§a=== 役職一覧 ===",
-                "§7平民: §eなし",
-                "§7国王: §aAlice (建国)"), messages.getAllValues());
+                "§e## 平民", "§7- なし",
+                "§e## 国王", "§7- §fAlice (建国)"), messages.getAllValues());
     }
 
     @Test void listsOfflineHoldersAndResolvesEachNameOnce() throws Exception {
