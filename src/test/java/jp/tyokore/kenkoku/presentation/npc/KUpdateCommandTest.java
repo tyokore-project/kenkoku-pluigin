@@ -33,14 +33,14 @@ class KUpdateCommandTest {
         assertTrue(command().onCommand(sender, null, "kupdate", new String[0]));
 
         var messages = ArgumentCaptor.forClass(String.class);
-        verify(sender, times(6)).sendMessage(messages.capture());
+        verify(sender, times(15)).sendMessage(messages.capture());
         assertEquals(List.of(
                 "§a=== 更新結果 ===",
-                "§7アイテム: §a成功 2件 §c不正 1件",
-                "§7システムアイテム: §a再読み込みしました",
-                "§7役職: §a再読み込みしました",
-                "§7NPC: §a成功 3件 §c失敗 1件 §e消失 2件 §cファイル不正 4件",
-                "§7NPC名: §a駅員, 商人"), messages.getAllValues());
+                "§e## アイテム", "§7- 成功: §a2件", "§7- 不正: §c1件", "§e## 定義の再読み込み",
+                "§7- システムアイテム: §a再読み込みしました",
+                "§7- 役職: §a再読み込みしました",
+                "§e## NPC", "§7- 成功: §a3件", "§7- 失敗: §c1件", "§7- 消失: §e2件", "§7- ファイル不正: §c4件",
+                "§e## NPC名", "§7- §f駅員", "§7- §f商人"), messages.getAllValues());
     }
 
     @Test void omitsTheAppliedIdLineWhenNoIdsWereApplied() throws Exception {
@@ -53,13 +53,13 @@ class KUpdateCommandTest {
         assertTrue(command().onCommand(sender, null, "kupdate", new String[0]));
 
         var messages = ArgumentCaptor.forClass(String.class);
-        verify(sender, times(5)).sendMessage(messages.capture());
+        verify(sender, times(12)).sendMessage(messages.capture());
         assertEquals(List.of(
                 "§a=== 更新結果 ===",
-                "§7アイテム: §a成功 0件 §c不正 0件",
-                "§7システムアイテム: §a再読み込みしました",
-                "§7役職: §a再読み込みしました",
-                "§7NPC: §a成功 0件 §c失敗 0件 §e消失 0件 §cファイル不正 1件"), messages.getAllValues());
+                "§e## アイテム", "§7- 成功: §a0件", "§7- 不正: §c0件", "§e## 定義の再読み込み",
+                "§7- システムアイテム: §a再読み込みしました",
+                "§7- 役職: §a再読み込みしました",
+                "§e## NPC", "§7- 成功: §a0件", "§7- 失敗: §c0件", "§7- 消失: §e0件", "§7- ファイル不正: §c1件"), messages.getAllValues());
     }
 
     @Test void reportsAFailedRoleReload() throws Exception {
@@ -72,6 +72,6 @@ class KUpdateCommandTest {
 
         command.onCommand(sender, null, "kupdate", new String[0]);
 
-        verify(sender).sendMessage("§c役職: 再読み込みに失敗しました");
+        verify(sender).sendMessage("§7- §c役職: 再読み込みに失敗しました");
     }
 }

@@ -32,7 +32,7 @@ class RecoveryAdminCommandTest {
 
             command.onCommand(sender, null, "krecovery", new String[] {"list"});
             verify(sender).sendMessage("§a=== 取引・紙幣の復旧待ち ===");
-            verify(sender).sendMessage("§7復旧待ち: §aなし");
+            verify(sender).sendMessage("§7- なし");
 
             var online = mock(Player.class);
             when(online.getName()).thenReturn("Alice");
@@ -41,7 +41,8 @@ class RecoveryAdminCommandTest {
             assertTrue(notes.begin(player, BanknoteRecovery.Kind.DEPOSIT, 100));
             command.onCommand(sender, null, "krecovery", new String[] {"list"});
 
-            verify(sender).sendMessage("§7復旧待ち: §e取引 1件 §e紙幣 1件");
+            verify(sender).sendMessage("§e## 取引（1件）");
+            verify(sender).sendMessage("§e## 紙幣（1件）");
             verify(sender, atLeastOnce()).sendMessage(contains("Alice"));
             verify(sender, atLeastOnce()).sendMessage(contains("7"));
             verify(sender, atLeastOnce()).sendMessage(contains("PROCESSING"));

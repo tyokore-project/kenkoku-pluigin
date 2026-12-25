@@ -51,25 +51,25 @@ public final class KUpdateCommand implements CommandExecutor, TabCompleter {
             var items = reload.reloadItems(itemDirectory, format);
             var result = refresh.refresh(npcDirectory, tradeDirectory, format);
             sender.sendMessage("§a=== 更新結果 ===");
-            sender.sendMessage("§7アイテム: §a成功 " + items.applied().size() + "件 §c不正 " + items.failed().size() + "件");
+            sender.sendMessage("§e## アイテム");
+            sender.sendMessage("§7- 成功: §a" + items.applied().size() + "件");
+            sender.sendMessage("§7- 不正: §c" + items.failed().size() + "件");
+            sender.sendMessage("§e## 定義の再読み込み");
             try {
                 jp.tyokore.kenkoku.infrastructure.item.SystemItems.load(systemItemDirectory);
-                sender.sendMessage("§7システムアイテム: §a再読み込みしました");
+                sender.sendMessage("§7- システムアイテム: §a再読み込みしました");
             } catch (IOException | IllegalArgumentException e) {
-                sender.sendMessage("§cシステムアイテム: 再読み込みに失敗しました（" + e.getMessage() + "）");
+                sender.sendMessage("§7- §cシステムアイテム: 再読み込みに失敗しました（" + e.getMessage() + "）");
             }
             try {
                 sender.sendMessage(roleReload.getAsBoolean()
-                        ? "§7役職: §a再読み込みしました"
-                        : "§c役職: 再読み込みに失敗しました");
+                        ? "§7- 役職: §a再読み込みしました"
+                        : "§7- §c役職: 再読み込みに失敗しました");
             } catch (RuntimeException e) {
-                sender.sendMessage("§c役職: 再読み込みに失敗しました（" + e.getMessage() + "）");
+                sender.sendMessage("§7- §c役職: 再読み込みに失敗しました（" + e.getMessage() + "）");
             }
-            sender.sendMessage("§7NPC: §a成功 " + result.updated() + "件 §c失敗 " + result.failed()
-                    + "件 §e消失 " + result.missing() + "件 §cファイル不正 " + result.rejectedFiles() + "件");
-            if (!result.applied().isEmpty()) {
-                sender.sendMessage("§7NPC名: §a" + String.join(", ", result.applied()));
-            }
+            sender.sendMessage("§e## NPC");
+            NpcUpdateCommand.showResult(sender, result);
         } catch (IOException | SQLException e) {
             sender.sendMessage("§c更新に失敗しました。");
         }

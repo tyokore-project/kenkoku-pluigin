@@ -6,6 +6,7 @@ import java.sql.SQLException;
 import jp.tyokore.kenkoku.application.npc.NpcReloadService;
 import jp.tyokore.kenkoku.infrastructure.country.CountryDefinitionWriter;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
+import jp.tyokore.kenkoku.presentation.command.CommandList;
 import org.bukkit.command.CommandSender;
 
 /**
@@ -39,14 +40,14 @@ public final class CountryUpdateCommand {
                 case "import" -> {
                     var result = reload.reloadCountries(directory, format);
                     sender.sendMessage("§a=== 国 更新 ===");
-                    sender.sendMessage("§7成功: §a" + result.applied().size() + "件 §7不正: §c"
-                            + result.failed().size() + "件");
+                    sender.sendMessage("§7- 成功: §a" + result.applied().size() + "件");
+                    sender.sendMessage("§7- 不正: §c" + result.failed().size() + "件");
                     if (!result.applied().isEmpty()) {
                         var names = new java.util.ArrayList<String>();
                         for (int id : result.applied()) {
                             names.add(countries.findAny(id).map(country -> country.name()).orElse(String.valueOf(id)));
                         }
-                        sender.sendMessage("§7国名: §a" + String.join(", ", names));
+                        CommandList.section(sender, "国名", names);
                     }
                 }
                 case "export" -> {

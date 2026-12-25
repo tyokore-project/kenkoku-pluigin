@@ -138,16 +138,17 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
         var pendingNotes = notes.all();
         sender.sendMessage("§a=== 取引・紙幣の復旧待ち ===");
         if (pendingTrades.isEmpty() && pendingNotes.isEmpty()) {
-            sender.sendMessage("§7復旧待ち: §aなし");
+            sender.sendMessage("§7- なし");
             return;
         }
-        sender.sendMessage("§7復旧待ち: §e取引 " + pendingTrades.size() + "件 §e紙幣 " + pendingNotes.size() + "件");
+        if (!pendingTrades.isEmpty()) sender.sendMessage("§e## 取引（" + pendingTrades.size() + "件）");
         for (var pending : pendingTrades) {
-            sender.sendMessage("§7取引: §e" + PlayerTargets.displayName(pending.player()) + " §7ID: §e" + pending.tradeId()
+            sender.sendMessage("§7- §f" + PlayerTargets.displayName(pending.player()) + " §7ID: §e" + pending.tradeId()
                     + " §7理由: §e" + pending.reason());
         }
+        if (!pendingNotes.isEmpty()) sender.sendMessage("§e## 紙幣（" + pendingNotes.size() + "件）");
         for (var pending : pendingNotes) {
-            sender.sendMessage("§7紙幣: §e" + PlayerTargets.displayName(pending.player()) + " §7種別: §e" + pending.kind()
+            sender.sendMessage("§7- §f" + PlayerTargets.displayName(pending.player()) + " §7種別: §e" + pending.kind()
                     + " §7金額: §e" + pending.value());
         }
     }

@@ -28,11 +28,11 @@ class NpcUpdateCommandTest {
         assertTrue(command().onCommand(sender, null, "npcupdate", new String[0]));
 
         var messages = ArgumentCaptor.forClass(String.class);
-        verify(sender, times(3)).sendMessage(messages.capture());
+        verify(sender, times(8)).sendMessage(messages.capture());
         assertEquals(List.of(
                 "§a=== NPC 更新 ===",
-                "§7成功: §a3件 §7失敗: §c1件 §7消失: §e2件 §7ファイル不正: §c4件",
-                "§7NPC名: §a駅員, 商人"), messages.getAllValues());
+                "§7- 成功: §a3件", "§7- 失敗: §c1件", "§7- 消失: §e2件", "§7- ファイル不正: §c4件",
+                "§e## NPC名", "§7- §f駅員", "§7- §f商人"), messages.getAllValues());
     }
 
     @Test void omitsTheIdLineWhenNothingWasApplied() throws Exception {
@@ -43,10 +43,10 @@ class NpcUpdateCommandTest {
         command().onCommand(sender, null, "npcupdate", new String[0]);
 
         var messages = ArgumentCaptor.forClass(String.class);
-        verify(sender, times(2)).sendMessage(messages.capture());
+        verify(sender, times(5)).sendMessage(messages.capture());
         assertEquals(List.of(
                 "§a=== NPC 更新 ===",
-                "§7成功: §a0件 §7失敗: §c0件 §7消失: §e0件 §7ファイル不正: §c1件"), messages.getAllValues());
+                "§7- 成功: §a0件", "§7- 失敗: §c0件", "§7- 消失: §e0件", "§7- ファイル不正: §c1件"), messages.getAllValues());
     }
 
     @Test void requiresPermission() throws Exception {
