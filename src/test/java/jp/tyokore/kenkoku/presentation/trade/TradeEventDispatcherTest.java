@@ -34,6 +34,16 @@ class TradeEventDispatcherTest {
         verify(plugins).callEvent(any());
     }
 
+    @Test void missingNpcBeforeSettlementDoesNotRequireRecovery() throws Exception {
+        var definitions = mock(jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository.class);
+        var trades = mock(TradeService.class);
+        var processor = new StoredTradeProcessor(definitions, null, null, trades);
+        var dispatcher = new TradeEventDispatcher(processor, plugins, mock(Logger.class), recovery);
+        assertEquals(Result.EXECUTION_ERROR, dispatcher.run(request));
+        verifyNoInteractions(trades);
+        verify(recovery).resolve(player.getUniqueId(), 10);
+    }
+
     @Test void unexpectedFailureKeepsTheWriteAheadRecord() throws Exception {
         var dispatcher = new TradeEventDispatcher(r -> {
             throw new IllegalStateException("unknown outcome");
