@@ -122,7 +122,7 @@ class CommandTabCompletionTest {
 
     @Test void nationalityCompletesSubcommandPlayerAndCountryName() throws Exception {
         var countries = mock(CountryRepository.class);
-        when(countries.all()).thenReturn(List.of(new Country(7, "New Town", List.of())));
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(7, "New Town")));
         var command = new NationalityAdminCommand(mock(NationalityRepository.class), countries);
         try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
             assertEquals(List.of("set", "leave"),

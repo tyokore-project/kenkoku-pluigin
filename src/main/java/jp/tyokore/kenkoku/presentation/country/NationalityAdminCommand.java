@@ -41,7 +41,7 @@ public final class NationalityAdminCommand implements CommandExecutor, TabComple
     private List<String> countryNames(String[] args) throws SQLException {
         String prefix = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
         int offset = prefix.length() - args[args.length - 1].length();
-        return countries.all().stream().map(CountryRepository.Country::name)
+        return countries.activeNames().stream().map(CountryRepository.CountryName::name)
                 .filter(name -> name.regionMatches(true, 0, prefix, 0, prefix.length()))
                 .map(name -> name.substring(offset)).toList();
     }
@@ -56,7 +56,7 @@ public final class NationalityAdminCommand implements CommandExecutor, TabComple
         }
         Integer legacyId = null;
         Integer namedId = null;
-        for (var country : countries.all()) {
+        for (var country : countries.activeNames()) {
             if (country.name().equalsIgnoreCase(name)) namedId = country.id();
             if (numericId != null && country.id() == numericId) legacyId = country.id();
         }

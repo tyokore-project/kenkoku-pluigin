@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.CountryName;
 import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -12,6 +13,25 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class CountryRepositoryTest {
     @TempDir Path directory;
+
+    @Test void activeNamesAreOrderedAndDoNotReadKings() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            var countries = new CountryRepository(store);
+            countries.save(new Country(8, "New Town", List.of(UUID.randomUUID())));
+            countries.save(new Country(2, "隣国", List.of()));
+            countries.save(new Country(3, "旧国", List.of()));
+            countries.delete(3);
+            // Make any accidental king lookup fail in this isolated database.
+            store.execute(connection -> {
+                try (var statement = connection.createStatement()) {
+                    statement.execute("ALTER TABLE country_kings RENAME TO hidden_kings");
+                }
+                return null;
+            });
+            assertEquals(List.of(new CountryName(2, "隣国"), new CountryName(8, "New Town")),
+                    countries.activeNames());
+        }
+    }
 
     @Test void changesOnlyTheLastKingRoleAndKeepsNationality() throws Exception {
         var player = UUID.randomUUID();
