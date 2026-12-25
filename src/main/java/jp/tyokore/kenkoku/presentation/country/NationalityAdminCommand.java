@@ -1,7 +1,7 @@
 package jp.tyokore.kenkoku.presentation.country;
 
 import java.sql.SQLException;
-import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
@@ -18,10 +18,6 @@ public final class NationalityAdminCommand implements CommandExecutor, TabComple
     private final NationalityRepository nationalities;
     private final CountryRepository countries;
 
-    public NationalityAdminCommand(NationalityRepository nationalities) {
-        this(nationalities, null);
-    }
-
     public NationalityAdminCommand(NationalityRepository nationalities, CountryRepository countries) {
         this.nationalities = nationalities;
         this.countries = countries;
@@ -32,20 +28,38 @@ public final class NationalityAdminCommand implements CommandExecutor, TabComple
         if (!sender.hasPermission(CountryAdminCommand.PERMISSION)) return List.of();
         try {
             return switch (args.length) {
+                case 0 -> List.of();
                 case 1 -> CommandCompletions.filter(List.of("set", "leave"), args[0]);
                 case 2 -> CommandCompletions.onlinePlayers(args[1]);
-                case 3 -> args[0].equals("set") && countries != null ? countryIds(args[2]) : List.of();
-                default -> List.of();
+                default -> args[0].equals("set") ? countryNames(args) : List.of();
             };
         } catch (SQLException e) {
             return List.of();
         }
     }
 
-    private List<String> countryIds(String prefix) throws SQLException {
-        var ids = new ArrayList<String>();
-        for (var country : countries.all()) ids.add(String.valueOf(country.id()));
-        return CommandCompletions.filter(ids, prefix);
+    private List<String> countryNames(String[] args) throws SQLException {
+        String prefix = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
+        int offset = prefix.length() - args[args.length - 1].length();
+        return countries.all().stream().map(CountryRepository.Country::name)
+                .filter(name -> name.regionMatches(true, 0, prefix, 0, prefix.length()))
+                .map(name -> name.substring(offset)).toList();
+    }
+
+    private int countryId(String name) throws SQLException {
+        // Preserve numeric arguments used by existing administration scripts.
+        Integer legacyId = null;
+        Integer namedId = null;
+        for (var country : countries.all()) {
+            if (country.name().equalsIgnoreCase(name)) namedId = country.id();
+            if (String.valueOf(country.id()).equals(name)) legacyId = country.id();
+        }
+        if (namedId != null && legacyId != null && !namedId.equals(legacyId)) {
+            throw new IllegalArgumentException("国名と別の国のIDが重複しています: " + name);
+        }
+        if (namedId != null) return namedId;
+        if (legacyId != null) return legacyId;
+        throw new IllegalArgumentException("存在しない国名です: " + name);
     }
 
     @Override
@@ -59,8 +73,8 @@ public final class NationalityAdminCommand implements CommandExecutor, TabComple
             UUID player = PlayerTargets.uuid(sender, args[1]);
             switch (args[0]) {
                 case "set" -> {
-                    if (args.length != 3) throw new IllegalArgumentException();
-                    nationalities.assign(player, Integer.parseInt(args[2]));
+                    if (args.length < 3) throw new IllegalArgumentException();
+                    nationalities.assign(player, countryId(String.join(" ", Arrays.copyOfRange(args, 2, args.length))));
                 }
                 case "leave" -> {
                     if (args.length != 2) throw new IllegalArgumentException();
@@ -71,7 +85,7 @@ public final class NationalityAdminCommand implements CommandExecutor, TabComple
             sender.sendMessage("§a所属を更新しました。");
         } catch (IllegalArgumentException e) {
             sender.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /knationality <set|leave> <プレイヤー> [国 ID]"
+                    ? "使い方: /knationality <set|leave> <プレイヤー> [国名]"
                     : e.getMessage()));
         } catch (SQLException e) {
             sender.sendMessage("§c所属の保存に失敗しました。");

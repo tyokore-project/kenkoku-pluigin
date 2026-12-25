@@ -120,17 +120,20 @@ class CommandTabCompletionTest {
         }
     }
 
-    @Test void nationalityCompletesSubcommandPlayerUuidAndCountryId() throws Exception {
+    @Test void nationalityCompletesSubcommandPlayerAndCountryName() throws Exception {
         var countries = mock(CountryRepository.class);
-        when(countries.all()).thenReturn(List.of(new Country(7, "Alpha", List.of())));
+        when(countries.all()).thenReturn(List.of(new Country(7, "New Town", List.of())));
         var command = new NationalityAdminCommand(mock(NationalityRepository.class), countries);
         try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
             assertEquals(List.of("set", "leave"),
                     command.onTabComplete(permitted(), null, "knationality", new String[] {""}));
             assertEquals(List.of("Alice", "@p", "@s"),
                     command.onTabComplete(permitted(), null, "knationality", new String[] {"set", ""}));
-            assertEquals(List.of("7"),
+            assertEquals(List.of("New Town"),
                     command.onTabComplete(permitted(), null, "knationality", new String[] {"set", "Alice", ""}));
+            assertEquals(List.of("Town"),
+                    command.onTabComplete(permitted(), null, "knationality", new String[] {"set", "Alice", "new", "T"}));
+            assertTrue(command.onTabComplete(permitted(), null, "knationality", new String[] {"leave", "Alice", ""}).isEmpty());
             assertTrue(command.onTabComplete(denied(), null, "knationality", new String[] {""}).isEmpty());
         }
     }

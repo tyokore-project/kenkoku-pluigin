@@ -1,0 +1,15 @@
+# 検証環境で kenkoku-trade.sk と一緒に読み込む。
+on load:
+    set {_parts::*} to "1|取引|販売|5 G / stone x2|apple x1 / bread x2|3|paper" split at "|"
+    set {_lines::*} to tradeDetails({_parts::*}, "（1回）", "回数選択")
+    if uncolored {_lines::2} is not "## 支払い（1回）":
+        send "FAIL: 支払い見出し" to console
+    if uncolored {_lines::4} is not "- stone x2":
+        send "FAIL: 支払い2行目" to console
+    if uncolored {_lines::7} is not "- bread x2":
+        send "FAIL: 受取2行目" to console
+    set {_parts::4} to "-"
+    set {_lines::*} to tradeDetails({_parts::*}, "", "回数選択")
+    if uncolored {_lines::3} is not "- なし":
+        send "FAIL: 支払いなし" to console
+    send "trade-list-test 終了" to console

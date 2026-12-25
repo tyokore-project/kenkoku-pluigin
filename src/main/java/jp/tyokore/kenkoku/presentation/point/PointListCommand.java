@@ -36,11 +36,11 @@ public final class PointListCommand implements CommandExecutor, TabCompleter {
             var entries = service.list(player, radius);
             player.sendMessage("§a=== 近くのポイント ===");
             if (entries.isEmpty()) {
-                player.sendMessage("§7ポイント: §aなし");
+                player.sendMessage("§7- なし");
                 return true;
             }
             for (var entry : entries) {
-                player.sendMessage("§7" + entry.name() + ": §a("
+                player.sendMessage("§7- §f" + entry.name() + ": §a("
                         + (int) entry.x() + ", " + (int) entry.y() + ", " + (int) entry.z() + ") §7料金: §a"
                         + entry.fee());
             }

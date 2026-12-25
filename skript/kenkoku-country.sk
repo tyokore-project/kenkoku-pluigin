@@ -95,7 +95,7 @@ function countryRenderPage(menu: inventory, u: text, view: text, page: number, r
             set {_details::*} to "&7状態: &f%{_state}%" and "&a=== 役職一覧 ==="
             loop {_parts::*}:
                 if loop-index parsed as integer >= 4:
-                    add "&7・ &f%loop-value-2%" to {_details::*}
+                    add "&7- &f%loop-value-2%" to {_details::*}
             set lore of {_head} to {_details::*}
             set slot {_slot} of {_menu} to {_head}
     if {_rows::*} is not set:

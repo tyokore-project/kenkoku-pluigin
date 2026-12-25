@@ -104,24 +104,31 @@ class NpcTradeListenerTest {
         NpcTradeListener.decorate(item, trade, currency, key -> Component.text(key.equals("miner_potato") ? "鉱夫のポテト" : key));
 
         verify(meta).displayName(Component.text("石の納品"));
-        verify(meta).lore(argThat(lore -> lore.size() == 4
+        verify(meta).lore(argThat(lore -> lore.size() == 8
                 && flatten(lore.get(0)).equals("■ 種別: クエスト")
                 && lore.get(0).color() == net.kyori.adventure.text.format.NamedTextColor.GRAY
                 && lore.get(0).children().get(0).color() == net.kyori.adventure.text.format.NamedTextColor.AQUA
-                && flatten(lore.get(1)).startsWith("■ 支払い: ")
-                && flatten(lore.get(1)).contains("10 G")
-                && flatten(lore.get(1)).contains("鉱夫のポテト")
-                && flatten(lore.get(1)).contains("x2")
-                && lore.get(1).color() == net.kyori.adventure.text.format.NamedTextColor.GRAY
-                && lore.get(1).children().get(0).color() == net.kyori.adventure.text.format.NamedTextColor.WHITE
-                && flatten(lore.get(2)).startsWith("■ 受取: ")
-                && flatten(lore.get(2)).contains("15 G")
-                && flatten(lore.get(2)).contains("鉱夫のポテト")
-                && lore.get(2).color() == net.kyori.adventure.text.format.NamedTextColor.GRAY
-                && lore.get(2).children().get(0).color() == net.kyori.adventure.text.format.NamedTextColor.WHITE
-                && flatten(lore.get(3)).equals("■ 回数上限: 1")
-                && lore.get(3).color() == net.kyori.adventure.text.format.NamedTextColor.GRAY
-                && lore.get(3).children().get(0).color() == net.kyori.adventure.text.format.NamedTextColor.YELLOW));
+                && flatten(lore.get(1)).equals("## 支払い")
+                && flatten(lore.get(2)).equals("- 10 G")
+                && flatten(lore.get(3)).equals("- 鉱夫のポテト x2")
+                && flatten(lore.get(4)).equals("## 受取")
+                && flatten(lore.get(5)).equals("- 15 G")
+                && flatten(lore.get(6)).equals("- 鉱夫のポテト x1")
+                && lore.get(6).color() == net.kyori.adventure.text.format.NamedTextColor.WHITE
+                && flatten(lore.get(7)).equals("■ 回数上限: 1")
+                && lore.get(7).color() == net.kyori.adventure.text.format.NamedTextColor.GRAY
+                && lore.get(7).children().get(0).color() == net.kyori.adventure.text.format.NamedTextColor.YELLOW));
+    }
+
+    @Test void marksEmptyTermsUnderBothHeadings() {
+        ItemStack item = mock(ItemStack.class);
+        ItemMeta meta = mock(ItemMeta.class);
+        when(item.getItemMeta()).thenReturn(meta);
+        var trade = new TradeFileDefinition("販売", TradeFileDefinition.Type.SELL,
+                new TradeTerms(0, List.of()), 0, List.of(), null);
+        NpcTradeListener.decorate(item, trade, currency, Component::text);
+        verify(meta).lore(argThat(lore -> lore.size() == 5
+                && flatten(lore.get(2)).equals("- なし") && flatten(lore.get(4)).equals("- なし")));
     }
 
     @Test void viewNameOverridesTheTradeTitleWhenPresent() {
