@@ -92,6 +92,9 @@ class KItemCommandTest {
     @Test void givesACountryManagementBook() {
         permittedTarget();
         ItemStack book = mock(ItemStack.class);
+        var meta = mock(org.bukkit.inventory.meta.ItemMeta.class);
+        when(book.getItemMeta()).thenReturn(meta);
+        when(meta.displayName()).thenReturn(net.kyori.adventure.text.Component.text("国管理の帳簿"));
         try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class);
                 MockedStatic<CountryManagementItem> books = mockStatic(CountryManagementItem.class)) {
             bukkit.when(() -> Bukkit.getPlayerExact("Alice")).thenReturn(target);
@@ -100,7 +103,7 @@ class KItemCommandTest {
             command.onCommand(sender, null, "kitem", new String[] {"give", "Alice", "country_management"});
 
             verify(inventory).addItem(book);
-            verify(sender).sendMessage(contains("country_management"));
+            verify(sender).sendMessage(contains("国管理の帳簿"));
         }
     }
 

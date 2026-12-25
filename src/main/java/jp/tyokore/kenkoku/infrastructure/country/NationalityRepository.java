@@ -95,15 +95,17 @@ public final class NationalityRepository {
 
     public OptionalInt countryOf(UUID player) throws SQLException {
         Objects.requireNonNull(player);
-        return store.execute(connection -> {
-            try (var statement = connection.prepareStatement(
-                    "SELECT country_id FROM nationalities WHERE player_uuid = ?")) {
-                statement.setString(1, player.toString());
-                try (var result = statement.executeQuery()) {
-                    return result.next() ? OptionalInt.of(result.getInt(1)) : OptionalInt.empty();
-                }
+        return store.execute(connection -> countryOf(connection, player));
+    }
+
+    static OptionalInt countryOf(java.sql.Connection connection, UUID player) throws SQLException {
+        try (var statement = connection.prepareStatement(
+                "SELECT country_id FROM nationalities WHERE player_uuid = ?")) {
+            statement.setString(1, player.toString());
+            try (var result = statement.executeQuery()) {
+                return result.next() ? OptionalInt.of(result.getInt(1)) : OptionalInt.empty();
             }
-        });
+        }
     }
 
     public List<UUID> members(int countryId) throws SQLException {

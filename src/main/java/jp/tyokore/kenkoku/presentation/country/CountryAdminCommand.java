@@ -2,6 +2,7 @@ package jp.tyokore.kenkoku.presentation.country;
 
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -9,7 +10,6 @@ import jp.tyokore.kenkoku.application.country.CountryService;
 import jp.tyokore.kenkoku.application.role.RoleService;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
-import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.command.Command;
@@ -29,24 +29,21 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
     private final CountryRepository countries;
     private final CountryService service;
     private final CountryUpdateCommand update;
-    private final NationalityRepository nationalities;
     private final RoleService roles;
     private final RolePermissionApplier applier;
 
     public CountryAdminCommand(CountryRepository countries, CountryService service, CountryUpdateCommand update,
-                               NationalityRepository nationalities, RoleService roles,
-                               RolePermissionApplier applier) {
+                               RoleService roles, RolePermissionApplier applier) {
         this.countries = countries;
         this.service = service;
         this.update = update;
-        this.nationalities = nationalities;
         this.roles = roles;
         this.applier = applier;
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
-        if (!sender.hasPermission(PERMISSION)) return List.of();
+        if (!sender.hasPermission(PERMISSION) || args.length == 0) return List.of();
         try {
             return switch (args.length) {
                 case 1 -> CommandCompletions.filter(List.of("create", "rename", "delete", "king", "manage", "import", "export"), args[0]);
@@ -54,8 +51,7 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
                         ? CommandCompletions.filter(List.of("add", "remove"), args[1])
                         : (args[0].equals("rename") || args[0].equals("delete")) ? countryIds(args[1]) : List.of();
                 case 3 -> args[0].equals("king") ? countryNames(args[2]) : List.of();
-                case 4 -> args[0].equals("king") ? CommandCompletions.onlinePlayers(args[3]) : List.of();
-                default -> List.of();
+                default -> args[0].equals("king") ? CommandCompletions.onlinePlayers(args[args.length - 1]) : List.of();
             };
         } catch (SQLException e) {
             return List.of();
@@ -95,20 +91,20 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
                     countries.save(new Country(id, args[2], country.kings()));
                 }
                 case "king" -> {
-                    if (args.length != 4) throw new IllegalArgumentException();
-                    var country = existing(args[2]);
-                    var kings = new ArrayList<>(country.kings());
-                    UUID king = PlayerTargets.uuid(sender, args[3]);
+                    if (args.length < 4) throw new IllegalArgumentException();
+                    var country = existing(String.join(" ", Arrays.copyOfRange(args, 2, args.length - 1)));
+                    UUID king = PlayerTargets.uuid(sender, args[args.length - 1]);
                     if (args[1].equals("add")) {
-                        if (kings.contains(king)) throw new IllegalArgumentException("既に国王です: " + king);
-                        boolean join = canJoin(country.id(), king);
-                        kings.add(king);
-                        countries.save(new Country(country.id(), country.name(), kings));
-                        if (join) nationalities.assign(king, country.id());
-                        assignKingRole(sender, king);
+                        boolean defined = roles.find(KING_ROLE).isPresent();
+                        countries.addKing(country.id(), king, defined);
+                        if (!defined) {
+                            sender.sendMessage("§e役職 king の定義が無いため、国王ロールは付与していません。");
+                        } else {
+                            refreshPermissions(sender, king, false);
+                        }
                     } else if (args[1].equals("remove")) {
-                        if (!kings.remove(king)) throw new IllegalArgumentException("国王ではありません: " + king);
-                        countries.save(new Country(country.id(), country.name(), kings));
+                        countries.removeKing(country.id(), king);
+                        refreshPermissions(sender, king, true);
                     } else {
                         throw new IllegalArgumentException();
                     }
@@ -145,30 +141,15 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
         return true;
     }
 
-    /**
-     * True when the player has no country yet, false when already a member of
-     * this one. A player in another country is rejected so they are never
-     * moved silently.
-     */
-    private boolean canJoin(int countryId, UUID player) throws SQLException {
-        var current = nationalities.countryOf(player);
-        if (current.isEmpty()) return true;
-        if (current.getAsInt() == countryId) return false;
-        String name = countries.find(current.getAsInt()).map(Country::name)
-                .orElse("国#" + current.getAsInt());
-        throw new IllegalArgumentException("既に別の国に所属しています（" + name + "）。先に所属を解除してください。");
-    }
-
-    /** Assigns the king role and reapplies permissions for an online king; a missing definition only warns. */
-    private void assignKingRole(CommandSender sender, UUID king) throws SQLException {
-        if (roles.find(KING_ROLE).isEmpty()) {
-            sender.sendMessage("§e役職 " + KING_ROLE + " の定義が無いため、国王ロールは付与していません。");
-            return;
-        }
-        roles.assign(king, KING_ROLE);
+    private void refreshPermissions(CommandSender sender, UUID king, boolean removing) {
         var online = Bukkit.getPlayer(king);
         if (online != null && !applier.apply(online)) {
-            sender.sendMessage("§c国王ロールの権限反映に失敗しました。");
+            if (removing) {
+                applier.detach(online);
+                sender.sendMessage("§c権限を再取得できなかったため、役職権限を一時解除しました。再参加してください。");
+            } else {
+                sender.sendMessage("§c国王ロールの権限反映に失敗しました。");
+            }
         }
     }
 

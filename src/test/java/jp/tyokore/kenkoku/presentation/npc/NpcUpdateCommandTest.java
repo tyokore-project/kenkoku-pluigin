@@ -23,7 +23,7 @@ class NpcUpdateCommandTest {
     @Test void showsResultOnSeparateLinesWithCounts() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
         when(refresh.refresh(directory, directory, "hocon"))
-                .thenReturn(new RefreshResult(3, 1, 2, 4, List.of(7, 8)));
+                .thenReturn(new RefreshResult(3, 1, 2, 4, List.of("駅員", "商人")));
 
         assertTrue(command().onCommand(sender, null, "npcupdate", new String[0]));
 
@@ -32,7 +32,7 @@ class NpcUpdateCommandTest {
         assertEquals(List.of(
                 "§a=== NPC 更新 ===",
                 "§7成功: §a3件 §7失敗: §c1件 §7消失: §e2件 §7ファイル不正: §c4件",
-                "§7ID: §a7, 8"), messages.getAllValues());
+                "§7NPC名: §a駅員, 商人"), messages.getAllValues());
     }
 
     @Test void omitsTheIdLineWhenNothingWasApplied() throws Exception {

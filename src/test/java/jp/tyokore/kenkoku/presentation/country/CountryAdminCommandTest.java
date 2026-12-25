@@ -2,7 +2,6 @@ package jp.tyokore.kenkoku.presentation.country;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import jp.tyokore.kenkoku.application.country.CountryService;
@@ -10,7 +9,6 @@ import jp.tyokore.kenkoku.application.role.RoleService;
 import jp.tyokore.kenkoku.domain.role.RoleDefinition;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository.Country;
-import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import jp.tyokore.kenkoku.presentation.role.RolePermissionApplier;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
@@ -24,11 +22,10 @@ class CountryAdminCommandTest {
     private final CountryRepository countries = mock(CountryRepository.class);
     private final CountryService service = mock(CountryService.class);
     private final CountryUpdateCommand update = mock(CountryUpdateCommand.class);
-    private final NationalityRepository nationalities = mock(NationalityRepository.class);
     private final RoleService roles = mock(RoleService.class);
     private final RolePermissionApplier applier = mock(RolePermissionApplier.class);
     private final CountryAdminCommand command =
-            new CountryAdminCommand(countries, service, update, nationalities, roles, applier);
+            new CountryAdminCommand(countries, service, update, roles, applier);
     private final CommandSender sender = mock(CommandSender.class);
 
     private static Country country(int id, String name, UUID... kings) {
@@ -115,6 +112,8 @@ class CountryAdminCommandTest {
         when(countries.find(1)).thenReturn(Optional.of(new Country(1, "建国", List.of(king))));
         when(countries.find(99)).thenReturn(Optional.empty());
         when(countries.all()).thenReturn(List.of(country(1, "建国", king)));
+        doThrow(new IllegalArgumentException("既に国王です。")).when(countries).addKing(eq(1), eq(king), anyBoolean());
+        doThrow(new IllegalArgumentException("国王ではありません。")).when(countries).removeKing(eq(1), any());
         doThrow(new java.sql.SQLException("duplicate")).when(countries).save(new Country(3, "建国", List.of()));
 
         command.onCommand(sender, null, "kcountry", new String[] {"king", "add", "建国", king.toString()});
@@ -143,7 +142,7 @@ class CountryAdminCommandTest {
             command.onCommand(sender, null, "kcountry", new String[] {"king", "add", "建国", "@a"});
             command.onCommand(sender, null, "kcountry", new String[] {"king", "add", "建国", "Alice"});
         }
-        verify(countries, times(1)).save(new Country(1, "建国", List.of(kingId)));
+        verify(countries).addKing(1, kingId, false);
         verify(sender).sendMessage(contains("1人だけ"));
 
         when(countries.all()).thenReturn(List.of(country(1, "建国", kingId)));
@@ -151,7 +150,7 @@ class CountryAdminCommandTest {
             bukkit.when(() -> Bukkit.selectEntities(sender, "@p")).thenReturn(List.of(alice));
             command.onCommand(sender, null, "kcountry", new String[] {"king", "remove", "建国", "@p"});
         }
-        verify(countries).save(new Country(1, "建国", List.of()));
+        verify(countries).removeKing(1, kingId);
     }
 
     @Test void kingAddByNameRegistersNationalityAndKingRole() throws Exception {
@@ -160,7 +159,6 @@ class CountryAdminCommandTest {
         Player alice = mock(Player.class);
         when(alice.getUniqueId()).thenReturn(kingId);
         when(countries.all()).thenReturn(List.of(country(1, "建国")));
-        when(nationalities.countryOf(kingId)).thenReturn(OptionalInt.empty());
         when(roles.find("king")).thenReturn(Optional.of(new RoleDefinition("king", "国王", Set.of("kenkoku.role.king"))));
         when(applier.apply(alice)).thenReturn(true);
         try (var bukkit = mockStatic(Bukkit.class)) {
@@ -169,52 +167,34 @@ class CountryAdminCommandTest {
             command.onCommand(sender, null, "kcountry", new String[] {"king", "add", "建国", "Alice"});
         }
 
-        verify(countries).save(country(1, "建国", kingId));
-        verify(nationalities).assign(kingId, 1);
-        verify(roles).assign(kingId, "king");
+        verify(countries).addKing(1, kingId, true);
         verify(applier).apply(alice);
     }
 
-    @Test void kingAddDoesNotRegisterANationalityTwice() throws Exception {
+    @Test void removesKingFromMultiWordCountryAndRefreshesOnlinePermissions() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
-        UUID kingId = UUID.randomUUID();
-        when(countries.all()).thenReturn(List.of(country(1, "建国")));
-        when(nationalities.countryOf(kingId)).thenReturn(OptionalInt.of(1));
+        UUID id = UUID.randomUUID();
+        var player = mock(Player.class);
+        when(countries.all()).thenReturn(List.of(country(1, "New Town", id)));
         try (var bukkit = mockStatic(Bukkit.class)) {
-            bukkit.when(() -> Bukkit.getPlayer(kingId)).thenReturn(null);
-            command.onCommand(sender, null, "kcountry", new String[] {"king", "add", "建国", kingId.toString()});
+            bukkit.when(() -> Bukkit.getPlayer(id)).thenReturn(player);
+            command.onCommand(sender, null, "kcountry", new String[] {"king", "remove", "New", "Town", id.toString()});
         }
-
-        verify(countries).save(country(1, "建国", kingId));
-        verify(nationalities, never()).assign(any(), anyInt());
-    }
-
-    @Test void kingAddRejectsAPlayerWhoBelongsToAnotherCountry() throws Exception {
-        when(sender.hasPermission(anyString())).thenReturn(true);
-        UUID kingId = UUID.randomUUID();
-        when(countries.all()).thenReturn(List.of(country(1, "建国")));
-        when(countries.find(2)).thenReturn(Optional.of(country(2, "秋津")));
-        when(nationalities.countryOf(kingId)).thenReturn(OptionalInt.of(2));
-
-        command.onCommand(sender, null, "kcountry", new String[] {"king", "add", "建国", kingId.toString()});
-
-        verify(countries, never()).save(any());
-        verify(nationalities, never()).assign(any(), anyInt());
-        verify(roles, never()).assign(any(), anyString());
-        verify(sender).sendMessage(argThat((String message) -> message.contains("秋津")
-                && message.contains("先に所属を解除")));
+        verify(countries).removeKing(1, id);
+        verify(applier).apply(player);
+        verify(applier).detach(player);
+        verify(sender).sendMessage(contains("一時解除"));
     }
 
     @Test void kingAddSucceedsWithAWarningWhenTheKingRoleIsUndefined() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
         UUID kingId = UUID.randomUUID();
         when(countries.all()).thenReturn(List.of(country(1, "建国")));
-        when(nationalities.countryOf(kingId)).thenReturn(OptionalInt.empty());
         when(roles.find("king")).thenReturn(Optional.empty());
 
         command.onCommand(sender, null, "kcountry", new String[] {"king", "add", "建国", kingId.toString()});
 
-        verify(countries).save(country(1, "建国", kingId));
+        verify(countries).addKing(1, kingId, false);
         verify(roles, never()).assign(any(), anyString());
         verify(applier, never()).apply(any());
         verify(sender).sendMessage(argThat((String message) -> message.contains("king") && message.contains("定義")));

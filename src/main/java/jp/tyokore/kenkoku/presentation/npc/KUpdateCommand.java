@@ -3,7 +3,6 @@ package jp.tyokore.kenkoku.presentation.npc;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
-import java.util.stream.Collectors;
 import jp.tyokore.kenkoku.application.npc.NpcRefreshService;
 import jp.tyokore.kenkoku.application.npc.NpcReloadService;
 import java.util.List;
@@ -69,8 +68,7 @@ public final class KUpdateCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage("§7NPC: §a成功 " + result.updated() + "件 §c失敗 " + result.failed()
                     + "件 §e消失 " + result.missing() + "件 §cファイル不正 " + result.rejectedFiles() + "件");
             if (!result.applied().isEmpty()) {
-                sender.sendMessage("§7適用ID: "
-                        + result.applied().stream().map(String::valueOf).collect(Collectors.joining(", ")));
+                sender.sendMessage("§7NPC名: §a" + String.join(", ", result.applied()));
             }
         } catch (IOException | SQLException e) {
             sender.sendMessage("§c更新に失敗しました。");

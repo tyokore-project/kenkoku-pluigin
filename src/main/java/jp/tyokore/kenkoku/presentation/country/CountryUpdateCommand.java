@@ -3,7 +3,6 @@ package jp.tyokore.kenkoku.presentation.country;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
-import java.util.stream.Collectors;
 import jp.tyokore.kenkoku.application.npc.NpcReloadService;
 import jp.tyokore.kenkoku.infrastructure.country.CountryDefinitionWriter;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
@@ -43,8 +42,11 @@ public final class CountryUpdateCommand {
                     sender.sendMessage("§7成功: §a" + result.applied().size() + "件 §7不正: §c"
                             + result.failed().size() + "件");
                     if (!result.applied().isEmpty()) {
-                        sender.sendMessage("§7ID: §a" + result.applied().stream()
-                                .map(String::valueOf).collect(Collectors.joining(", ")));
+                        var names = new java.util.ArrayList<String>();
+                        for (int id : result.applied()) {
+                            names.add(countries.findAny(id).map(country -> country.name()).orElse(String.valueOf(id)));
+                        }
+                        sender.sendMessage("§7国名: §a" + String.join(", ", names));
                     }
                 }
                 case "export" -> {

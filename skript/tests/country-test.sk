@@ -1,0 +1,35 @@
+# 検証環境で kenkoku-country.sk と一緒に読み込む。
+on load:
+    set {_menu} to a new chest inventory with 6 rows
+    loop 45 times:
+        add paper named "候補%loop-number%" to {_rows::*}
+    countryRenderPage({_menu}, "ledger-test", "invitable", 1, {_rows::*})
+    if uncolored name of slot 44 of {_menu} is not "候補45":
+        send "FAIL: 帳簿45件目" to console
+    if slot 51 of {_menu} is not air:
+        send "FAIL: 帳簿45件で次ページあり" to console
+    add "KenAgent|国民46|true|大臣|商人" to {_rows::*}
+    countryRenderPage({_menu}, "ledger-test", "invitable", 1, {_rows::*})
+    if slot 51 of {_menu} is not an arrow:
+        send "FAIL: 帳簿46件で次ページなし" to console
+    set {kenkoku.country::ledger-test::target::1} to "old"
+    countryRenderPage({_menu}, "ledger-test", "members", 2, {_rows::*})
+    if {kenkoku.country::ledger-test::target::1} is set:
+        send "FAIL: 帳簿に前の招待先が残っています" to console
+    if uncolored name of slot 0 of {_menu} is not "国民46 ｜ 大臣 ...":
+        send "FAIL: 帳簿の代表役職" to console
+    if uncolored line 4 of lore of slot 0 of {_menu} is not "・ 商人":
+        send "FAIL: 帳簿の役職詳細" to console
+    if slot 1 of {_menu} is not air:
+        send "FAIL: 帳簿に前のページが残っています" to console
+    if slot 47 of {_menu} is not an arrow:
+        send "FAIL: 帳簿の前ページなし" to console
+    delete {_rows::*}
+    set {kenkoku.country::ledger-test::target::1} to "old"
+    countryRenderPage({_menu}, "ledger-test", "invites", 1, {_rows::*})
+    if slot 22 of {_menu} is not paper:
+        send "FAIL: 帳簿の空一覧" to console
+    if {kenkoku.country::ledger-test::target::1} is set:
+        send "FAIL: 空一覧に招待先が残っています" to console
+    delete {kenkoku.country::ledger-test::*}
+    send "country-test 終了" to console

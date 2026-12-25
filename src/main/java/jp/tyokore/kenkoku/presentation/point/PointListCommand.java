@@ -40,7 +40,7 @@ public final class PointListCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             for (var entry : entries) {
-                player.sendMessage("§7[" + entry.id() + "] " + entry.name() + ": §a("
+                player.sendMessage("§7" + entry.name() + ": §a("
                         + (int) entry.x() + ", " + (int) entry.y() + ", " + (int) entry.z() + ") §7料金: §a"
                         + entry.fee());
             }

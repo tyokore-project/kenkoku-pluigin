@@ -297,7 +297,7 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(roleApplier, this);
             getServer().getOnlinePlayers().forEach(roleApplier::apply);
             var kcountryCommand = new CountryAdminCommand(countryRepository, countryService, countryUpdate,
-                    nationalityRepository, roleService, roleApplier);
+                    roleService, roleApplier);
             kcountry.setExecutor(kcountryCommand);
             kcountry.setTabCompleter(kcountryCommand);
             var kroleCommand = new RoleAdminCommand(roleService, roleApplier,

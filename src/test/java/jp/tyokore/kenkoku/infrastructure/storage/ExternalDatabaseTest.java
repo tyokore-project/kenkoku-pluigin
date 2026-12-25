@@ -8,6 +8,9 @@ import jp.tyokore.kenkoku.domain.trade.TradeFileDefinition;
 import jp.tyokore.kenkoku.domain.trade.TradeFileDefinition.Type;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms;
 import jp.tyokore.kenkoku.domain.trade.TradeTerms.ItemAmount;
+import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
+import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
+import jp.tyokore.kenkoku.infrastructure.role.RoleRepository;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
 import org.junit.jupiter.api.Test;
@@ -35,6 +38,18 @@ class ExternalDatabaseTest {
             var balances = new BalanceRepository(store);
             var definitions = new NpcDefinitionRepository(store);
             var player = UUID.randomUUID();
+            var countries = new CountryRepository(store);
+            var members = new NationalityRepository(store);
+            var roles = new RoleRepository(store);
+            int countryId = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE);
+            assertTrue(countries.findAny(countryId).isEmpty());
+            countries.save(new CountryRepository.Country(countryId, "New Town " + player, List.of()));
+            countries.addKing(countryId, player, true);
+            assertEquals(List.of("king"), roles.rolesOf(player));
+            countries.removeKing(countryId, player);
+            assertTrue(roles.rolesOf(player).isEmpty());
+            assertEquals(countryId, members.countryOf(player).orElseThrow());
+
             assertTrue(balances.deposit(player, 100));
             assertTrue(balances.withdraw(player, 40));
             assertFalse(balances.withdraw(player, 61));

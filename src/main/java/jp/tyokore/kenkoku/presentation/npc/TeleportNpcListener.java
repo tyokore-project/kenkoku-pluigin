@@ -138,7 +138,7 @@ public final class TeleportNpcListener implements Listener {
         }
         dialogs.show(player, Component.text("テレポート先"), entries.stream()
                 .map(entry -> new NpcDialog.Entry(
-                        Component.text("[" + entry.id() + "] " + entry.name()),
+                        Component.text(entry.name()),
                         Component.text(coordinates(entry) + " / " + entry.fee()),
                         () -> selection.select(player, entry.id())))
                 .toList());
@@ -162,7 +162,7 @@ public final class TeleportNpcListener implements Listener {
         var item = new ItemStack(Material.ENDER_PEARL);
         var meta = item.getItemMeta();
         if (meta != null) {
-            meta.displayName(Component.text("[" + entry.id() + "] " + entry.name()));
+            meta.displayName(Component.text(entry.name()));
             meta.lore(List.of(
                     Component.text("座標: " + coordinates(entry)),
                     Component.text("料金: " + entry.fee())));

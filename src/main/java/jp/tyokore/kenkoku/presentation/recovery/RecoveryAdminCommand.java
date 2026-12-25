@@ -136,44 +136,44 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
     private void list(CommandSender sender) throws SQLException {
         var pendingTrades = trades.pending();
         var pendingNotes = notes.all();
-        sender.sendMessage("§a=== 保留一覧 ===");
+        sender.sendMessage("§a=== 取引・紙幣の復旧待ち ===");
         if (pendingTrades.isEmpty() && pendingNotes.isEmpty()) {
-            sender.sendMessage("§7保留: §aなし");
+            sender.sendMessage("§7復旧待ち: §aなし");
             return;
         }
-        sender.sendMessage("§7保留: §e取引 " + pendingTrades.size() + "件 §e紙幣 " + pendingNotes.size() + "件");
+        sender.sendMessage("§7復旧待ち: §e取引 " + pendingTrades.size() + "件 §e紙幣 " + pendingNotes.size() + "件");
         for (var pending : pendingTrades) {
-            sender.sendMessage("§7取引: §e" + pending.player() + " §7ID: §e" + pending.tradeId()
+            sender.sendMessage("§7取引: §e" + PlayerTargets.displayName(pending.player()) + " §7ID: §e" + pending.tradeId()
                     + " §7理由: §e" + pending.reason());
         }
         for (var pending : pendingNotes) {
-            sender.sendMessage("§7紙幣: §e" + pending.player() + " §7種別: §e" + pending.kind()
+            sender.sendMessage("§7紙幣: §e" + PlayerTargets.displayName(pending.player()) + " §7種別: §e" + pending.kind()
                     + " §7金額: §e" + pending.value());
         }
     }
 
     private void resolveTrade(CommandSender sender, UUID player, int tradeId) throws SQLException {
         if (!trades.isPending(player, tradeId)) {
-            sender.sendMessage("§c該当する保留はありません。取引: " + player + " trade=" + tradeId);
+            sender.sendMessage("§c該当する保留はありません。取引: " + PlayerTargets.displayName(player) + " trade=" + tradeId);
             return;
         }
         trades.resolve(player, tradeId);
         logger.info("Recovery resolved by " + sender.getName()
                 + ": trade player=" + player + " tradeId=" + tradeId + " at " + Instant.now());
-        sender.sendMessage("§a保留を解除しました。取引: " + player + " trade=" + tradeId);
+        sender.sendMessage("§a保留を解除しました。取引: " + PlayerTargets.displayName(player) + " trade=" + tradeId);
     }
 
     private void resolveBanknote(CommandSender sender, UUID player, BanknoteRecovery.Kind kind, long value)
             throws SQLException {
         var pending = notes.pending(player);
         if (pending.isEmpty() || pending.get().kind() != kind || pending.get().value() != value) {
-            sender.sendMessage("§c該当する保留はありません。紙幣: " + player
+            sender.sendMessage("§c該当する保留はありません。紙幣: " + PlayerTargets.displayName(player)
                     + " kind=" + kind + " value=" + value);
             return;
         }
         notes.complete(player);
         logger.info("Recovery resolved by " + sender.getName()
                 + ": banknote player=" + player + " kind=" + kind + " value=" + value + " at " + Instant.now());
-        sender.sendMessage("§a保留を解除しました。紙幣: " + player + " kind=" + kind + " value=" + value);
+        sender.sendMessage("§a保留を解除しました。紙幣: " + PlayerTargets.displayName(player) + " kind=" + kind + " value=" + value);
     }
 }
