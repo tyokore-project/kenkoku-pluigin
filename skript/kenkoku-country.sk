@@ -34,50 +34,75 @@ function countryMenu(p: player):
 function countryInviteMenu(p: player, country: number):
     set {_u} to uuid of {_p}
     set {_menu} to a new chest inventory with 6 rows named "国管理 ｜ 招待"
-    delete {kenkoku.country::%{_u}%::target::*}
-    # 国民: 上段 0-8
-    set {_members::*} to country members of {_country}
-    if {_members::*} is not set:
-        set slot 0 of {_menu} to paper named "&7国民はいません"
-    set {_i} to 0
-    loop {_members::*}:
-        if {_i} >= 9:
-            exit loop
-        set {_parts::*} to loop-value split at "|"
-        set {_state} to "オフライン"
-        if {_parts::3} is "true":
-            set {_state} to "オンライン"
-        set {_roles} to {_parts::4}
-        if {_roles} is "":
-            set {_roles} to "なし"
-        set slot {_i} of {_menu} to player head of {_parts::1} named "&b%{_parts::2}%" with lore "&7役職: %{_roles}%" and "&7状態: %{_state}%"
-        add 1 to {_i}
-    # 招待: 下段 9-17
-    set {_invites::*} to country invitations of {_country}
-    if {_invites::*} is not set:
-        set slot 9 of {_menu} to paper named "&7保留中の招待はありません"
-    set {_i} to 9
-    loop {_invites::*}:
-        if {_i} >= 18:
-            exit loop
-        set {_parts::*} to loop-value split at "|"
-        set slot {_i} of {_menu} to player head of {_parts::1} named "&e%{_parts::2}%" with lore "&7招待者: %{_parts::3}%" and "&7期限: %{_parts::4}%"
-        add 1 to {_i}
-    # 招待候補: 18-44（クリックで招待、キーはスロット+1）
-    set {_i} to 19
-    loop invitable players:
-        set slot ({_i} - 1) of {_menu} to paper named "&b%name of loop-value%" with lore "&7クリックで招待"
-        set {kenkoku.country::%{_u}%::target::%{_i}%} to loop-value
-        add 1 to {_i}
-        if {_i} > 45:
-            exit loop
-    if size of king countries of {_p} > 1:
-        set slot 45 of {_menu} to arrow named "&e国選択に戻る"
-    set slot 49 of {_menu} to paper named "&7国 ID: %{_country}%"
     set {kenkoku.country::%{_u}%::menu} to {_menu}
     set {kenkoku.country::%{_u}%::mode} to "invite"
     set {kenkoku.country::%{_u}%::country} to {_country}
+    set {kenkoku.country::%{_u}%::view} to "members"
+    set {kenkoku.country::%{_u}%::page} to 1
+    countryInvitePage({_p}, {_country})
     showMenu({_p}, {_menu})
+
+# 上5行（0-44）が内容、最下段（45-53）が操作。ページは1始まり。
+# 招待候補はクリック先がずれないよう、表示時のキー（スロット+1）へプレイヤーを固定する。
+function countryInvitePage(p: player, country: number):
+    set {_u} to uuid of {_p}
+    set {_menu} to {kenkoku.country::%{_u}%::menu}
+    set {_view} to {kenkoku.country::%{_u}%::view}
+    set {_page} to {kenkoku.country::%{_u}%::page}
+    clear slots (integers between 0 and 53) of {_menu}
+    delete {kenkoku.country::%{_u}%::target::*}
+    delete {_rows::*}
+    if {_view} is "invitable":
+        loop invitable players:
+            add loop-value to {_rows::*}
+    else if {_view} is "invites":
+        set {_rows::*} to country invitations of {_country}
+    else:
+        set {_rows::*} to country members of {_country}
+    set {_pages} to ceil(size of {_rows::*} / 45)
+    if {_pages} < 1:
+        set {_pages} to 1
+    if {_page} < 1:
+        set {_page} to 1
+    if {_page} > {_pages}:
+        set {_page} to {_pages}
+    set {kenkoku.country::%{_u}%::page} to {_page}
+    set {_start} to 45 * ({_page} - 1)
+    loop 45 times:
+        set {_row} to {_rows::%{_start} + loop-number%}
+        if {_row} is not set:
+            exit loop
+        set {_slot} to loop-number - 1
+        if {_view} is "invitable":
+            set slot {_slot} of {_menu} to paper named "&b%name of {_row}%" with lore "&7クリックで招待"
+            set {kenkoku.country::%{_u}%::target::%{_slot} + 1%} to {_row}
+        else if {_view} is "invites":
+            set {_parts::*} to {_row} split at "|"
+            set slot {_slot} of {_menu} to player head of {_parts::1} named "&e%{_parts::2}%" with lore "&7招待者: %{_parts::3}%" and "&7期限: %{_parts::4}%"
+        else:
+            set {_parts::*} to {_row} split at "|"
+            set {_state} to "オフライン"
+            if {_parts::3} is "true":
+                set {_state} to "オンライン"
+            set {_roles} to {_parts::4}
+            if {_roles} is "":
+                set {_roles} to "なし"
+            set slot {_slot} of {_menu} to player head of {_parts::1} named "&b%{_parts::2}%" with lore "&7役職: %{_roles}%" and "&7状態: %{_state}%"
+    if {_rows::*} is not set:
+        set slot 22 of {_menu} to paper named "&7表示するものがありません"
+    if {_view} is "invitable":
+        set {_viewName} to "招待候補"
+    else if {_view} is "invites":
+        set {_viewName} to "保留中の招待"
+    else:
+        set {_viewName} to "国民"
+    set slot 45 of {_menu} to arrow named "&e戻る"
+    if {_page} > 1:
+        set slot 47 of {_menu} to arrow named "&e前のページ"
+    set slot 49 of {_menu} to paper named "&f%{_viewName}% %{_page}% / %{_pages}%"
+    if {_page} < {_pages}:
+        set slot 51 of {_menu} to arrow named "&e次のページ"
+    set slot 53 of {_menu} to compass named "&e表示切替"
 
 function countryApprovalMenu(p: player):
     set {_u} to uuid of {_p}
@@ -140,21 +165,46 @@ on inventory click:
         {kenkoku.country::%{_u}%::menu} is {_menu}
         countryInviteMenu(player, {_id})
     else if {_mode} is "invite":
+        set {_country} to {kenkoku.country::%{_u}%::country}
+        {_country} is set
         if {_key} is 46:
             slot 45 of {_menu} is not air
             wait 1 tick
             {kenkoku.country::%{_u}%::mode} is "invite"
             {kenkoku.country::%{_u}%::menu} is {_menu}
-            countryMenu(player)
+            if size of king countries of player > 1:
+                countryMenu(player)
+            else:
+                close player's inventory
+            stop
+        if {_key} is 48 or 52:
+            if {_key} is 48:
+                slot 47 of {_menu} is not air
+                subtract 1 from {kenkoku.country::%{_u}%::page}
+            else:
+                slot 51 of {_menu} is not air
+                add 1 to {kenkoku.country::%{_u}%::page}
+            countryInvitePage(player, {_country})
+            stop
+        if {_key} is 54:
+            slot 53 of {_menu} is not air
+            set {_view} to {kenkoku.country::%{_u}%::view}
+            if {_view} is "members":
+                set {kenkoku.country::%{_u}%::view} to "invitable"
+            else if {_view} is "invitable":
+                set {kenkoku.country::%{_u}%::view} to "invites"
+            else:
+                set {kenkoku.country::%{_u}%::view} to "members"
+            set {kenkoku.country::%{_u}%::page} to 1
+            countryInvitePage(player, {_country})
             stop
         set {_target} to {kenkoku.country::%{_u}%::target::%{_key}%}
-        set {_country} to {kenkoku.country::%{_u}%::country}
         {_target} is set
         kenkoku invite {_target} to country {_country} by player
         wait 1 tick
         {kenkoku.country::%{_u}%::mode} is "invite"
         {kenkoku.country::%{_u}%::menu} is {_menu}
-        countryInviteMenu(player, {_country})
+        countryInvitePage(player, {_country})
     else if {_mode} is "approval":
         set {_id} to {kenkoku.country::%{_u}%::invite::%{_key}%}
         set {_name} to {kenkoku.country::%{_u}%::inviteName::%{_key}%}
