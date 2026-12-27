@@ -60,6 +60,8 @@ import jp.tyokore.kenkoku.presentation.trade.StoredTradeProcessor;
 import jp.tyokore.kenkoku.presentation.trade.TradeEventDispatcher;
 import jp.tyokore.kenkoku.application.trade.TradeService;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
+import jp.tyokore.kenkoku.infrastructure.organization.OrganizationRepository;
+import jp.tyokore.kenkoku.presentation.organization.OrganizationCommand;
 import jp.tyokore.kenkoku.presentation.country.CountryAdminCommand;
 import jp.tyokore.kenkoku.presentation.recovery.RecoveryAdminCommand;
 import jp.tyokore.kenkoku.presentation.country.CountryUpdateCommand;
@@ -120,6 +122,7 @@ public class KenkokuPlugin extends JavaPlugin {
             PluginCommand kupdate = Objects.requireNonNull(getCommand("kupdate"), "Missing command in plugin.yml: kupdate");
             PluginCommand kitem = Objects.requireNonNull(getCommand("kitem"), "Missing command in plugin.yml: kitem");
             PluginCommand kembed = Objects.requireNonNull(getCommand("kembed"), "Missing command in plugin.yml: kembed");
+            PluginCommand korg = Objects.requireNonNull(getCommand("korg"), "Missing command in plugin.yml: korg");
             PluginCommand kcountry = Objects.requireNonNull(getCommand("kcountry"), "Missing command in plugin.yml: kcountry");
             PluginCommand knationality = Objects.requireNonNull(getCommand("knationality"), "Missing command in plugin.yml: knationality");
             PluginCommand ptlist = Objects.requireNonNull(getCommand("ptlist"), "Missing command in plugin.yml: ptlist");
@@ -239,6 +242,9 @@ public class KenkokuPlugin extends JavaPlugin {
             var roleReader = new RoleDefinitionReader();
             roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());
             roleService.reloadFrom(roleReader.load(roleSettings.directory(), roleSettings.legacyFile()));
+            var organizations = new OrganizationCommand(new OrganizationRepository(store), getLogger());
+            korg.setExecutor(organizations);
+            korg.setTabCompleter(organizations);
             var countryRepository = new CountryRepository(store);
             var ptsCommand = new PtsCommand(pointRepository, countryRepository,
                     () -> pointMerchants.closeViews(getServer().getOnlinePlayers()));

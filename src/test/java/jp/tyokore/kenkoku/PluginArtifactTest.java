@@ -25,7 +25,7 @@ class PluginArtifactTest {
         var commands = yaml.getConfigurationSection("commands");
         assertTrue(commands.getKeys(false).containsAll(List.of(
                 "ptp", "pts", "ptlist", "kbalance", "npcspawn", "npcupdate", "kitem", "kembed",
-                "kcountry", "knationality", "krole")));
+                "kcountry", "korg", "knationality", "krole")));
         for (String removed : List.of("kgive", "ksystemitem", "countryupdate")) {
             assertFalse(commands.contains(removed), removed);
         }
