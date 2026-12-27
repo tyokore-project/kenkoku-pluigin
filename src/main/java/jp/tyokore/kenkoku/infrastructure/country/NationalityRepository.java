@@ -17,6 +17,7 @@ public final class NationalityRepository {
     public NationalityRepository(JdbcStore store) throws SQLException {
         this.store = Objects.requireNonNull(store);
         store.execute(connection -> {
+            CountrySchema.create(connection);
             CountrySchema.createHistory(connection);
             try (var statement = connection.createStatement()) {
                 statement.executeUpdate("""
@@ -24,6 +25,20 @@ public final class NationalityRepository {
                         player_uuid VARCHAR(36) PRIMARY KEY,
                         country_id INTEGER NOT NULL REFERENCES countries(id)
                     )
+                    """);
+                String view = store.dialect() == SqlDialect.SQLITE
+                        ? "CREATE VIEW IF NOT EXISTS " : "CREATE OR REPLACE VIEW ";
+                statement.executeUpdate(view + """
+                    country_organizations AS
+                    SELECT DISTINCT id AS country_id, name, deleted FROM countries
+                    """);
+                statement.executeUpdate(view + """
+                    country_organization_members AS
+                    SELECT DISTINCT n.country_id, n.player_uuid,
+                           CASE WHEN k.player_uuid IS NULL THEN 'member' ELSE 'host' END AS member_role
+                    FROM nationalities n
+                    JOIN countries c ON c.id = n.country_id AND c.deleted = 0
+                    LEFT JOIN country_kings k ON k.country_id = n.country_id AND k.player_uuid = n.player_uuid
                     """);
             }
             return null;
@@ -65,38 +80,36 @@ public final class NationalityRepository {
     }
 
     public void leave(UUID player) throws SQLException {
-        Objects.requireNonNull(player);
-        store.execute(connection -> {
-            try (var statement = connection.prepareStatement("DELETE FROM nationalities WHERE player_uuid = ?")) {
-                statement.setString(1, player.toString());
-                statement.executeUpdate();
-            }
-            return null;
-        });
+        leave(player, null);
     }
 
-    /**
-     * Leaves the current country and records that membership in the history
-     * in one transaction. Does nothing when the player has no membership.
-     */
     public void leaveRecordingHistory(UUID player, long leftAt) throws SQLException {
+        leave(player, leftAt);
+    }
+
+    private void leave(UUID player, Long leftAt) throws SQLException {
         Objects.requireNonNull(player);
         store.transaction(connection -> {
-            Integer countryId = null;
-            try (var statement = connection.prepareStatement(
-                    "SELECT country_id FROM nationalities WHERE player_uuid = ?")) {
-                statement.setString(1, player.toString());
-                try (var result = statement.executeQuery()) {
-                    if (result.next()) countryId = result.getInt(1);
+            var countryId = countryOf(connection, player);
+            if (countryId.isEmpty()) return null;
+            try (var check = connection.prepareStatement("""
+                    SELECT 1 FROM country_kings k JOIN countries c ON c.id = k.country_id
+                    WHERE k.player_uuid = ? AND c.deleted = 0
+                    """)) {
+                check.setString(1, player.toString());
+                try (var rows = check.executeQuery()) {
+                    if (rows.next()) throw new IllegalArgumentException(
+                            "国王の国籍は解除できません。先に /kcountry king remove <国名> <プレイヤー> で解任してください。");
                 }
             }
-            if (countryId == null) return null;
-            try (var statement = connection.prepareStatement(
-                    "INSERT INTO nationality_history (player_uuid, country_id, left_at) VALUES (?, ?, ?)")) {
-                statement.setString(1, player.toString());
-                statement.setInt(2, countryId);
-                statement.setLong(3, leftAt);
-                statement.executeUpdate();
+            if (leftAt != null) {
+                try (var statement = connection.prepareStatement(
+                        "INSERT INTO nationality_history (player_uuid, country_id, left_at) VALUES (?, ?, ?)")) {
+                    statement.setString(1, player.toString());
+                    statement.setInt(2, countryId.getAsInt());
+                    statement.setLong(3, leftAt);
+                    statement.executeUpdate();
+                }
             }
             try (var statement = connection.prepareStatement("DELETE FROM nationalities WHERE player_uuid = ?")) {
                 statement.setString(1, player.toString());
