@@ -13,6 +13,7 @@ import jp.tyokore.kenkoku.infrastructure.country.NationalityRepository;
 import jp.tyokore.kenkoku.infrastructure.role.RoleRepository;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeExecutionCounts;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -24,6 +25,34 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
  * KENKOKU_TEST_DB_PASSWORD.
  */
 class ExternalDatabaseTest {
+    @Test void countsWorkOnSqlite(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws Exception {
+        try (var store = JdbcStore.open(folder)) {
+            checkCounts(store);
+        }
+    }
+
+    private static void checkCounts(JdbcStore store) throws Exception {
+        int id = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE);
+        var counts = new TradeExecutionCounts(store);
+        counts.increment(id);
+        new TradeExecutionCounts(store).increment(id);
+        counts.increment(id + 1);
+        store.execute(connection -> {
+            try (var query = connection.prepareStatement(
+                    "SELECT count FROM trade_execution_counts WHERE trade_id IN (?, ?) ORDER BY trade_id")) {
+                query.setInt(1, id);
+                query.setInt(2, id + 1);
+                try (var rows = query.executeQuery()) {
+                    assertTrue(rows.next());
+                    assertEquals(2, rows.getLong(1));
+                    assertTrue(rows.next());
+                    assertEquals(1, rows.getLong(1));
+                }
+            }
+            return null;
+        });
+    }
+
     @Test void balancesAndDefinitionsWorkOnTheConfiguredDatabase() throws Exception {
         String url = System.getenv("KENKOKU_TEST_DB_URL");
         boolean valid = url != null && url.split("\\?")[0].endsWith("_test");
@@ -35,6 +64,7 @@ class ExternalDatabaseTest {
         var settings = new DatabaseSettings(driver, url, System.getenv("KENKOKU_TEST_DB_USER"),
                 System.getenv("KENKOKU_TEST_DB_PASSWORD"));
         try (var store = JdbcStore.open(settings)) {
+            checkCounts(store);
             var balances = new BalanceRepository(store);
             var definitions = new NpcDefinitionRepository(store);
             var player = UUID.randomUUID();

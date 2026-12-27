@@ -12,6 +12,7 @@ import jp.tyokore.kenkoku.infrastructure.storage.DatabaseMigrator;
 import jp.tyokore.kenkoku.infrastructure.storage.DatabaseSettings;
 import jp.tyokore.kenkoku.infrastructure.storage.DefinitionFolders;
 import jp.tyokore.kenkoku.infrastructure.storage.StorageShutdown;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeExecutionCounts;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteRecovery;
 import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
@@ -186,7 +187,7 @@ public class KenkokuPlugin extends JavaPlugin {
             kitem.setTabCompleter(kitemCommand);
             var tradeDispatcher = new TradeEventDispatcher(
                     new StoredTradeProcessor(npcDefinitions, itemRepository, itemFactory, new TradeService(balances)),
-                    getServer().getPluginManager(), getLogger(), tradeRecovery);
+                    getServer().getPluginManager(), getLogger(), tradeRecovery, new TradeExecutionCounts(store));
             if (KenkokuSkriptAddon.isAvailable(getServer().getPluginManager())) {
                 try {
                     TradeSkript.register(npcDefinitions, tradeDispatcher, currencySettings);

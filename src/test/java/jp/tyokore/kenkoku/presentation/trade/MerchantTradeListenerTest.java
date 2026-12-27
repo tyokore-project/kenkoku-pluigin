@@ -10,6 +10,7 @@ import java.util.function.Consumer;
 import java.util.logging.Logger;
 import jp.tyokore.kenkoku.application.trade.TradeService.Result;
 import jp.tyokore.kenkoku.presentation.trade.event.KenkokuTradeEvent;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeExecutionCounts;
 import org.bukkit.plugin.PluginManager;
 import io.papermc.paper.event.player.PlayerTradeEvent;
 import org.bukkit.entity.Player;
@@ -100,7 +101,7 @@ class MerchantTradeListenerTest {
     @Test void handlesSameOfferOnlyOncePerPlayerAndServerTick() {
         var plugins = mock(PluginManager.class);
         var dispatcher = new TradeEventDispatcher(request -> Result.SUCCESS, plugins, mock(Logger.class),
-                mock(jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery.class));
+                mock(jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery.class), mock(TradeExecutionCounts.class));
         var c = new Context(dispatcher);
         var duplicate = mock(PlayerTradeEvent.class);
         when(duplicate.getMerchant()).thenReturn(c.npc);
