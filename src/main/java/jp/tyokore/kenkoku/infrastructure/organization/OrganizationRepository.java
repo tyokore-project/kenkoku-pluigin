@@ -10,7 +10,7 @@ import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
 /** Independent organizations only. Country membership is derived from nationality. */
 public final class OrganizationRepository {
     public record Membership(UUID id, String name, boolean host) {}
-    public enum Change { ADD, REMOVE, PROMOTE, LEAVE }
+    public enum Change { ADD, REMOVE, PROMOTE, LEAVE, RESIGN }
 
     private final JdbcStore store;
 
@@ -22,6 +22,11 @@ public final class OrganizationRepository {
                     CREATE TABLE IF NOT EXISTS independent_organizations (
                         org_id VARCHAR(36) PRIMARY KEY,
                         name VARCHAR(64) NOT NULL
+                    )
+                    """);
+                statement.executeUpdate("""
+                    CREATE TABLE IF NOT EXISTS independent_retirements (
+                        org_id VARCHAR(36) PRIMARY KEY REFERENCES independent_organizations(org_id)
                     )
                     """);
                 statement.executeUpdate("""
@@ -82,16 +87,46 @@ public final class OrganizationRepository {
         });
     }
 
+    private String lockOrganization(Connection connection, UUID id) throws SQLException {
+        try (var lock = connection.prepareStatement(
+                "SELECT name FROM independent_organizations WHERE org_id = ?" + store.dialect().forUpdate())) {
+            lock.setString(1, id.toString());
+            try (var rows = lock.executeQuery()) {
+                if (!rows.next()) throw new IllegalArgumentException("独立組織が見つかりません。");
+                return rows.getString(1);
+            }
+        }
+    }
+
+    public String disband(UUID id, UUID actor, boolean confirmed) throws SQLException {
+        return store.transaction(connection -> {
+            String name = lockOrganization(connection, id);
+            try (var query = connection.prepareStatement(
+                    "SELECT player_uuid, is_host FROM independent_roster WHERE org_id = ?")) {
+                query.setString(1, id.toString());
+                try (var rows = query.executeQuery()) {
+                    if (!rows.next() || !actor.toString().equals(rows.getString(1)) || rows.getInt(2) != 1 || rows.next()) {
+                        throw new IllegalArgumentException("解散できるのは所属者がホスト本人だけの場合です。");
+                    }
+                }
+            }
+            if (!confirmed) return name;
+            try (var retire = connection.prepareStatement("INSERT INTO independent_retirements (org_id) VALUES (?)");
+                    var leave = connection.prepareStatement("DELETE FROM independent_roster WHERE org_id = ? AND player_uuid = ?")) {
+                retire.setString(1, id.toString());
+                retire.executeUpdate();
+                leave.setString(1, id.toString());
+                leave.setString(2, actor.toString());
+                if (leave.executeUpdate() != 1) throw new SQLException("Organization roster changed");
+            }
+            return name;
+        });
+    }
+
     public void change(UUID id, UUID actor, Change change, UUID target) throws SQLException {
         java.util.Objects.requireNonNull(change);
         store.transaction(connection -> {
-            try (var lock = connection.prepareStatement(
-                    "SELECT org_id FROM independent_organizations WHERE org_id = ?" + store.dialect().forUpdate())) {
-                lock.setString(1, id.toString());
-                try (var rows = lock.executeQuery()) {
-                    if (!rows.next()) throw new IllegalArgumentException("独立組織が見つかりません。");
-                }
-            }
+            lockOrganization(connection, id);
             boolean authorized = false;
             boolean member = false;
             boolean host = false;
@@ -122,11 +157,17 @@ public final class OrganizationRepository {
                 return null;
             }
             if (!member) throw new IllegalArgumentException("対象者は所属していません。");
-            if (host && change != Change.LEAVE) throw new IllegalArgumentException("対象者はホストです。");
+            if (change == Change.RESIGN && (!host || !actor.equals(target))) {
+                throw new IllegalArgumentException("ホスト本人だけが辞任できます。");
+            }
+            if (host && change != Change.LEAVE && change != Change.RESIGN) throw new IllegalArgumentException("対象者はホストです。");
             if (host && hosts == 1) throw new IllegalArgumentException("最後のホストです。先に後任を任命してください。");
-            String sql = change == Change.PROMOTE
-                    ? "UPDATE independent_roster SET is_host = 1 WHERE org_id = ? AND player_uuid = ?"
-                    : "DELETE FROM independent_roster WHERE org_id = ? AND player_uuid = ?";
+            String sql = switch (change) {
+                case PROMOTE -> "UPDATE independent_roster SET is_host = 1 WHERE org_id = ? AND player_uuid = ?";
+                case RESIGN -> "UPDATE independent_roster SET is_host = 0 WHERE org_id = ? AND player_uuid = ?";
+                case LEAVE, REMOVE -> "DELETE FROM independent_roster WHERE org_id = ? AND player_uuid = ?";
+                case ADD -> throw new IllegalStateException();
+            };
             try (var update = connection.prepareStatement(sql)) {
                 update.setString(1, id.toString());
                 update.setString(2, target.toString());

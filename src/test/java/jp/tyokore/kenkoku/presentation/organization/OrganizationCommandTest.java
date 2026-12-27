@@ -32,6 +32,28 @@ class OrganizationCommandTest {
         verifyNoMoreInteractions(organizations);
     }
 
+    @Test void confirmationIsBoundToOnePlayerAndOrganizationAndConsumedOnce() throws Exception {
+        var player = mock(Player.class);
+        var other = mock(Player.class);
+        UUID actor = UUID.randomUUID();
+        UUID id = UUID.randomUUID();
+        when(player.getUniqueId()).thenReturn(actor);
+        when(other.getUniqueId()).thenReturn(UUID.randomUUID());
+        var request = new String[]{"disband", id.toString()};
+        var confirm = new String[]{"disband", id.toString(), "confirm"};
+        command.onCommand(player, null, "korg", confirm);
+        verifyNoInteractions(organizations);
+        command.onCommand(player, null, "korg", request);
+        command.onCommand(other, null, "korg", confirm);
+        command.onCommand(player, null, "korg", new String[]{"disband", UUID.randomUUID().toString(), "confirm"});
+        verify(organizations).disband(id, actor, false);
+        verifyNoMoreInteractions(organizations);
+        command.onCommand(player, null, "korg", request);
+        command.onCommand(player, null, "korg", confirm);
+        command.onCommand(player, null, "korg", confirm);
+        verify(organizations).disband(id, actor, true);
+    }
+
     @Test void suggestsOnlyManagedOrganizationsForHostActions() throws Exception {
         var player = mock(Player.class);
         var actor = UUID.randomUUID();

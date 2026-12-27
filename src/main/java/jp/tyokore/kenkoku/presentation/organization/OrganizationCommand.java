@@ -2,6 +2,7 @@ package jp.tyokore.kenkoku.presentation.organization;
 
 import java.sql.SQLException;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -16,8 +17,18 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 
-public record OrganizationCommand(OrganizationRepository organizations, Logger logger) implements TabExecutor {
-    private static final List<String> ACTIONS = List.of("create", "list", "add", "remove", "promote", "leave");
+public final class OrganizationCommand implements TabExecutor {
+    private record Confirmation(UUID id, long started) {}
+    private final HashMap<UUID, Confirmation> confirmations = new HashMap<>();
+    private final OrganizationRepository organizations;
+    private final Logger logger;
+
+    public OrganizationCommand(OrganizationRepository organizations, Logger logger) {
+        this.organizations = organizations;
+        this.logger = logger;
+    }
+
+    private static final List<String> ACTIONS = List.of("create", "list", "add", "remove", "promote", "leave", "resign", "disband");
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
@@ -43,16 +54,19 @@ public record OrganizationCommand(OrganizationRepository organizations, Logger l
                     }
                 }
                 default -> {
-                    Change change = Change.valueOf(args[0].toUpperCase(Locale.ROOT));
-                    if (args.length != (change == Change.LEAVE ? 2 : 3)) return false;
+                    if (args.length < 2) return false;
                     UUID id;
                     try {
                         id = UUID.fromString(args[1]);
                     } catch (IllegalArgumentException e) {
                         throw new IllegalArgumentException("組織IDは /korg list で確認してください。");
                     }
+                    if (args[0].equals("disband")) return disband(player, id, args);
+                    Change change = Change.valueOf(args[0].toUpperCase(Locale.ROOT));
+                    boolean self = change == Change.LEAVE || change == Change.RESIGN;
+                    if (args.length != (self ? 2 : 3)) return false;
                     UUID target = switch (change) {
-                        case LEAVE -> actor;
+                        case LEAVE, RESIGN -> actor;
                         case ADD, PROMOTE -> PlayerTargets.onlineUuid(player, args[2]);
                         case REMOVE -> args[2].length() == 36 && !args[2].startsWith("@")
                                 ? UUID.fromString(args[2]) : PlayerTargets.onlineUuid(player, args[2]);
@@ -70,13 +84,31 @@ public record OrganizationCommand(OrganizationRepository organizations, Logger l
         return true;
     }
 
+    private boolean disband(Player player, UUID id, String[] args) throws SQLException {
+        UUID actor = player.getUniqueId();
+        long now = System.nanoTime();
+        confirmations.values().removeIf(entry -> now - entry.started() >= 30_000_000_000L);
+        Confirmation pending = confirmations.remove(actor);
+        if (args.length == 2) {
+            String name = organizations.disband(id, actor, false);
+            confirmations.put(actor, new Confirmation(id, now));
+            player.sendMessage("§e「" + name + "」を解散します。30秒以内に再確認してください。 /korg disband " + id + " confirm");
+        } else if (args.length == 3 && args[2].equals("confirm")) {
+            if (pending == null || !pending.id().equals(id)) {
+                throw new IllegalArgumentException("先に /korg disband <組織ID> で解散を確認してください。");
+            }
+            player.sendMessage("§a「" + organizations.disband(id, actor, true) + "」を解散しました。");
+        } else return false;
+        return true;
+    }
+
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player) || args.length == 0) return List.of();
         if (args.length == 1) return CommandCompletions.filter(ACTIONS, args[0]);
         boolean leave = args[0].equals("leave");
-        if (!leave && !List.of("add", "remove", "promote").contains(args[0])) return List.of();
-        if (args.length == 3 && !leave) return CommandCompletions.onlinePlayers(sender, args[2]);
+        if (!ACTIONS.contains(args[0]) || args[0].equals("list") || args[0].equals("create")) return List.of();
+        if (args.length == 3 && List.of("add", "remove", "promote").contains(args[0])) return CommandCompletions.onlinePlayers(sender, args[2]);
         if (args.length != 2) return List.of();
         try {
             return CommandCompletions.filter(organizations.memberships(player.getUniqueId()).stream()
