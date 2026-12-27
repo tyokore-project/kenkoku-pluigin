@@ -10,6 +10,7 @@ import jp.tyokore.kenkoku.application.trade.TradeService;
 import jp.tyokore.kenkoku.application.trade.TradeService.Result;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
 import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeExecutionCounts;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery;
 import jp.tyokore.kenkoku.presentation.trade.event.KenkokuTradeEvent;
 import org.bukkit.plugin.PluginManager;
@@ -24,8 +25,11 @@ public final class TradeEventDispatcher implements Consumer<TradeRequest> {
     private final PluginManager plugins;
     private final Logger logger;
     private final TradeRecovery recovery;
+    private final TradeExecutionCounts counts;
 
-    public TradeEventDispatcher(Processor processor, PluginManager plugins, Logger logger, TradeRecovery recovery) {
+    public TradeEventDispatcher(Processor processor, PluginManager plugins, Logger logger, TradeRecovery recovery,
+            TradeExecutionCounts counts) {
+        this.counts = Objects.requireNonNull(counts);
         this.processor = Objects.requireNonNull(processor);
         this.plugins = Objects.requireNonNull(plugins);
         this.logger = Objects.requireNonNull(logger);
@@ -49,9 +53,24 @@ public final class TradeEventDispatcher implements Consumer<TradeRequest> {
         } catch (SQLException e) {
             result = report(request, Result.EXECUTION_ERROR, e);
         }
+        if (result == Result.SUCCESS) recordSuccess(request.tradeId());
         request.player().sendMessage(message(result));
         plugins.callEvent(new KenkokuTradeEvent(request, result));
         return result;
+    }
+
+    private void recordSuccess(int tradeId) {
+        for (int attempt = 1; attempt <= 2; attempt++) {
+            try {
+                counts.increment(tradeId);
+                return;
+            } catch (SQLException | RuntimeException failure) {
+                // A lost commit acknowledgement may mean the increment already persisted.
+                if (attempt == 1 && !(failure instanceof JdbcStore.UncertainTransactionException)) continue;
+                logger.log(Level.SEVERE, "Cannot confirm trade count for trade " + tradeId, failure);
+                return;
+            }
+        }
     }
 
     private Result execute(TradeRequest request) {

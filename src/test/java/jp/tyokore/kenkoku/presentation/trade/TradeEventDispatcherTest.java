@@ -7,6 +7,7 @@ import jp.tyokore.kenkoku.application.trade.TradeRequest;
 import jp.tyokore.kenkoku.application.trade.TradeService;
 import jp.tyokore.kenkoku.application.trade.TradeService.Result;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeExecutionCounts;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.PluginManager;
@@ -16,6 +17,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class TradeEventDispatcherTest {
+    private final TradeExecutionCounts counts = mock(TradeExecutionCounts.class);
     private final Player player = mock(Player.class);
     private final PluginManager plugins = mock(PluginManager.class);
     private final TradeRecovery recovery = mock(TradeRecovery.class);
@@ -25,8 +27,30 @@ class TradeEventDispatcherTest {
         when(player.getUniqueId()).thenReturn(UUID.randomUUID());
     }
 
+    @Test void retriesOnlyTheCountAndPreservesSuccessEvenIfBothWritesFail() throws Exception {
+        var processor = mock(TradeEventDispatcher.Processor.class);
+        when(processor.execute(request)).thenReturn(Result.SUCCESS);
+        doThrow(new SQLException("offline")).when(counts).increment(10);
+        var dispatcher = new TradeEventDispatcher(processor, plugins, mock(Logger.class), recovery, counts);
+
+        assertEquals(Result.SUCCESS, dispatcher.run(request));
+        verify(processor).execute(request);
+        verify(counts, times(2)).increment(10);
+        verify(recovery).resolve(player.getUniqueId(), 10);
+        verify(plugins).callEvent(any());
+    }
+
+    @Test void countsOnlyCompletedTrades() throws Exception {
+        for (var result : Result.values()) {
+            var dispatcher = new TradeEventDispatcher(r -> result, plugins, mock(Logger.class), recovery, counts);
+            dispatcher.run(request);
+            verify(counts, times(result == Result.SUCCESS ? 1 : 0)).increment(10);
+            clearInvocations(counts);
+        }
+    }
+
     @Test void tellsThePlayerWhyTheTradeFailed() {
-        var dispatcher = new TradeEventDispatcher(r -> Result.QUEST_LIMIT_REACHED, plugins, mock(Logger.class), recovery);
+        var dispatcher = new TradeEventDispatcher(r -> Result.QUEST_LIMIT_REACHED, plugins, mock(Logger.class), recovery, counts);
 
         dispatcher.accept(request);
 
@@ -38,7 +62,7 @@ class TradeEventDispatcherTest {
         var definitions = mock(jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository.class);
         var trades = mock(TradeService.class);
         var processor = new StoredTradeProcessor(definitions, null, null, trades);
-        var dispatcher = new TradeEventDispatcher(processor, plugins, mock(Logger.class), recovery);
+        var dispatcher = new TradeEventDispatcher(processor, plugins, mock(Logger.class), recovery, counts);
         assertEquals(Result.EXECUTION_ERROR, dispatcher.run(request));
         verifyNoInteractions(trades);
         verify(recovery).resolve(player.getUniqueId(), 10);
@@ -47,7 +71,7 @@ class TradeEventDispatcherTest {
     @Test void unexpectedFailureKeepsTheWriteAheadRecord() throws Exception {
         var dispatcher = new TradeEventDispatcher(r -> {
             throw new IllegalStateException("unknown outcome");
-        }, plugins, mock(Logger.class), recovery);
+        }, plugins, mock(Logger.class), recovery, counts);
         dispatcher.accept(request);
         verify(recovery).markPending(player.getUniqueId(), 10, "PROCESSING");
         verify(recovery, never()).resolve(any(), anyInt());
@@ -58,7 +82,7 @@ class TradeEventDispatcherTest {
         Logger logger = mock(Logger.class);
         var dispatcher = new TradeEventDispatcher(r -> {
             throw new SQLException("db");
-        }, plugins, logger, recovery);
+        }, plugins, logger, recovery, counts);
 
         dispatcher.accept(request);
 
@@ -71,7 +95,7 @@ class TradeEventDispatcherTest {
     @Test void recordsPendingBeforeExecutingAndResolvesItOnSuccess() throws Exception {
         var processor = mock(TradeEventDispatcher.Processor.class);
         when(processor.execute(any())).thenReturn(Result.SUCCESS);
-        var dispatcher = new TradeEventDispatcher(processor, plugins, mock(Logger.class), recovery);
+        var dispatcher = new TradeEventDispatcher(processor, plugins, mock(Logger.class), recovery, counts);
 
         dispatcher.accept(request);
 
@@ -84,7 +108,7 @@ class TradeEventDispatcherTest {
 
     @Test void resolvesPendingOnAClearReturnedFailure() throws Exception {
         var dispatcher = new TradeEventDispatcher(r -> Result.INSUFFICIENT_BALANCE,
-                plugins, mock(Logger.class), recovery);
+                plugins, mock(Logger.class), recovery, counts);
 
         dispatcher.accept(request);
 
@@ -96,7 +120,7 @@ class TradeEventDispatcherTest {
     @Test void recordsAnUncertainPaymentAsPendingBeforeExecuting() throws Exception {
         var dispatcher = new TradeEventDispatcher(r -> {
             throw new BalanceRepository.SettlementUncertainException(new SQLException("lost"));
-        }, plugins, mock(Logger.class), recovery);
+        }, plugins, mock(Logger.class), recovery, counts);
 
         dispatcher.accept(request);
 
@@ -110,7 +134,7 @@ class TradeEventDispatcherTest {
     @Test void keepsPendingOnAnUncertainDelivery() throws Exception {
         var processor = mock(TradeEventDispatcher.Processor.class);
         when(processor.execute(any())).thenThrow(mock(TradeService.DeliveryException.class));
-        var dispatcher = new TradeEventDispatcher(processor, plugins, mock(Logger.class), recovery);
+        var dispatcher = new TradeEventDispatcher(processor, plugins, mock(Logger.class), recovery, counts);
 
         dispatcher.accept(request);
 
@@ -123,7 +147,7 @@ class TradeEventDispatcherTest {
     @Test void doesNotExecuteWhenTheWriteAheadRecordFails() throws Exception {
         doThrow(new SQLException("closed")).when(recovery).markPending(any(), anyInt(), anyString());
         var processor = mock(TradeEventDispatcher.Processor.class);
-        var dispatcher = new TradeEventDispatcher(processor, plugins, mock(Logger.class), recovery);
+        var dispatcher = new TradeEventDispatcher(processor, plugins, mock(Logger.class), recovery, counts);
 
         dispatcher.accept(request);
 
@@ -135,7 +159,7 @@ class TradeEventDispatcherTest {
     @Test void refusesARetryWhileAnOutcomeIsPending() throws Exception {
         when(recovery.isPending(player.getUniqueId(), 10)).thenReturn(true);
         var processor = mock(TradeEventDispatcher.Processor.class);
-        var dispatcher = new TradeEventDispatcher(processor, plugins, mock(Logger.class), recovery);
+        var dispatcher = new TradeEventDispatcher(processor, plugins, mock(Logger.class), recovery, counts);
 
         dispatcher.accept(request);
 
@@ -146,7 +170,7 @@ class TradeEventDispatcherTest {
 
     @Test void returnsTheOutcomeForCallersThatReactToIt() {
         var dispatcher = new TradeEventDispatcher(r -> Result.INSUFFICIENT_BALANCE,
-                plugins, mock(Logger.class), recovery);
+                plugins, mock(Logger.class), recovery, counts);
 
         assertEquals(Result.INSUFFICIENT_BALANCE, dispatcher.run(request));
         verify(player).sendMessage(contains("残高が不足"));

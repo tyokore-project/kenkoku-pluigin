@@ -8,6 +8,7 @@ import java.util.logging.Logger;
 import jp.tyokore.kenkoku.application.trade.TradeRequest;
 import jp.tyokore.kenkoku.application.trade.TradeService.Result;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
+import jp.tyokore.kenkoku.infrastructure.trade.TradeExecutionCounts;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeRecovery;
 import jp.tyokore.kenkoku.presentation.trade.TradeEventDispatcher;
 import org.bukkit.entity.Player;
@@ -54,7 +55,7 @@ class SettlementRecoveryIntegrationTest {
                 case BALANCE_REJECTED -> Result.BALANCE_REJECTED;
                 case LIMIT_REACHED -> Result.QUEST_LIMIT_REACHED;
             });
-            var dispatcher = new TradeEventDispatcher(processor, plugins, mock(Logger.class), recovery);
+            var dispatcher = new TradeEventDispatcher(processor, plugins, mock(Logger.class), recovery, new TradeExecutionCounts(store));
 
             failCommit.set(true);
             dispatcher.accept(request);
@@ -74,7 +75,7 @@ class SettlementRecoveryIntegrationTest {
             assertTrue(recovery.isPending(playerId, 7), "uncertain settlement must stay pending across a restart");
 
             var processor = mock(TradeEventDispatcher.Processor.class);
-            var dispatcher = new TradeEventDispatcher(processor, plugins, mock(Logger.class), recovery);
+            var dispatcher = new TradeEventDispatcher(processor, plugins, mock(Logger.class), recovery, new TradeExecutionCounts(reopened));
             dispatcher.accept(request);
 
             verifyNoInteractions(processor);
