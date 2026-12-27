@@ -53,6 +53,62 @@ class ExternalDatabaseTest {
         });
     }
 
+    @Test void countryOrganizationsOnSqlite(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws Exception {
+        try (var store = JdbcStore.open(folder)) {
+            checkOrganizations(store);
+        }
+    }
+
+    private static void checkOrganizations(JdbcStore store) throws Exception {
+        var countries = new CountryRepository(store);
+        var members = new NationalityRepository(store);
+        new RoleRepository(store);
+        var king = UUID.randomUUID();
+        var other = UUID.randomUUID();
+        int id = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE);
+        countries.create(id, "Town " + king);
+        countries.addKing(id, king, true);
+        countries.addKing(id, other, true);
+        assertThrows(IllegalArgumentException.class, () -> members.leave(king));
+        assertThrows(IllegalArgumentException.class, () -> members.leaveRecordingHistory(king, 1));
+        assertTrue(new jp.tyokore.kenkoku.infrastructure.country.NationalityHistoryRepository(store)
+                .entries(king).isEmpty());
+        assertEquals("host", role(store, king));
+        countries.removeKing(id, king);
+        assertEquals("member", role(store, king));
+        assertEquals("host", role(store, other));
+        members.leaveRecordingHistory(king, 2);
+        assertNull(role(store, king));
+        countries.save(new CountryRepository.Country(id, "Town " + king, List.of(king, other)));
+        new NationalityRepository(store);
+        assertNull(role(store, king));
+        countries.deleteReleasingMembers(id, 3);
+        assertNull(role(store, other));
+        store.execute(connection -> {
+            try (var query = connection.prepareStatement(
+                    "SELECT deleted FROM country_organizations WHERE country_id = ?")) {
+                query.setInt(1, id);
+                try (var rows = query.executeQuery()) {
+                    assertTrue(rows.next());
+                    assertEquals(1, rows.getInt(1));
+                }
+            }
+            return null;
+        });
+    }
+
+    private static String role(JdbcStore store, UUID player) throws Exception {
+        return store.execute(connection -> {
+            try (var query = connection.prepareStatement(
+                    "SELECT member_role FROM country_organization_members WHERE player_uuid = ?")) {
+                query.setString(1, player.toString());
+                try (var rows = query.executeQuery()) {
+                    return rows.next() ? rows.getString(1) : null;
+                }
+            }
+        });
+    }
+
     @Test void balancesAndDefinitionsWorkOnTheConfiguredDatabase() throws Exception {
         String url = System.getenv("KENKOKU_TEST_DB_URL");
         boolean valid = url != null && url.split("\\?")[0].endsWith("_test");
@@ -64,6 +120,7 @@ class ExternalDatabaseTest {
         var settings = new DatabaseSettings(driver, url, System.getenv("KENKOKU_TEST_DB_USER"),
                 System.getenv("KENKOKU_TEST_DB_PASSWORD"));
         try (var store = JdbcStore.open(settings)) {
+            checkOrganizations(store);
             checkCounts(store);
             var balances = new BalanceRepository(store);
             var definitions = new NpcDefinitionRepository(store);
