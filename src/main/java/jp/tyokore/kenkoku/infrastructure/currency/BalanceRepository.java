@@ -177,6 +177,14 @@ public final class BalanceRepository {
         }
     }
 
+    public static boolean settleOn(Connection connection, SqlDialect dialect, UUID player, long cost, long reward)
+            throws SQLException {
+        AmountValidator.requireNonNegative(cost);
+        AmountValidator.requireNonNegative(reward);
+        initialize(connection, player, dialect);
+        return applySettlement(connection, player, cost, reward);
+    }
+
     private static boolean applySettlement(Connection connection, UUID player, long cost, long reward) throws SQLException {
         try (var statement = connection.prepareStatement("""
                 UPDATE balances SET amount = amount - ? + ?

@@ -1,5 +1,7 @@
 package jp.tyokore.kenkoku.infrastructure.storage;
 
+import jp.tyokore.kenkoku.infrastructure.treasury.TreasuryRepository;
+import static jp.tyokore.kenkoku.infrastructure.treasury.Treasury.Action.*;
 import java.util.List;
 import java.util.UUID;
 import jp.tyokore.kenkoku.domain.npc.NpcFileDefinition;
@@ -61,7 +63,52 @@ class ExternalDatabaseTest {
             checkOrganizations(store);
             checkIndependentOrganizations(store);
             checkCastes(store);
+            checkTreasury(store);
         }
+    }
+
+    private static void checkTreasury(JdbcStore store) throws Exception {
+        UUID host = UUID.randomUUID();
+        UUID member = UUID.randomUUID();
+        int country = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE);
+        String id = Integer.toString(country);
+        var balances = new BalanceRepository(store);
+        balances.set(member, 100);
+        var countries = new CountryRepository(store);
+        var nationals = new NationalityRepository(store);
+        countries.create(country, "Town " + host);
+        countries.addKing(country, host, false);
+        nationals.assign(member, country);
+        var orgs = new OrganizationRepository(store);
+        UUID org = orgs.create(host, "Fund");
+        var treasury = new TreasuryRepository(store);
+        assertEquals(0, treasury.balance(member, id));
+        assertEquals(70, treasury.transfer(member, id, 70, DEPOSIT));
+        assertEquals(30, balances.get(member));
+        assertThrows(IllegalArgumentException.class, () -> countries.delete(country));
+        assertThrows(IllegalArgumentException.class, () -> countries.deleteReleasingMembers(country, 1));
+        assertThrows(IllegalArgumentException.class, () -> treasury.transfer(member, id, 1, WITHDRAW));
+        assertThrows(IllegalArgumentException.class, () -> treasury.transfer(member, id, 31, DEPOSIT));
+        assertThrows(IllegalArgumentException.class, () -> treasury.transfer(host, id, 71, WITHDRAW));
+        var entry = treasury.history(member, id).getFirst();
+        assertEquals(member, entry.actor());
+        assertEquals(70, entry.amount());
+        assertEquals(DEPOSIT, entry.action());
+        assertEquals("G", entry.currency());
+        assertEquals(id, entry.org());
+        assertTrue(entry.timestamp() > 0);
+        nationals.leave(member);
+        assertThrows(IllegalArgumentException.class, () -> treasury.transfer(member, id, 1, DEPOSIT));
+        assertThrows(IllegalArgumentException.class, () -> treasury.history(member, id));
+        assertEquals(0, treasury.transfer(host, id, 70, WITHDRAW));
+        assertEquals(70, balances.get(host));
+        assertEquals(2, treasury.history(host, id).size());
+        assertEquals(70, treasury.transfer(host, org.toString(), 70, DEPOSIT));
+        assertThrows(IllegalArgumentException.class, () -> orgs.disband(org, host, true));
+        assertEquals(0, treasury.transfer(host, org.toString(), 70, WITHDRAW));
+        orgs.disband(org, host, true);
+        countries.deleteReleasingMembers(country, 2);
+        assertThrows(IllegalArgumentException.class, () -> treasury.balance(host, id));
     }
 
     private static void checkCastes(JdbcStore store) throws Exception {
@@ -246,6 +293,7 @@ class ExternalDatabaseTest {
             checkOrganizations(store);
             checkIndependentOrganizations(store);
             checkCastes(store);
+            checkTreasury(store);
             checkCounts(store);
             var balances = new BalanceRepository(store);
             var definitions = new NpcDefinitionRepository(store);
