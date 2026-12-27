@@ -6,19 +6,20 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 
 | コマンド | 用途 | 権限（既定は OP） |
 |---|---|---|
-| `/ptp <ポイント名> [プレイヤー] [料金]` | ポイントへ移動します。料金・対象者は運営のみ指定できます | なし（料金・対象者指定は `kenkoku.point.admin`） |
+| `/ptp <ポイント名> [プレイヤー] [料金]` | ポイントへ移動します。料金・対象者は運営のみ指定できます（料金は0〜1000000の整数） | なし（料金・対象者指定は `kenkoku.point.admin`） |
 | `/pts <ポイント名> <料金\|-> [国名\|-]` / `/pts remove <ポイント名>` | ポイントを保存・更新・削除します。料金の `-` は既存値を維持、国名は省略で既存を維持、`-` で解除します | `kenkoku.point.admin` |
-| `/ptlist [半径]` | 近隣ポイントを一覧します | なし |
+| `/ptlist [半径]` | 近隣ポイントを一覧します（半径省略時は50ブロック） | なし |
 | `/kenkoku-points [raw]` | 近隣ポイントのチェストを開きます。`raw` で式の戻り値を表示します | なし（下記スクリプト導入時のみ） |
 | `/kbalance <get\|set\|add\|take> <プレイヤー> [金額]` | 共通通貨の残高を確認・補正します。プレイヤーは名前・セレクタ・UUID で指定できます | `kenkoku.balance.admin` |
-| `/krecovery list` / `/krecovery trade <プレイヤー> <取引ID> [--reason 理由...]` / `/krecovery banknote <プレイヤー> <DEPOSIT\|WITHDRAWAL> <金額> [--reason 理由...]` | 国の招待は帳簿の「保留中の招待」で確認します。このコマンドは復旧待ちの取引・紙幣を一覧し、対象を完全一致で指定した場合だけ保留を解除します（決済・返金・再実行は行いません） | `kenkoku.recovery.admin` |
+| `/krecovery list` / `/krecovery trade <プレイヤー> <取引ID> [--reason 理由...]` / `/krecovery banknote <プレイヤー> <DEPOSIT\|WITHDRAWAL> <金額> [--reason 理由...]` | 国の招待は招待状アイテムを手で右クリックして開ける `kenkoku-country approvals` GUI（Skript 導入時）で確認します。このコマンドは復旧待ちの取引・紙幣を一覧し、対象を完全一致で指定した場合だけ保留を解除します（決済・返金・再実行は行いません）。理由は `--reason` 以降の全引数を空白で結合した1行（200文字以内）です。 | `kenkoku.recovery.admin` |
 | `/npcspawn <egg\|place> <NPC ID>` | NPC のスポーンエッグを取得、または配置します | `kenkoku.npc.spawn` |
 | `/npcupdate` | 定義ファイルを再読込し、配置済み NPC を置き換えます | `kenkoku.npc.spawn` |
-| `/kitem give <プレイヤー> <識別子> [値] [データ...]` | アイテムを付与します。対象は名前・セレクタ（`@s` は実行者自身）・UUID で指定できます。識別子が `wallet` ならお財布（値は指定不可）、`banknote` なら金額（正の整数）、`spawn_egg` なら NPC ID（正の整数）、`country_invitation` なら招待状（値は指定不可）、`country_management` なら国王用の帳簿（値は指定不可）、`trade_ticket` なら取引チケット（値は指定不可）を渡し、それ以外はオリジナルアイテムとして `[値]` を個数、以降をデータとして扱います | `kenkoku.item.admin` |
-| `/kembed <acquire/pickup/cursor/move/use/consume/drop>[,...] [--consume/--keep] <command...>` / `/kembed clear` | 手に持ったアイテムへトリガー別のコマンドを設定・削除します。トリガーはカンマ区切りで複数指定でき、コマンド列は共通です。`--consume` は1件でもコマンドが実行された場合にアイテムを1個削除し、1件も実行されなかった場合は削除しません。実行できるコマンドは `config.yml` の `items.embedded-command-allowlist` に限定されます | `kenkoku.item.admin`（実質コンソールコマンド実行権限） |
-| `/kcountry <create\|rename\|delete> <ID> [名前]` / `/kcountry king <add\|remove> <国名> <プレイヤー>` / `/kcountry import\|export` | 国と国王を管理します。`king add` は国名で国を指定し、対象プレイヤーをその国の国民と国王役職（`king`）にも登録します（既に別の国に所属している場合は拒否）。国名に空白がある場合は引用符なしで入力します。`king remove` は国籍と他の役職を残し、最後の国で解任したときに `king` を解除します。`delete` は所属者を解除して履歴を残します。`import` は国定義ファイルを取り込み、`export` は有効な国をファイルへ書き出します（バックアップ） | `kenkoku.country.admin` |
+| `/kupdate` | アイテム・取引・NPC 定義フォルダに加え、システムアイテムと役職定義を再読込し、配置済み NPC を置き換えます（国定義は読み込みません。国の取り込みは `/kcountry import`） | `kenkoku.npc.spawn` |
+| `/kitem give <プレイヤー> <識別子> [値] [データ...]` | アイテムを付与します。対象は名前・セレクタ（`@s` は実行者自身）・UUID で指定できます。識別子が `wallet` ならお財布（値は指定不可）、`banknote` なら金額（正の整数）、`spawn_egg` なら NPC ID（正の整数）、`country_invitation` なら招待状（値は指定不可）、`country_management` なら国王用の帳簿（値は指定不可）、`trade_ticket` なら取引チケット（値は指定不可）を渡し、それ以外はオリジナルアイテムとして `[値]`（1〜64の整数、省略時は1）を個数、以降をデータとして扱います。データは `{キー=値, ...}`、`["キー", "値", ...]`、または `キー 値 ...` のいずれかで指定します | `kenkoku.item.admin` |
+| `/kembed <acquire/pickup/cursor/move/use/consume/drop>[,...] [--consume/--keep] <command...>` / `/kembed clear` | 手に持った（メインハンドの）アイテムへトリガー別のコマンドを設定・削除します。実行はプレイヤーのみです。トリガーはカンマ区切りで複数指定でき、コマンド列は共通です。同じトリガー列で再設定した場合は既存コマンドに新しいコマンドを追記します。`--consume` は1件でもコマンドが成功した場合にアイテムを1個削除し、1件も成功しなかった場合は削除しません。実行できるコマンドは `config.yml` の `items.embedded-command-allowlist` に限定されます | `kenkoku.item.admin`（実質コンソールコマンド実行権限） |
+| `/kcountry create\|rename <ID> <名前>` / `/kcountry delete <ID>` / `/kcountry king <add\|remove> <国名> <プレイヤー>` / `/kcountry manage` / `/kcountry import\|export` | 国と国王を管理します。`king add` は国名で国を指定し、対象プレイヤーをその国の国民と国王役職（`king`）にも登録します（既にその国で国王になっている、または別の国に所属している場合は拒否。なお `king` 役職の定義がある場合のみ `king` を付与します）。国名に空白がある場合は引用符なしで入力します。`king remove` は国籍と他の役職を残し、最後の国で解任したときに `king` を解除します。`delete` は所属者を解除して履歴を残します。`manage` は国王管理 GUI（`kenkoku-country king`）を開きます。実行はプレイヤーのみです。`import` は国定義ファイルを取り込み、`export` は有効な国をファイルへ書き出します（バックアップ） | `kenkoku.country.admin` |
 | `/knationality <set\|leave> <プレイヤー> [国名]` | 国名で補完し、空白を含む国名も指定できます。旧形式の数値IDは別の国名と重複しないときに使えます。プレイヤーは名前・セレクタ・UUID で指定できます | `kenkoku.country.admin` |
-| `/krole list [国名]` / `/krole assign <プレイヤー> <役職>` / `/krole remove <プレイヤー> <役職>` / `/krole reload` | 役職を一覧・付与・解除・再読込します。一覧は国名で絞り込めます。対象は名前・セレクタ・UUID で指定でき、オフラインの既知名も受け付けます | `kenkoku.role.admin` |
+| `/krole list [国名]` / `/krole assign <プレイヤー> <役職ID>` / `/krole remove <プレイヤー> <役職ID>` / `/krole reload` | 役職を一覧・付与・解除・再読込します。一覧は国名で絞り込めます。対象は名前・セレクタ・UUID で指定でき、オフラインの既知名も受け付けます | `kenkoku.role.admin` |
 | Skript 式・エフェクト | 「Skript 連携」を参照 | Skript 導入時のみ登録 |
 
 `/countryupdate`・`/kgive`・`/ksystemitem` は廃止しました。それぞれ `/kcountry import|export`・`/kitem give` を使ってください（旧名のエイリアスはありません）。`/kcountry item` も廃止し、国王用の帳簿は `/kitem give <プレイヤー> country_management` で配布します。
@@ -74,7 +75,7 @@ sh build.sh clean
 
 ## 役職システム
 
-役職定義はマスターデータ（HOCON ファイル）、プレイヤーへの付与は変動データ（DB の `player_roles` テーブル）、権限の適用は Bukkit の `PermissionAttachment` で行います。詳細なゲーム内システムは Skript 側に残します。LuckPerms 連携は将来対応です（今回は対象外）。
+役職定義はマスターデータ（HOCON ファイル）、プレイヤーへの付与は変動データ（DB の `player_roles` テーブル）、権限の適用は Bukkit の `PermissionAttachment` で行います。詳細なゲーム内システムは Skript 側に残します。LuckPerms との権限併用は確認済み（全5項目）で、LuckPerms グループ同期は別件として見送りです。
 
 定義は `config.yml` の `roles.directory`（既定 `roles`、プラグインのデータフォルダ基準）に **1ファイル=1役職** で置きます。`_` で始まるファイル（`_example.conf`）は読み込みません。ディレクトリが無い場合は警告ログを出して0件で起動します。不正なファイルは他の役職を止めず、エラーとして報告します。再読込時にディレクトリが読めない場合は旧定義を維持し、失敗を通知します（個別役職の不正はその役職だけ除外します）。
 
@@ -120,7 +121,7 @@ permissions = ["kenkoku.role.king", "kenkoku.country.admin"]
 
 ## 取引の支払いと受渡し（P019〜P021）
 
-`application/trade/TradeService.execute(player, terms, currencyReward, rewards)` をPaperのメインスレッドから呼びます。現在は内部処理として検証した段階で、NPC設定と実際の取引受付への接続は後続タスクです。
+`application/trade/TradeService.execute(player, terms, currencyReward, rewards)` をPaperのメインスレッドから呼びます。NPC設定・取引チケット・Skript 取引 GUI を含む実際の取引受付へ接続済みです。
 
 - `TradeTerms` は通貨額とアイテム識別子ごとの必要数です。同じ識別子の重複指定と複数スタックを合算します。財布・紙幣の所持は条件にしません。
 - 通常アイテムのキーは `minecraft:stone` など、オリジナルは `miner_potato` などの識別子です。オリジナルを同じ素材の通常アイテムの代わりに消費しません。
@@ -157,7 +158,7 @@ permissions = ["kenkoku.role.king", "kenkoku.country.admin"]
 | `RECOVERY_PENDING` | 同じ取引の過去の結果が未確定なため、実行せず保留しています。 |
 | `EXECUTION_ERROR` | その他の決済処理エラーを記録しました。 |
 
-クエスト回数はプレイヤー UUID と取引 ID の組で SQLite に保存します。同じ ID を扱う NPC 間で回数を共有し、販売と買取には回数上限を適用しません。残高と回数を同一トランザクションで確定します。DB 確定後にアイテム報酬の付与結果が不明になった場合は、確定した残高と回数を保持します。
+クエスト回数はプレイヤー UUID と取引 ID の組で、設定した保存先（`storage.driver`: SQLite / MySQL / PostgreSQL）に保存します。同じ ID を扱う NPC 間で回数を共有し、販売と買取には回数上限を適用しません。残高と回数を同一トランザクションで確定します。DB 確定後にアイテム報酬の付与結果が不明になった場合は、確定した残高と回数を保持します。
 
 ## NPC 定義の読込形式（P026〜P030）
 
@@ -246,7 +247,7 @@ NPC の文脈（定義 ID とエンティティ UUID）は、話しかけた直�
 
 ## 実機確認 TODO
 
-自動テストは Paper のイベント・インベントリを模擬した境界までです。以下は実サーバー(Java版・Geyser 経由の統合版)で確認し、チェックリスト V001〜V030 で完了として記録した項目です。各項目の詳細な結果・日付・注記はチェックリストを参照してください。V008・V019 は修正後の再起動での再確認が注記されています。
+自動テストは Paper のイベント・インベントリを模擬した境界までです。以下は実サーバー(Java版・Geyser 経由の統合版)で確認し、チェックリスト V001〜V030 で完了として記録した項目です。各項目の詳細な結果・日付・注記はチェックリストを参照してください。V008・V019 には修正後の再起動で再確認する当時の注記がありますが、いずれも `[x]` 完了済みで再検証タスクではありません。v3〜v6 チェックリスト、2026-12-18 フィードバックチェックリスト（LuckPerms 併用5項目を含む）、V028 アイテム実在検証チェックリストも全項目確認済みです。
 
 - [x] NPC 取引画面: 表示用アイテム・取引チケット・結果の表示、成立時の支払いと報酬
 - [x] お財布: アクションバーの残高表示(メインハンド・オフハンド)、しゃがみ使用の7段階切り替え
@@ -256,7 +257,8 @@ NPC の文脈（定義 ID とエンティティ UUID）は、話しかけた直�
 - [x] `/npcupdate`: 旧 NPC の置き換え、画面の閉鎖、未ロード個体への対応
 - [x] ポイント一覧: `/ptlist`、Skript GUI の表示、選択時の移動と課金
 - [x] テレポート専用 NPC: 話しかけたときの一覧表示
-- [ ] オリジナルアイテム: `/kitem give` の表示・識別・エンチャント、埋め込みコマンドの取得時実行とカーソル取得の重複
+- [x] オリジナルアイテムの表示・識別・エンチャント（V023の確認時は `/kgive`、現在は `/kitem give`）
+- [x] 埋め込みコマンドの取得時実行とカーソル取得時の二重実行防止（V024・V025）
 - [x] アイテムの実在検証: 登録済み・未登録・同名別識別子のアイテムを使った取引(ユーザー確認項目)
 - [x] 国・国籍: `/kcountry`・`/knationality` の反映と表示
 - [x] 外部 DB: config を mysql / postgresql にした実接続(開発用 compose は `servers/mysql`、`servers/postgresql`)
@@ -266,7 +268,9 @@ NPC の文脈（定義 ID とエンティティ UUID）は、話しかけた直�
 
 自動テストでは、金額範囲・起動失敗・DBの接続と保存・同時引き落とし・保存失敗・再接続・コマンド権限・アイテム付与・識別・NPC生成・取引要求の照合・定義ファイルの往復・国と国籍・ポイントと移動の課金・停止時の保存完結を確認しています。SQLite は実際の一時DBを使い、MySQL・PostgreSQL は接続設定がある場合だけ統合テストします。Paper のイベントとインベントリの境界は模擬オブジェクトで確認しています。
 
-実機確認（V001〜V030）の各項目はチェックリストで完了として記録されています。ただし V008・V019 は修正後の再起動での再確認が注記されており、チェックリスト末尾の記録表には更新前の「未実施」表記が残っているため、最新の状態は各項目の記録で確認してください。2026-12-18 時点のクリーンビルドではユニット・統合テスト300件（外部DB設定なしの1件はスキップ）と配布 JAR の点検2件が成功しています。
+実機確認（V001〜V030）の各項目はチェックリストで完了として記録され、末尾の記録表も全項目 `[x]` に更新済みです。2026-12-18 時点のクリーンビルドではユニット・統合テスト300件（外部DB設定なしの1件はスキップ）と配布 JAR の点検2件が成功しています（当時の記録。2026-12-26 時点の最新ビルドは PR #79 でローカル546件成功・外部DB1件はCIで別実行、doc リポジトリの「紙幣・国籍・取引の障害対策と品質改善」参照）。
+
+残る運用確認は、既定ブランチ反映後の Dependabot グループ化PR生成と外部フォークPRでの CodeQL 実行確認の2件のみです（doc リポジトリの「依存関係更新と外部PRの確認」参照）。
 
 ## 参照資料
 
