@@ -14,6 +14,7 @@ import jp.tyokore.kenkoku.infrastructure.role.RoleRepository;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeExecutionCounts;
+import jp.tyokore.kenkoku.infrastructure.organization.CasteRepository;
 import jp.tyokore.kenkoku.infrastructure.organization.OrganizationRepository;
 import jp.tyokore.kenkoku.infrastructure.organization.OrganizationRepository.Change;
 import org.junit.jupiter.api.Test;
@@ -59,7 +60,65 @@ class ExternalDatabaseTest {
         try (var store = JdbcStore.open(folder)) {
             checkOrganizations(store);
             checkIndependentOrganizations(store);
+            checkCastes(store);
         }
+    }
+
+    private static void checkCastes(JdbcStore store) throws Exception {
+        var countries = new CountryRepository(store);
+        var nationals = new NationalityRepository(store);
+        var organizations = new OrganizationRepository(store);
+        UUID host = UUID.randomUUID();
+        UUID member = UUID.randomUUID();
+        UUID outsider = UUID.randomUUID();
+        int country = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE);
+        countries.create(country, "Caste " + host);
+        countries.addKing(country, host, false);
+        nationals.assign(member, country);
+        UUID org = organizations.create(host, "Caste");
+        organizations.change(org, host, Change.ADD, member);
+
+        var castes = new CasteRepository(store);
+        String national = Integer.toString(country);
+        String independent = org.toString();
+        assertEquals(List.of(national, independent), castes.scopes(member));
+        for (String id : List.of(national, independent)) {
+            assertTrue(castes.show(id, host, member).isEmpty());
+            var entry = new CasteRepository.Caste(1, "First");
+            assertThrows(IllegalArgumentException.class, () -> castes.define(id, member, entry));
+            assertThrows(IllegalArgumentException.class, () -> castes.list(id, outsider));
+            assertThrows(IllegalArgumentException.class, () -> castes.show(id, outsider, member));
+            castes.define(id, host, entry);
+            assertEquals(List.of(entry), castes.list(id, member));
+            assertThrows(IllegalArgumentException.class, () -> castes.assign(id, member, member, 1));
+            assertThrows(IllegalArgumentException.class, () -> castes.assign(id, host, outsider, 1));
+            castes.assign(id, host, member, 1);
+            assertThrows(IllegalArgumentException.class, () -> castes.assign(id, host, member, 2));
+            assertEquals(entry, castes.show(id, member, member).orElseThrow());
+        }
+        castes.define(independent, host, new CasteRepository.Caste(1, "New Name"));
+        assertEquals("First", castes.show(national, member, member).orElseThrow().name());
+        organizations.change(org, host, Change.PROMOTE, member);
+        organizations.change(org, member, Change.RESIGN, member);
+        assertEquals("New Name", new CasteRepository(store).show(independent, host, member).orElseThrow().name());
+        castes.define(national, host, new CasteRepository.Caste(2, "Second"));
+        castes.assign(national, host, member, 2);
+        assertEquals(2, castes.show(national, host, member).orElseThrow().level());
+        castes.assign(national, host, member, null);
+        assertTrue(castes.show(national, host, member).isEmpty());
+        castes.assign(national, host, member, 1);
+        nationals.leave(member);
+        nationals.assign(member, country);
+        organizations.change(org, host, Change.REMOVE, member);
+        organizations.change(org, host, Change.ADD, member);
+        assertTrue(castes.show(national, host, member).isEmpty());
+        assertTrue(castes.show(independent, host, member).isEmpty());
+        organizations.change(org, member, Change.LEAVE, member);
+        organizations.disband(org, host, true);
+        countries.deleteReleasingMembers(country, 123L);
+        assertTrue(castes.scopes(host).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> castes.list(national, host));
+        assertThrows(IllegalArgumentException.class, () -> castes.list(independent, host));
     }
 
     private static void checkIndependentOrganizations(JdbcStore store) throws Exception {
@@ -186,6 +245,7 @@ class ExternalDatabaseTest {
         try (var store = JdbcStore.open(settings)) {
             checkOrganizations(store);
             checkIndependentOrganizations(store);
+            checkCastes(store);
             checkCounts(store);
             var balances = new BalanceRepository(store);
             var definitions = new NpcDefinitionRepository(store);
