@@ -82,7 +82,7 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
             switch (action) {
                 case "create" -> {
                     if (args.length != 3) throw new IllegalArgumentException();
-                    countries.save(new Country(Integer.parseInt(args[1]), args[2], List.of()));
+                    countries.create(Integer.parseInt(args[1]), args[2]);
                 }
                 case "rename" -> {
                     if (args.length != 3) throw new IllegalArgumentException();
@@ -133,7 +133,7 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
             sender.sendMessage("§cID は整数で指定してください。");
         } catch (IllegalArgumentException e) {
             sender.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /kcountry <create|rename|delete> <ID> [名前] | /kcountry king <add|remove> <国名> <プレイヤー> | /kcountry manage | /kcountry import|export"
+                    ? "使い方: /kcountry <create|rename> <ID> <名前> | /kcountry delete <ID> | /kcountry king <add|remove> <国名> <プレイヤー> | /kcountry manage | /kcountry import|export"
                     : e.getMessage()));
         } catch (SQLException e) {
             sender.sendMessage("§c国の保存に失敗しました。");

@@ -45,12 +45,12 @@ commands:
 
   kembed:
     description: Embed operator commands into the held item
-    usage: /kembed <acquire> <command...> | /kembed clear
+    usage: /kembed <acquire|pickup|cursor|move|use|consume|drop>[,...] [--consume|--keep] <command...> | /kembed clear
     permission: kenkoku.item.admin
 
   kcountry:
     description: Manage countries and their kings
-    usage: /kcountry <create|rename|delete> <ID> [name] | /kcountry king <add|remove> <country_name> <player|@selector|UUID> | /kcountry manage | /kcountry import|export
+    usage: /kcountry <create|rename> <ID> <name> | /kcountry delete <ID> | /kcountry king <add|remove> <country_name> <player|@selector|UUID> | /kcountry manage | /kcountry import|export
     permission: kenkoku.country.admin
 
   knationality:

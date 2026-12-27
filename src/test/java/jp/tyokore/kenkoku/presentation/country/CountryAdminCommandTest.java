@@ -102,7 +102,7 @@ class CountryAdminCommandTest {
         command.onCommand(sender, null, "kcountry", new String[] {"create", "2", "隣国"});
         command.onCommand(sender, null, "kcountry", new String[] {"rename", "1", "新名"});
 
-        verify(countries).save(new Country(2, "隣国", List.of()));
+        verify(countries).create(2, "隣国");
         verify(countries).save(new Country(1, "新名", List.of(king)));
     }
 
@@ -114,7 +114,7 @@ class CountryAdminCommandTest {
         when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(1, "建国")));
         doThrow(new IllegalArgumentException("既に国王です。")).when(countries).addKing(eq(1), eq(king), anyBoolean());
         doThrow(new IllegalArgumentException("国王ではありません。")).when(countries).removeKing(eq(1), any());
-        doThrow(new java.sql.SQLException("duplicate")).when(countries).save(new Country(3, "建国", List.of()));
+        doThrow(new java.sql.SQLException("duplicate")).when(countries).create(3, "建国");
 
         command.onCommand(sender, null, "kcountry", new String[] {"king", "add", "建国", king.toString()});
         command.onCommand(sender, null, "kcountry", new String[] {"king", "remove", "建国", UUID.randomUUID().toString()});
