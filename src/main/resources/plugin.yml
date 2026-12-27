@@ -50,7 +50,7 @@ commands:
 
   korg:
     description: 独立組織の作成と所属管理
-    usage: /korg create <組織名> | /korg list | /korg <add|promote> <組織ID> <オンラインプレイヤー> | /korg remove <組織ID> <オンラインプレイヤー|UUID> | /korg leave <組織ID>
+    usage: /korg create <組織名> | /korg list | /korg <add|promote> <組織ID> <オンラインプレイヤー> | /korg remove <組織ID> <オンラインプレイヤー|UUID> | /korg <leave|resign> <組織ID> | /korg disband <組織ID> [confirm]
   kcountry:
     description: Manage countries and their kings
     usage: /kcountry <create|rename> <ID> <name> | /kcountry delete <ID> | /kcountry king <add|remove> <country_name> <player|@selector|UUID> | /kcountry manage | /kcountry import|export

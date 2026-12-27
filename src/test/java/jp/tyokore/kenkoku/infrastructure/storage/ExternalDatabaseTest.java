@@ -71,7 +71,12 @@ class ExternalDatabaseTest {
         UUID first = orgs.create(a, "Test Club");
         UUID second = orgs.create(b, "Test Club");
         assertThrows(IllegalArgumentException.class, () -> orgs.change(first, b, Change.ADD, c));
+        assertThrows(IllegalArgumentException.class, () -> orgs.change(first, a, Change.RESIGN, a));
+        assertThrows(IllegalArgumentException.class, () -> orgs.disband(first, b, false));
+        assertEquals("Test Club", orgs.disband(first, a, false));
         orgs.change(first, a, Change.ADD, b);
+        assertThrows(IllegalArgumentException.class, () -> orgs.disband(first, a, true));
+        assertThrows(IllegalArgumentException.class, () -> orgs.change(first, b, Change.RESIGN, b));
         assertEquals(2, orgs.memberships(b).size());
         assertThrows(IllegalArgumentException.class, () -> orgs.change(first, a, Change.ADD, b));
         assertThrows(IllegalArgumentException.class, () -> orgs.change(first, b, Change.PROMOTE, b));
@@ -80,6 +85,10 @@ class ExternalDatabaseTest {
         assertThrows(IllegalArgumentException.class, () -> orgs.change(first, a, Change.REMOVE, a));
         orgs.change(first, a, Change.PROMOTE, b);
         assertThrows(IllegalArgumentException.class, () -> orgs.change(first, b, Change.REMOVE, a));
+        assertThrows(IllegalArgumentException.class, () -> orgs.change(first, b, Change.RESIGN, a));
+        assertThrows(IllegalArgumentException.class, () -> orgs.disband(first, a, true));
+        orgs.change(first, a, Change.RESIGN, a);
+        assertEquals(List.of(new OrganizationRepository.Membership(first, "Test Club", false)), orgs.memberships(a));
         orgs.change(first, a, Change.LEAVE, a);
         assertTrue(orgs.memberships(a).isEmpty());
         assertThrows(IllegalArgumentException.class, () -> orgs.change(first, b, Change.LEAVE, b));
@@ -94,6 +103,24 @@ class ExternalDatabaseTest {
                 new OrganizationRepository.Membership(first, "Test Club", true),
                 new OrganizationRepository.Membership(second, "Test Club", true)),
                 java.util.Set.copyOf(new OrganizationRepository(store).memberships(b)));
+        assertEquals("Test Club", orgs.disband(first, b, false));
+        orgs.disband(first, b, true);
+        assertEquals(List.of(new OrganizationRepository.Membership(second, "Test Club", true)), orgs.memberships(b));
+        assertThrows(IllegalArgumentException.class, () -> orgs.disband(first, b, true));
+        assertThrows(IllegalArgumentException.class, () -> orgs.change(first, b, Change.ADD, a));
+        store.execute(connection -> {
+            try (var query = connection.prepareStatement("""
+                    SELECT name FROM independent_organizations o
+                    JOIN independent_retirements r ON o.org_id = r.org_id WHERE o.org_id = ?
+                    """)) {
+                query.setString(1, first.toString());
+                try (var rows = query.executeQuery()) {
+                    assertTrue(rows.next());
+                    assertEquals("Test Club", rows.getString(1));
+                }
+            }
+            return null;
+        });
     }
 
     private static void checkOrganizations(JdbcStore store) throws Exception {
