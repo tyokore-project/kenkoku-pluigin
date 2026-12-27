@@ -3,6 +3,7 @@ package jp.tyokore.kenkoku.presentation.organization;
 import java.util.List;
 import java.util.UUID;
 import java.util.logging.Logger;
+import jp.tyokore.kenkoku.infrastructure.organization.CasteRepository;
 import jp.tyokore.kenkoku.infrastructure.organization.OrganizationRepository;
 import jp.tyokore.kenkoku.infrastructure.organization.OrganizationRepository.Change;
 import jp.tyokore.kenkoku.infrastructure.organization.OrganizationRepository.Membership;
@@ -14,7 +15,8 @@ import static org.mockito.Mockito.*;
 
 class OrganizationCommandTest {
     private final OrganizationRepository organizations = mock(OrganizationRepository.class);
-    private final OrganizationCommand command = new OrganizationCommand(organizations, mock(Logger.class));
+    private final CasteRepository castes = mock(CasteRepository.class);
+    private final OrganizationCommand command = new OrganizationCommand(organizations, castes, mock(Logger.class));
 
     @Test void onlyPlayersCanCreateAndLeaveUsesTheSender() throws Exception {
         var player = mock(Player.class);
@@ -52,6 +54,22 @@ class OrganizationCommandTest {
         command.onCommand(player, null, "korg", confirm);
         command.onCommand(player, null, "korg", confirm);
         verify(organizations).disband(id, actor, true);
+    }
+
+    @Test void casteCommandsUseTheSenderAndKeepMultiWordNames() throws Exception {
+        var player = mock(Player.class);
+        UUID actor = UUID.randomUUID();
+        when(player.getUniqueId()).thenReturn(actor);
+        command.onCommand(player, null, "korg", new String[]{"caste", "7", "define", "2", "New", "Name"});
+        verify(castes).define("7", actor, new CasteRepository.Caste(2, "New Name"));
+        command.onCommand(player, null, "korg", new String[]{"caste", "7", "show"});
+        verify(castes).show("7", actor, actor);
+        command.onCommand(player, null, "korg", new String[]{"caste", "7", "set", actor.toString(), "2"});
+        verify(castes).assign("7", actor, actor, 2);
+        command.onCommand(player, null, "korg", new String[]{"caste", "7", "clear", actor.toString()});
+        verify(castes).assign("7", actor, actor, null);
+        command.onCommand(player, null, "korg", new String[]{"caste", "7", "define", "bad", "Name"});
+        verifyNoMoreInteractions(castes);
     }
 
     @Test void suggestsOnlyManagedOrganizationsForHostActions() throws Exception {
