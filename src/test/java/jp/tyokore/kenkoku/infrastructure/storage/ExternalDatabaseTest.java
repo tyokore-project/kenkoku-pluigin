@@ -90,8 +90,10 @@ class ExternalDatabaseTest {
         orgs.change(second, b, Change.ADD, c);
         orgs.change(second, c, Change.LEAVE, c);
         assertTrue(orgs.memberships(c).isEmpty());
-        assertTrue(new OrganizationRepository(store).memberships(b).stream()
-                .allMatch(OrganizationRepository.Membership::host));
+        assertEquals(java.util.Set.of(
+                new OrganizationRepository.Membership(first, "Test Club", true),
+                new OrganizationRepository.Membership(second, "Test Club", true)),
+                java.util.Set.copyOf(new OrganizationRepository(store).memberships(b)));
     }
 
     private static void checkOrganizations(JdbcStore store) throws Exception {
