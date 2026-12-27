@@ -14,6 +14,25 @@ import static org.junit.jupiter.api.Assertions.*;
 class CountryRepositoryTest {
     @TempDir Path directory;
 
+    @Test void createRejectsExistingAndDeletedIdsWithoutChangingKings() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            var countries = new CountryRepository(store);
+            countries.create(1, "Town");
+            countries.save(new Country(1, "Town", List.of(UUID.randomUUID())));
+            var before = countries.find(1).orElseThrow();
+            assertEquals(1, before.kings().size());
+            for (String name : List.of("Town", "Other")) {
+                var error = assertThrows(IllegalArgumentException.class, () -> countries.create(1, name));
+                assertTrue(error.getMessage().contains("国ID"));
+                assertEquals(before, countries.find(1).orElseThrow());
+            }
+            assertThrows(IllegalArgumentException.class, () -> countries.create(2, "town"));
+            countries.delete(1);
+            assertThrows(IllegalArgumentException.class, () -> countries.create(1, "Other"));
+            assertTrue(countries.find(1).isEmpty());
+        }
+    }
+
     @Test void activeNamesAreOrderedAndDoNotReadKings() throws Exception {
         try (var store = JdbcStore.open(directory)) {
             var countries = new CountryRepository(store);

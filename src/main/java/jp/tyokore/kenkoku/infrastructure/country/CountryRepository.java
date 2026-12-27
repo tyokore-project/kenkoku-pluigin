@@ -95,11 +95,25 @@ public final class CountryRepository {
         });
     }
 
+    public void create(int id, String name) throws SQLException {
+        var country = new Country(id, name, List.of());
+        store.transaction(connection -> {
+            validateIdentity(connection, country, true);
+            // A plain insert also rejects a concurrent creation without replacing the winner.
+            try (var insert = connection.prepareStatement("INSERT INTO countries (id, name) VALUES (?, ?)")) {
+                insert.setInt(1, id);
+                insert.setString(2, name);
+                insert.executeUpdate();
+            }
+            return null;
+        });
+    }
+
     /** Saves one country and replaces its king list. */
     public void save(Country country) throws SQLException {
         Objects.requireNonNull(country);
         store.transaction(connection -> {
-            requireUniqueName(connection, country);
+            validateIdentity(connection, country, false);
             try (var statement = connection.prepareStatement(
                     "INSERT INTO countries (id, name) VALUES (?, ?)"
                             + store.dialect().upsert("id", "name = excluded.name"))) {
@@ -128,10 +142,13 @@ public final class CountryRepository {
      * Names are unique regardless of case and including logically deleted
      * rows, matching the database constraint on every supported dialect.
      */
-    private static void requireUniqueName(java.sql.Connection connection, Country country) throws SQLException {
+    private static void validateIdentity(Connection connection, Country country, boolean creating) throws SQLException {
         try (var statement = connection.prepareStatement("SELECT id, name FROM countries");
                 var result = statement.executeQuery()) {
             while (result.next()) {
+                if (creating && result.getInt(1) == country.id()) {
+                    throw new IllegalArgumentException("既に使用されている国IDです: " + country.id());
+                }
                 if (result.getInt(1) != country.id() && result.getString(2).equalsIgnoreCase(country.name())) {
                     throw new IllegalArgumentException("同じ名前の国が既にあります: " + country.name());
                 }
