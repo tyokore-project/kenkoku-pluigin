@@ -60,6 +60,7 @@ import jp.tyokore.kenkoku.presentation.trade.StoredTradeProcessor;
 import jp.tyokore.kenkoku.presentation.trade.TradeEventDispatcher;
 import jp.tyokore.kenkoku.application.trade.TradeService;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
+import jp.tyokore.kenkoku.infrastructure.organization.CasteRepository;
 import jp.tyokore.kenkoku.infrastructure.organization.OrganizationRepository;
 import jp.tyokore.kenkoku.presentation.organization.OrganizationCommand;
 import jp.tyokore.kenkoku.presentation.country.CountryAdminCommand;
@@ -242,15 +243,16 @@ public class KenkokuPlugin extends JavaPlugin {
             var roleReader = new RoleDefinitionReader();
             roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());
             roleService.reloadFrom(roleReader.load(roleSettings.directory(), roleSettings.legacyFile()));
-            var organizations = new OrganizationCommand(new OrganizationRepository(store), getLogger());
-            korg.setExecutor(organizations);
-            korg.setTabCompleter(organizations);
             var countryRepository = new CountryRepository(store);
             var ptsCommand = new PtsCommand(pointRepository, countryRepository,
                     () -> pointMerchants.closeViews(getServer().getOnlinePlayers()));
             pts.setExecutor(ptsCommand);
             pts.setTabCompleter(ptsCommand);
             var nationalityRepository = new NationalityRepository(store);
+            var organizations = new OrganizationCommand(new OrganizationRepository(store),
+                    new CasteRepository(store), getLogger());
+            korg.setExecutor(organizations);
+            korg.setTabCompleter(organizations);
             var countryService = new CountryService(countryRepository);
             String definitionFormat = definitionFormat(getConfig());
             var countryUpdate = new CountryUpdateCommand(npcReload, countryRepository,
