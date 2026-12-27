@@ -48,6 +48,9 @@ commands:
     usage: /kembed <acquire|pickup|cursor|move|use|consume|drop>[,...] [--consume|--keep] <command...> | /kembed clear
     permission: kenkoku.item.admin
 
+  korg:
+    description: 独立組織の作成と所属管理
+    usage: /korg create <組織名> | /korg list | /korg <add|promote> <組織ID> <オンラインプレイヤー> | /korg remove <組織ID> <オンラインプレイヤー|UUID> | /korg leave <組織ID>
   kcountry:
     description: Manage countries and their kings
     usage: /kcountry <create|rename> <ID> <name> | /kcountry delete <ID> | /kcountry king <add|remove> <country_name> <player|@selector|UUID> | /kcountry manage | /kcountry import|export

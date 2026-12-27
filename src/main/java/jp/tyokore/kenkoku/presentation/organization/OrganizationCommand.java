@@ -1,0 +1,89 @@
+package jp.tyokore.kenkoku.presentation.organization;
+
+import java.sql.SQLException;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import jp.tyokore.kenkoku.infrastructure.organization.OrganizationRepository;
+import jp.tyokore.kenkoku.infrastructure.organization.OrganizationRepository.Change;
+import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
+import jp.tyokore.kenkoku.presentation.command.PlayerTargets;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+
+public record OrganizationCommand(OrganizationRepository organizations, Logger logger) implements TabExecutor {
+    private static final List<String> ACTIONS = List.of("create", "list", "add", "remove", "promote", "leave");
+
+    @Override
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage("§cプレイヤー専用です。");
+            return true;
+        }
+        UUID actor = player.getUniqueId();
+        try {
+            if (args.length == 0 || !ACTIONS.contains(args[0])) return false;
+            switch (args[0]) {
+                case "create" -> {
+                    if (args.length < 2) return false;
+                    String name = String.join(" ", Arrays.copyOfRange(args, 1, args.length)).strip();
+                    player.sendMessage("§a独立組織を作成しました。ID " + organizations.create(actor, name));
+                }
+                case "list" -> {
+                    if (args.length != 1) return false;
+                    var memberships = organizations.memberships(actor);
+                    if (memberships.isEmpty()) player.sendMessage("所属する独立組織はありません。");
+                    for (var entry : memberships) {
+                        player.sendMessage((entry.host() ? "【ホスト】" : "【メンバー】") + entry.name() + " ID " + entry.id());
+                    }
+                }
+                default -> {
+                    Change change = Change.valueOf(args[0].toUpperCase(Locale.ROOT));
+                    if (args.length != (change == Change.LEAVE ? 2 : 3)) return false;
+                    UUID id;
+                    try {
+                        id = UUID.fromString(args[1]);
+                    } catch (IllegalArgumentException e) {
+                        throw new IllegalArgumentException("組織IDは /korg list で確認してください。");
+                    }
+                    UUID target = switch (change) {
+                        case LEAVE -> actor;
+                        case ADD, PROMOTE -> PlayerTargets.onlineUuid(player, args[2]);
+                        case REMOVE -> args[2].length() == 36 && !args[2].startsWith("@")
+                                ? UUID.fromString(args[2]) : PlayerTargets.onlineUuid(player, args[2]);
+                    };
+                    organizations.change(id, actor, change, target);
+                    player.sendMessage("§a独立組織の所属を更新しました。");
+                }
+            }
+        } catch (IllegalArgumentException e) {
+            player.sendMessage("§c" + e.getMessage());
+        } catch (SQLException e) {
+            logger.log(Level.SEVERE, "Organization operation failed", e);
+            player.sendMessage("§c処理結果を確認できません。所属を確認してください。");
+        }
+        return true;
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        if (!(sender instanceof Player player) || args.length == 0) return List.of();
+        if (args.length == 1) return CommandCompletions.filter(ACTIONS, args[0]);
+        boolean leave = args[0].equals("leave");
+        if (!leave && !List.of("add", "remove", "promote").contains(args[0])) return List.of();
+        if (args.length == 3 && !leave) return CommandCompletions.onlinePlayers(sender, args[2]);
+        if (args.length != 2) return List.of();
+        try {
+            return CommandCompletions.filter(organizations.memberships(player.getUniqueId()).stream()
+                    .filter(entry -> leave || entry.host()).map(entry -> entry.id().toString()).toList(), args[1]);
+        } catch (SQLException e) {
+            logger.log(Level.WARNING, "Cannot list organizations", e);
+            return List.of();
+        }
+    }
+}

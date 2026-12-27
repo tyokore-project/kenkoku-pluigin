@@ -14,6 +14,8 @@ import jp.tyokore.kenkoku.infrastructure.role.RoleRepository;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeExecutionCounts;
+import jp.tyokore.kenkoku.infrastructure.organization.OrganizationRepository;
+import jp.tyokore.kenkoku.infrastructure.organization.OrganizationRepository.Change;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -56,7 +58,42 @@ class ExternalDatabaseTest {
     @Test void countryOrganizationsOnSqlite(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws Exception {
         try (var store = JdbcStore.open(folder)) {
             checkOrganizations(store);
+            checkIndependentOrganizations(store);
         }
+    }
+
+    private static void checkIndependentOrganizations(JdbcStore store) throws Exception {
+        var orgs = new OrganizationRepository(store);
+        UUID a = UUID.randomUUID();
+        UUID b = UUID.randomUUID();
+        UUID c = UUID.randomUUID();
+        assertThrows(IllegalArgumentException.class, () -> orgs.create(a, " "));
+        UUID first = orgs.create(a, "Test Club");
+        UUID second = orgs.create(b, "Test Club");
+        assertThrows(IllegalArgumentException.class, () -> orgs.change(first, b, Change.ADD, c));
+        orgs.change(first, a, Change.ADD, b);
+        assertEquals(2, orgs.memberships(b).size());
+        assertThrows(IllegalArgumentException.class, () -> orgs.change(first, a, Change.ADD, b));
+        assertThrows(IllegalArgumentException.class, () -> orgs.change(first, b, Change.PROMOTE, b));
+        assertThrows(IllegalArgumentException.class, () -> orgs.change(first, a, Change.LEAVE, b));
+        assertThrows(IllegalArgumentException.class, () -> orgs.change(first, a, Change.LEAVE, a));
+        assertThrows(IllegalArgumentException.class, () -> orgs.change(first, a, Change.REMOVE, a));
+        orgs.change(first, a, Change.PROMOTE, b);
+        assertThrows(IllegalArgumentException.class, () -> orgs.change(first, b, Change.REMOVE, a));
+        orgs.change(first, a, Change.LEAVE, a);
+        assertTrue(orgs.memberships(a).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> orgs.change(first, b, Change.LEAVE, b));
+        orgs.change(first, b, Change.ADD, c);
+        assertFalse(orgs.memberships(c).getFirst().host());
+        orgs.change(first, b, Change.REMOVE, c);
+        assertTrue(orgs.memberships(c).isEmpty());
+        orgs.change(second, b, Change.ADD, c);
+        orgs.change(second, c, Change.LEAVE, c);
+        assertTrue(orgs.memberships(c).isEmpty());
+        assertEquals(java.util.Set.of(
+                new OrganizationRepository.Membership(first, "Test Club", true),
+                new OrganizationRepository.Membership(second, "Test Club", true)),
+                java.util.Set.copyOf(new OrganizationRepository(store).memberships(b)));
     }
 
     private static void checkOrganizations(JdbcStore store) throws Exception {
@@ -121,6 +158,7 @@ class ExternalDatabaseTest {
                 System.getenv("KENKOKU_TEST_DB_PASSWORD"));
         try (var store = JdbcStore.open(settings)) {
             checkOrganizations(store);
+            checkIndependentOrganizations(store);
             checkCounts(store);
             var balances = new BalanceRepository(store);
             var definitions = new NpcDefinitionRepository(store);
