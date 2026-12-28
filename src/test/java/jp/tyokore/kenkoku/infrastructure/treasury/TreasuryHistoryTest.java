@@ -47,4 +47,29 @@ class TreasuryHistoryTest {
             assertEquals(18_000, TreasuryHistory.recent(connection, "2", boundary + 1).getFirst().timestamp());
         }
     }
+
+    @Test void purgeAccessDeletesRowsOlderThan180Days() throws Exception {
+        try (var connection = DriverManager.getConnection("jdbc:sqlite::memory:")) {
+            TreasurySchema.create(connection);
+            long boundary = 1_700_000_000_000L;
+            long now = boundary + java.time.Duration.ofDays(180).toMillis();
+            try (var insert = connection.prepareStatement(
+                    "INSERT INTO treasury_history_access VALUES (?, 'viewer', '1', ?, 0)")) {
+                for (long time : new long[]{boundary - 1, boundary, boundary + 1}) {
+                    insert.setString(1, UUID.randomUUID().toString());
+                    insert.setLong(2, time);
+                    insert.executeUpdate();
+                }
+            }
+            assertEquals(1, TreasuryHistory.purgeAccess(connection, now));
+            try (var query = connection.createStatement();
+                    var rows = query.executeQuery("SELECT viewed_at FROM treasury_history_access ORDER BY viewed_at")) {
+                assertTrue(rows.next());
+                assertEquals(boundary, rows.getLong(1));
+                assertTrue(rows.next());
+                assertEquals(boundary + 1, rows.getLong(1));
+                assertFalse(rows.next());
+            }
+        }
+    }
 }
