@@ -53,7 +53,7 @@ class BalanceAdminCommandTest {
             assertEquals(90, repo.get(UUID.fromString(id)));
             command.onCommand(sender, null, "kbalance", new String[]{"get", id});
             verify(sender).sendMessage("§a=== 残高 ===");
-            verify(sender).sendMessage("§7" + id + ": §a90 円");
+            verify(sender).sendMessage("§7名前不明: §a90 円");
             store.close();
             command.onCommand(sender, null, "kbalance", new String[]{"set", id, "1"});
             verify(sender).sendMessage("§c残高の保存・取得に失敗しました。");

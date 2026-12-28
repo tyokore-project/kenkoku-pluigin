@@ -14,7 +14,11 @@ import jp.tyokore.kenkoku.presentation.command.PlayerTargets;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.command.Command;
-import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.TabExecutor;
+import java.util.List;
+import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
+import jp.tyokore.kenkoku.presentation.command.ScopeNames;
+import jp.tyokore.kenkoku.infrastructure.organization.CasteRepository.Target;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -29,7 +33,7 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
-public final class GuestMenu implements Listener, CommandExecutor {
+public final class GuestMenu implements Listener, TabExecutor {
     private record Request(Player sender, Invite invite, Inventory menu, Runnable openCountry) {}
     private final Map<UUID, Request> requests = new HashMap<>();
     private final JavaPlugin plugin;
@@ -63,16 +67,17 @@ public final class GuestMenu implements Listener, CommandExecutor {
             int country = nationals.countryOf(sender.getUniqueId()).orElseThrow(
                     () -> new IllegalArgumentException("国民だけが招待できます。"));
             if (pending(guest) != null) throw new IllegalArgumentException("相手は招待に回答中です。");
-            var menu = plugin.getServer().createInventory(null, 9, Component.text("国ID " + country + " のゲスト招待"));
+            String name = guests.countryName(country);
+            var menu = plugin.getServer().createInventory(null, 9, Component.text(name + " のゲスト招待"));
             menu.setItem(2, button(Material.LIME_WOOL, "承認（建築・破壊を24時間許可）"));
             menu.setItem(6, button(Material.RED_WOOL, "拒否"));
             var invite = guests.invite(country, guest.getUniqueId(), sender.getUniqueId());
             var request = new Request(sender, invite, menu, null);
             requests.put(guest.getUniqueId(), request);
-            guest.sendMessage(sender.getName() + " さんから国ID " + country + " のゲスト招待です。");
+            guest.sendMessage(sender.getName() + " さんから " + name + " のゲスト招待です。");
             guest.sendMessage("見逃した場合は「招待状」を右クリックまたはタップして再表示できます。");
             if (canPrompt(guest)) guest.openInventory(menu);
-            sender.sendMessage("取り消しは /kguest revoke " + country + " " + guest.getName());
+            sender.sendMessage("取り消しは /kguest revoke " + (ScopeNames.legacy(name) ? "国:" + name : name) + " " + guest.getName());
         } catch (IllegalArgumentException e) {
             sender.sendMessage(e.getMessage());
         } catch (SQLException e) {
@@ -182,7 +187,7 @@ public final class GuestMenu implements Listener, CommandExecutor {
                         inventory.setItem(i, item);
                         throw e;
                     }
-                    guest.sendMessage("国ID " + invite.country() + " の領土で24時間建築・破壊できます。");
+                    guest.sendMessage("招待された国の領土で24時間建築・破壊できます。");
                     sender.sendMessage("ゲスト招待が承認されました。");
                     return;
                 }
@@ -206,10 +211,11 @@ public final class GuestMenu implements Listener, CommandExecutor {
             sender.sendMessage("ゲーム内で実行してください。");
             return true;
         }
-        if (args.length != 3 || !"revoke".equalsIgnoreCase(args[0])) return false;
+        if (args.length < 3 || !"revoke".equalsIgnoreCase(args[0])) return false;
         try {
-            int country = Integer.parseInt(args[1]);
-            UUID guest = PlayerTargets.uuid(sender, args[2]);
+            String input = ScopeNames.join(args, 1, args.length - 1);
+            int country = Integer.parseInt(ScopeNames.resolve(countries(guests.revocable(actor.getUniqueId())), input).id());
+            UUID guest = PlayerTargets.uuid(sender, args[args.length - 1]);
             guests.revoke(country, guest, actor.getUniqueId());
             var r = requests.get(guest);
             if (r != null && r.invite().country() == country) {
@@ -219,12 +225,44 @@ public final class GuestMenu implements Listener, CommandExecutor {
             }
             sender.sendMessage("ゲスト招待または資格を解除しました。");
         } catch (NumberFormatException e) {
-            sender.sendMessage("国IDには整数を指定してください。");
+            sender.sendMessage("国名を確認してください。");
         } catch (IllegalArgumentException e) {
             sender.sendMessage(e.getMessage());
         } catch (SQLException e) {
             failure(sender, e);
         }
         return true;
+    }
+
+    private static List<Target> countries(List<GuestRepository.Revocable> entries) {
+        return ScopeNames.labels(entries.stream().map(e -> new Target(String.valueOf(e.country()), e.name(), true))
+                .distinct().toList());
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        if (!(sender instanceof Player actor) || args.length == 0) return List.of();
+        if (args.length == 1) return CommandCompletions.filter(List.of("revoke"), args[0]);
+        if (!args[0].equalsIgnoreCase("revoke")) return List.of();
+        try {
+            var entries = guests.revocable(actor.getUniqueId());
+            var countries = countries(entries);
+            var names = new java.util.ArrayList<>(ScopeNames.complete(countries, args, 1));
+            if (args.length > 2) {
+                String input = ScopeNames.join(args, 1, args.length - 1);
+                for (var country : countries) {
+                    if (!country.name().equalsIgnoreCase(input) && !country.id().equals(input)) continue;
+                    var ids = entries.stream().filter(e -> country.id().equals(Integer.toString(e.country())))
+                            .map(GuestRepository.Revocable::guest).collect(java.util.stream.Collectors.toSet());
+                    var online = plugin.getServer().getOnlinePlayers().stream()
+                            .filter(p -> ids.contains(p.getUniqueId())).toList();
+                    names.addAll(CommandCompletions.filter(CommandCompletions.visibleNames(sender, online), args[args.length - 1]));
+                }
+            }
+            return names;
+        } catch (SQLException e) {
+            plugin.getLogger().log(Level.WARNING, "Cannot list revocable guests", e);
+            return List.of();
+        }
     }
 }

@@ -6,6 +6,8 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
+import jp.tyokore.kenkoku.presentation.command.ScopeNames;
+import jp.tyokore.kenkoku.presentation.command.PlayerTargets;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import jp.tyokore.kenkoku.domain.currency.AmountValidator;
@@ -41,16 +43,25 @@ public final class TreasuryCommand implements TabExecutor {
         }
         if (args.length < 2 || !ACTIONS.contains(args[0])) return false;
         boolean transfer = args[0].equals("deposit") || args[0].equals("withdraw");
-        if (args.length != (transfer ? 3 : 2)) return false;
+        if (args.length < (transfer ? 3 : 2)) return false;
         UUID actor = player.getUniqueId();
-        String org = args[1];
+        String input = ScopeNames.join(args, 1, args.length - (transfer ? 1 : 0));
         try {
+            var visible = memberships.targets(actor);
+            boolean investigate = args[0].equals("history") && player.hasPermission("kenkoku.treasury.investigate");
+            if (investigate && !ScopeNames.legacy(input)
+                    && visible.stream().noneMatch(t -> t.name().equalsIgnoreCase(input))) {
+                var others = memberships.namedForInvestigation(input);
+                if (!others.isEmpty()) visible = others;
+            }
+            var target = ScopeNames.resolve(ScopeNames.labels(visible), input);
+            String org = target.id();
             switch (args[0]) {
-                case "balance" -> player.sendMessage("§6国庫 " + org + " の残高は " + treasury.balance(actor, org) + " G です。");
+                case "balance" -> player.sendMessage("§6国庫 " + target.name() + " の残高は " + treasury.balance(actor, org) + " G です。");
                 case "deposit", "withdraw" -> {
                     long amount;
                     try {
-                        amount = AmountValidator.parse(args[2]);
+                        amount = AmountValidator.parse(args[args.length - 1]);
                         if (amount == 0) throw new IllegalArgumentException();
                     } catch (IllegalArgumentException invalid) {
                         player.sendMessage("§c金額は1〜" + Long.MAX_VALUE + "の整数で指定してください。");
@@ -58,23 +69,23 @@ public final class TreasuryCommand implements TabExecutor {
                     }
                     boolean deposit = args[0].equals("deposit");
                     long balance = treasury.transfer(actor, org, amount, deposit ? Action.DEPOSIT : Action.WITHDRAW);
-                    player.sendMessage("§a国庫 " + org + (deposit ? " に " : " から ") + amount
+                    player.sendMessage("§a国庫 " + target.name() + (deposit ? " に " : " から ") + amount
                             + (deposit ? " G 入金" : " G 出金") + "しました。国庫残高は " + balance + " G です。");
                 }
                 case "history" -> {
-                    var entries = player.hasPermission("kenkoku.treasury.investigate")
+                    var entries = investigate
                             ? treasury.investigate(actor, org) : treasury.history(actor, org);
                     if (entries.isEmpty()) player.sendMessage("§7国庫の入出金履歴はありません。");
-                    else player.sendMessage("§6国庫 " + org + " の直近" + entries.size() + "件（日本時間）");
+                    else player.sendMessage("§6国庫 " + target.name() + " の履歴（直近10件まで・日本時間）");
                     for (var entry : entries) {
                         String direction = switch (entry.action()) {
                             case DEPOSIT -> " 入金 ";
                             case CLAIM -> " 領土取得費 ";
                             default -> " 出金 ";
                         };
-                        player.sendMessage("§7" + TIME.format(Instant.ofEpochMilli(entry.timestamp()))
+                        player.sendMessage("§7- " + TIME.format(Instant.ofEpochMilli(entry.timestamp()))
                                 + direction
-                                + entry.amount() + " " + entry.currency() + " " + entry.actor());
+                                + entry.amount() + " " + entry.currency() + " " + PlayerTargets.displayName(entry.actor()));
                     }
                 }
             }
@@ -94,9 +105,11 @@ public final class TreasuryCommand implements TabExecutor {
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) return List.of();
         if (args.length == 1) return CommandCompletions.filter(ACTIONS, args[0]);
-        if (args.length == 2 && ACTIONS.contains(args[0])) {
+        if (args.length >= 2 && ACTIONS.contains(args[0])) {
             try {
-                return CommandCompletions.filter(memberships.scopes(player.getUniqueId()), args[1]);
+                var targets = ScopeNames.labels(memberships.targets(player.getUniqueId()));
+                if (args[0].equals("withdraw")) targets = targets.stream().filter(t -> t.manager()).toList();
+                return ScopeNames.complete(targets, args, 1);
             } catch (SQLException failure) {
                 logger.log(Level.WARNING, "Cannot load treasury memberships", failure);
             }

@@ -45,6 +45,7 @@ class GuestMenuTest {
         when(bag.getItemInMainHand()).thenReturn(ticket);
         when(guest.getUniqueId()).thenReturn(request.guest());
         when(sender.getUniqueId()).thenReturn(request.inviter());
+        when(repo.countryName(7)).thenReturn("New Town");
         when(nationals.countryOf(request.inviter())).thenReturn(OptionalInt.of(7));
         when(repo.invite(7, request.guest(), request.inviter())).thenReturn(request);
         when(repo.isPending(request)).thenReturn(true, true, false);
@@ -80,5 +81,19 @@ class GuestMenuTest {
             verify(repo, never()).accept(any());
             verify(bag, never()).setItem(anyInt(), any());
         }
+    }
+
+    @org.junit.jupiter.api.Test void completesOnlyRevocableCountryAndResolvesMultipleWords() throws Exception {
+        var repo = mock(GuestRepository.class);
+        var actor = mock(Player.class);
+        var id = UUID.randomUUID();
+        var target = UUID.randomUUID();
+        when(actor.getUniqueId()).thenReturn(id);
+        when(repo.revocable(id)).thenReturn(java.util.List.of(new GuestRepository.Revocable(7, "New Town", target)));
+        var menu = new GuestMenu(mock(JavaPlugin.class), repo, mock(NationalityRepository.class));
+        assertEquals(java.util.List.of("revoke"), menu.onTabComplete(actor, null, "", new String[]{"re"}));
+        assertEquals(java.util.List.of("Town"), menu.onTabComplete(actor, null, "", new String[]{"revoke", "New", "T"}));
+        assertTrue(menu.onCommand(actor, null, "", new String[]{"revoke", "New", "Town", target.toString()}));
+        verify(repo).revoke(7, target, id);
     }
 }
