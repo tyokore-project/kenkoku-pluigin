@@ -45,13 +45,18 @@ public final class SystemItems {
             new Definition(Material.BOOK, "国管理の帳簿", List.of("右クリック / タップで国を管理"));
     private static final Definition DEFAULT_TRADE_TICKET =
             new Definition(Material.WANDERING_TRADER_SPAWN_EGG, "取引チケット", List.of());
-
+    private static final Definition DEFAULT_TERRITORY_CLAIM =
+            new Definition(Material.OAK_SIGN, "領土管理証", List.of("右クリック / タップで取得・放棄"));
+    private static final Definition DEFAULT_GUEST_INVITATION =
+            new Definition(Material.COMPASS, "ゲスト招待券", List.of("プレイヤーを右クリック / タップして招待"));
     private static Definition wallet = DEFAULT_WALLET;
     private static Definition banknote = DEFAULT_BANKNOTE;
     private static Definition spawnEgg = DEFAULT_SPAWN_EGG;
     private static Definition invitation = DEFAULT_INVITATION;
     private static Definition countryManagement = DEFAULT_COUNTRY_MANAGEMENT;
     private static Definition tradeTicket = DEFAULT_TRADE_TICKET;
+    private static Definition territoryClaim = DEFAULT_TERRITORY_CLAIM;
+    private static Definition guestInvitation = DEFAULT_GUEST_INVITATION;
 
     private SystemItems() {}
 
@@ -64,8 +69,12 @@ public final class SystemItems {
         Definition countryManagementDefinition = read(directory.resolve("country_management.conf"),
                 DEFAULT_COUNTRY_MANAGEMENT);
         Definition tradeTicketDefinition = read(directory.resolve("trade_ticket.conf"), DEFAULT_TRADE_TICKET);
+        Definition territoryClaimDefinition = read(directory.resolve("territory_claim.conf"), DEFAULT_TERRITORY_CLAIM);
+        Definition guestInvitationDefinition = read(directory.resolve("guest_invitation.conf"), DEFAULT_GUEST_INVITATION);
         wallet = walletDefinition;
         banknote = banknoteDefinition;
+        territoryClaim = territoryClaimDefinition;
+        guestInvitation = guestInvitationDefinition;
         spawnEgg = spawnEggDefinition;
         invitation = invitationDefinition;
         countryManagement = countryManagementDefinition;
@@ -109,6 +118,14 @@ public final class SystemItems {
         return tradeTicket;
     }
 
+    public static Definition territoryClaim() {
+        return territoryClaim;
+    }
+
+    public static Definition guestInvitation() {
+        return guestInvitation;
+    }
+
     /** Restores the defaults. Tests call this because the holder is static. */
     static void reset() {
         wallet = DEFAULT_WALLET;
@@ -117,6 +134,8 @@ public final class SystemItems {
         invitation = DEFAULT_INVITATION;
         countryManagement = DEFAULT_COUNTRY_MANAGEMENT;
         tradeTicket = DEFAULT_TRADE_TICKET;
+        territoryClaim = DEFAULT_TERRITORY_CLAIM;
+        guestInvitation = DEFAULT_GUEST_INVITATION;
     }
 
     private static String render(String text, Map<String, String> values) {

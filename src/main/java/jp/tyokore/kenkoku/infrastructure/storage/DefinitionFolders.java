@@ -27,7 +27,9 @@ public final class DefinitionFolders {
             new Template("items/system-items", "npc_spawn_egg.conf"),
             new Template("items/system-items", "country_invitation.conf"),
             new Template("items/system-items", "country_management.conf"),
-            new Template("items/system-items", "trade_ticket.conf"));
+            new Template("items/system-items", "trade_ticket.conf"),
+            new Template("items/system-items", "territory_claim.conf"),
+            new Template("items/system-items", "guest_invitation.conf"));
 
     private DefinitionFolders() {}
 
