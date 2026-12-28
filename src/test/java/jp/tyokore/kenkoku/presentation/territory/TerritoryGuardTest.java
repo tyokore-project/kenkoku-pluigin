@@ -6,6 +6,8 @@ import java.util.UUID;
 import java.util.logging.Logger;
 import jp.tyokore.kenkoku.infrastructure.territory.Territories;
 import jp.tyokore.kenkoku.infrastructure.territory.Territories.Plot;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Location;
 import org.bukkit.NamespacedKey;
 import org.bukkit.World;
@@ -72,7 +74,7 @@ class TerritoryGuardTest {
         verify(event).setCancelled(true);
     }
 
-    @Test void sendsTitleOnCrossingOnlyAndNeverBlocksPassage() throws Exception {
+    @Test void showsCountryAsSubtitleAndNeverBlocksPassage() throws Exception {
         var event = mock(PlayerTeleportEvent.class);
         when(event.getPlayer()).thenReturn(player);
         when(event.getFrom()).thenReturn(new Location(world, 0, 64, 0));
@@ -80,7 +82,17 @@ class TerritoryGuardTest {
         when(lands.owner(plot)).thenReturn(Optional.of(new Territories.Owner(1, "国"))).thenThrow(new SQLException());
         guard.onPlayerTeleport(event);
         guard.onPlayerMove(event);
-        verify(player).showTitle(any(net.kyori.adventure.title.Title.class));
+        verify(player).showTitle(Title.title(Component.empty(), Component.text("国")));
         verify(event, never()).setCancelled(true);
+    }
+
+    @Test void showsUnclaimedLandAsSubtitleOnExit() throws Exception {
+        var event = mock(PlayerMoveEvent.class);
+        when(event.getPlayer()).thenReturn(player);
+        when(event.getFrom()).thenReturn(new Location(world, -1, 64, 0));
+        when(event.getTo()).thenReturn(new Location(world, 0, 64, 0));
+        when(lands.owner(plot)).thenReturn(Optional.of(new Territories.Owner(1, "国")));
+        guard.onPlayerMove(event);
+        verify(player).showTitle(Title.title(Component.empty(), Component.text("未取得地")));
     }
 }
