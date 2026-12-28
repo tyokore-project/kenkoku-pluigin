@@ -40,10 +40,21 @@ class TreasuryTransactionTest {
             assertEquals(100, balances.get(actor));
             assertEquals(0, treasury.balance(actor, org));
             treasury.transfer(actor, org, 20, DEPOSIT);
+            assertEquals(1, treasury.investigate(actor, org).size());
             new OrganizationRepository(target);
             var copied = new BalanceRepository(target);
             assertTrue(DatabaseMigrator.copy(upgraded, target).skippedTables().isEmpty());
             var migrated = new TreasuryRepository(target);
+            target.execute(connection -> {
+                try (var sql = connection.createStatement();
+                        var rows = sql.executeQuery("SELECT viewer_uuid, org_id FROM treasury_history_access")) {
+                    assertTrue(rows.next());
+                    assertEquals(actor.toString(), rows.getString(1));
+                    assertEquals(org, rows.getString(2));
+                    assertFalse(rows.next());
+                }
+                return null;
+            });
             assertEquals(80, copied.get(actor));
             assertEquals(20, migrated.balance(actor, org));
             assertEquals(treasury.history(actor, org), migrated.history(actor, org));
@@ -76,6 +87,26 @@ class TreasuryTransactionTest {
             assertThrows(SQLException.class, () -> treasury.transfer(actor, id, 10, WITHDRAW));
             assertEquals(0, balances.get(actor));
             assertEquals(Long.MAX_VALUE, treasury.balance(actor, id));
+            assertEquals(1, treasury.history(actor, id).size());
+        }
+    }
+
+    @Test void failedAuditDoesNotReturnHistoryOrChangeBalances() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            String id = setup(store);
+            var treasury = new TreasuryRepository(store);
+            treasury.transfer(actor, id, 10, DEPOSIT);
+            store.execute(connection -> {
+                try (var sql = connection.createStatement()) {
+                    sql.executeUpdate("""
+                        CREATE TRIGGER reject_audit BEFORE INSERT ON treasury_history_access
+                        BEGIN SELECT RAISE(ABORT, 'audit unavailable'); END
+                        """);
+                }
+                return null;
+            });
+            assertThrows(SQLException.class, () -> treasury.investigate(UUID.randomUUID(), id));
+            assertEquals(10, treasury.balance(actor, id));
             assertEquals(1, treasury.history(actor, id).size());
         }
     }

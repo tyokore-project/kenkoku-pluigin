@@ -90,6 +90,29 @@ class ExternalDatabaseTest {
         assertThrows(IllegalArgumentException.class, () -> treasury.transfer(member, id, 1, WITHDRAW));
         assertThrows(IllegalArgumentException.class, () -> treasury.transfer(member, id, 31, DEPOSIT));
         assertThrows(IllegalArgumentException.class, () -> treasury.transfer(host, id, 71, WITHDRAW));
+        UUID investigator = UUID.randomUUID();
+        assertThrows(IllegalArgumentException.class, () -> treasury.history(investigator, id));
+        assertEquals(treasury.history(member, id), treasury.investigate(investigator, "0" + id));
+        assertTrue(treasury.investigate(investigator, org.toString()).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> treasury.balance(investigator, id));
+        assertThrows(IllegalArgumentException.class, () -> treasury.transfer(investigator, id, 1, WITHDRAW));
+        store.execute(connection -> {
+            try (var query = connection.prepareStatement(
+                    "SELECT org_id, viewed_at, entry_count FROM treasury_history_access WHERE viewer_uuid = ? ORDER BY entry_count")) {
+                query.setString(1, investigator.toString());
+                try (var rows = query.executeQuery()) {
+                    assertTrue(rows.next());
+                    assertEquals(org.toString(), rows.getString(1));
+                    assertEquals(0, rows.getInt(3));
+                    assertTrue(rows.next());
+                    assertEquals(id, rows.getString(1));
+                    assertTrue(rows.getLong(2) > 0);
+                    assertEquals(1, rows.getInt(3));
+                    assertFalse(rows.next());
+                }
+            }
+            return null;
+        });
         var entry = treasury.history(member, id).getFirst();
         assertEquals(member, entry.actor());
         assertEquals(70, entry.amount());

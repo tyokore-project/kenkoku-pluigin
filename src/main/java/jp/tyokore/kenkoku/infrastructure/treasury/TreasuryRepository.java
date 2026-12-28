@@ -30,6 +30,26 @@ public final class TreasuryRepository implements Treasury {
         return store.transaction(connection -> TreasuryHistory.purge(connection, now));
     }
 
+    @Override
+    public List<Entry> investigate(UUID actor, String org) throws SQLException {
+        String id = TreasuryAccess.canonicalId(org);
+        return store.transaction(connection -> {
+            var entries = TreasuryHistory.recent(connection, id);
+            try (var audit = connection.prepareStatement("""
+                    INSERT INTO treasury_history_access (access_id, viewer_uuid, org_id, viewed_at, entry_count)
+                    VALUES (?, ?, ?, ?, ?)
+                    """)) {
+                audit.setString(1, UUID.randomUUID().toString());
+                audit.setString(2, actor.toString());
+                audit.setString(3, id);
+                audit.setLong(4, System.currentTimeMillis());
+                audit.setInt(5, entries.size());
+                if (audit.executeUpdate() != 1) throw new SQLException("Treasury access audit failed");
+            }
+            return entries;
+        });
+    }
+
     private long read(Connection connection, String id) throws SQLException {
         try (var query = connection.prepareStatement(
                 "SELECT amount FROM treasury_balances WHERE org_id = ? AND currency = 'G'" + store.dialect().forUpdate())) {

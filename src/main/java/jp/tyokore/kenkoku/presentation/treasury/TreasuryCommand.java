@@ -62,7 +62,8 @@ public final class TreasuryCommand implements TabExecutor {
                             + (deposit ? " G 入金" : " G 出金") + "しました。国庫残高は " + balance + " G です。");
                 }
                 case "history" -> {
-                    var entries = treasury.history(actor, org);
+                    var entries = player.hasPermission("kenkoku.treasury.investigate")
+                            ? treasury.investigate(actor, org) : treasury.history(actor, org);
                     if (entries.isEmpty()) player.sendMessage("§7国庫の入出金履歴はありません。");
                     else player.sendMessage("§6国庫 " + org + " の直近" + entries.size() + "件（日本時間）");
                     for (var entry : entries) {

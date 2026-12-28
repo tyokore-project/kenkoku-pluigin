@@ -9,10 +9,7 @@ import jp.tyokore.kenkoku.infrastructure.treasury.Treasury.Action;
 final class TreasuryAccess {
     private TreasuryAccess() {}
 
-    // The caller owns the transaction. Lock the organization before the actor's membership.
-    static String require(Connection connection, SqlDialect dialect, UUID actor, String org, Action action)
-            throws SQLException {
-        String lock = dialect.forUpdate();
+    static String canonicalId(String org) {
         if (org != null && org.length() == 36) {
             String id;
             try {
@@ -21,6 +18,24 @@ final class TreasuryAccess {
                 throw new IllegalArgumentException("組織UUIDが不正です。");
             }
             if (!id.equalsIgnoreCase(org)) throw new IllegalArgumentException("組織UUIDが不正です。");
+            return id;
+        }
+        int country;
+        try {
+            country = Integer.parseInt(org);
+            if (country <= 0) throw new NumberFormatException();
+        } catch (NumberFormatException invalid) {
+            throw new IllegalArgumentException("国IDまたは独立組織のUUIDを指定してください。");
+        }
+        return Integer.toString(country);
+    }
+
+    // The caller owns the transaction. Lock the organization before the actor's membership.
+    static String require(Connection connection, SqlDialect dialect, UUID actor, String org, Action action)
+            throws SQLException {
+        String lock = dialect.forUpdate();
+        String id = canonicalId(org);
+        if (id.length() == 36) {
             requireRow(connection, "SELECT 1 FROM independent_organizations WHERE org_id = ?" + lock, id);
             try (var stmt = connection.prepareStatement(
                     "SELECT is_host FROM independent_roster r WHERE org_id = ? AND player_uuid = ?"
@@ -35,13 +50,7 @@ final class TreasuryAccess {
             }
             return id;
         }
-        int country;
-        try {
-            country = Integer.parseInt(org);
-            if (country <= 0) throw new NumberFormatException();
-        } catch (NumberFormatException invalid) {
-            throw new IllegalArgumentException("国IDまたは独立組織のUUIDを指定してください。");
-        }
+        int country = Integer.parseInt(id);
         requireRow(connection, "SELECT 1 FROM countries WHERE id = ? AND deleted = 0" + lock, country);
         requireRow(connection, "SELECT 1 FROM nationalities WHERE country_id = ? AND player_uuid = ?" + lock,
                 country, actor.toString());
@@ -49,7 +58,7 @@ final class TreasuryAccess {
             requireRow(connection, "SELECT 1 FROM country_kings WHERE country_id = ? AND player_uuid = ?" + lock,
                     country, actor.toString());
         }
-        return Integer.toString(country);
+        return id;
     }
 
     private static void requireRow(Connection connection, String sql, Object... args) throws SQLException {
