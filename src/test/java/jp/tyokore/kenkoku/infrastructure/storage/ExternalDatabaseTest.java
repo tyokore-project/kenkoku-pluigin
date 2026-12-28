@@ -106,6 +106,22 @@ class ExternalDatabaseTest {
         assertEquals(70, treasury.transfer(host, org.toString(), 70, DEPOSIT));
         assertThrows(IllegalArgumentException.class, () -> orgs.disband(org, host, true));
         assertEquals(0, treasury.transfer(host, org.toString(), 70, WITHDRAW));
+        orgs.change(org, host, Change.ADD, member);
+        assertEquals(2, treasury.history(member, org.toString()).size());
+        orgs.change(org, member, Change.LEAVE, member);
+        assertThrows(IllegalArgumentException.class, () -> treasury.history(member, org.toString()));
+        store.execute(connection -> {
+            try (var sql = connection.prepareStatement(
+                    "UPDATE treasury_history SET occurred_at = 1 WHERE org_id = ? AND direction = 'DEPOSIT'")) {
+                sql.setString(1, org.toString());
+                assertEquals(1, sql.executeUpdate());
+            }
+            return null;
+        });
+        assertEquals(1, treasury.history(host, org.toString()).size());
+        assertEquals(1, treasury.purgeExpiredHistory(System.currentTimeMillis()));
+        assertEquals(0, treasury.purgeExpiredHistory(System.currentTimeMillis()));
+        assertEquals(2, treasury.history(host, id).size());
         orgs.disband(org, host, true);
         countries.deleteReleasingMembers(country, 2);
         assertThrows(IllegalArgumentException.class, () -> treasury.balance(host, id));

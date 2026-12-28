@@ -26,6 +26,10 @@ public final class TreasuryRepository implements Treasury {
                 TreasuryAccess.require(connection, store.dialect(), actor, org, Action.HISTORY)));
     }
 
+    public int purgeExpiredHistory(long now) throws SQLException {
+        return store.transaction(connection -> TreasuryHistory.purge(connection, now));
+    }
+
     private long read(Connection connection, String id) throws SQLException {
         try (var query = connection.prepareStatement(
                 "SELECT amount FROM treasury_balances WHERE org_id = ? AND currency = 'G'" + store.dialect().forUpdate())) {

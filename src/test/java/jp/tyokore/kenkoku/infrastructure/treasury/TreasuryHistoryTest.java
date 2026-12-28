@@ -22,10 +22,11 @@ class TreasuryHistoryTest {
                     stmt.executeUpdate();
                 }
             }
-            var result = TreasuryHistory.recent(connection, "1");
+            long now = 20_000L;
+            var result = TreasuryHistory.recent(connection, "1", now);
             assertEquals(10, result.size());
-            assertEquals(2, TreasuryHistory.recent(connection, "2").size());
-            assertTrue(TreasuryHistory.recent(connection, "3").isEmpty());
+            assertEquals(2, TreasuryHistory.recent(connection, "2", now).size());
+            assertTrue(TreasuryHistory.recent(connection, "3", now).isEmpty());
             assertEquals(actor, result.getFirst().actor());
             assertEquals(Treasury.Action.DEPOSIT, result.getFirst().action());
             assertEquals(Treasury.Action.WITHDRAW, result.getLast().action());
@@ -37,6 +38,13 @@ class TreasuryHistoryTest {
             assertEquals("G", result.get(9).currency());
             assertEquals(6000, result.get(9).timestamp());
             assertEquals(600, result.get(9).amount());
+
+            long boundary = java.time.Duration.ofDays(90).toMillis() + 17_000;
+            assertEquals(2, TreasuryHistory.recent(connection, "2", boundary).size());
+            assertEquals(1, TreasuryHistory.recent(connection, "2", boundary + 1).size());
+            assertEquals(16, TreasuryHistory.purge(connection, boundary));
+            assertEquals(1, TreasuryHistory.purge(connection, boundary + 1));
+            assertEquals(18_000, TreasuryHistory.recent(connection, "2", boundary + 1).getFirst().timestamp());
         }
     }
 }

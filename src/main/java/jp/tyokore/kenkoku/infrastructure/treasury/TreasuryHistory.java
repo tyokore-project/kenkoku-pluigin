@@ -12,17 +12,24 @@ import java.util.UUID;
 final class TreasuryHistory {
     private TreasuryHistory() {}
 
-    /** Returns the latest 10 treasury history entries for the given org. */
+    private static final long RETENTION_MILLIS = java.time.Duration.ofDays(90).toMillis();
+
     static List<Treasury.Entry> recent(Connection connection, String org) throws SQLException {
+        return recent(connection, org, System.currentTimeMillis());
+    }
+
+    static List<Treasury.Entry> recent(Connection connection, String org, long now) throws SQLException {
+        long cutoff = now - RETENTION_MILLIS;
         List<Treasury.Entry> result = new ArrayList<>();
         String sql = "SELECT org_id, currency, actor_uuid, occurred_at, amount, direction "
                 + "FROM treasury_history "
-                + "WHERE org_id = ? AND currency = 'G' "
+                + "WHERE org_id = ? AND currency = 'G' AND occurred_at >= ? "
                 + "ORDER BY occurred_at DESC, event_id DESC "
                 + "LIMIT 10";
 
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setString(1, org);
+            stmt.setLong(2, cutoff);
             try (ResultSet rs = stmt.executeQuery()) {
                 while (rs.next()) {
                     String orgId = rs.getString("org_id");
@@ -41,5 +48,16 @@ final class TreasuryHistory {
             }
         }
         return result;
+    }
+
+    /** Physically deletes older rows across orgs where occurred_at is before the 90*24h cutoff from now. */
+    static int purge(Connection connection, long now) throws SQLException {
+        long cutoff = now - RETENTION_MILLIS;
+        String sql = "DELETE FROM treasury_history WHERE occurred_at < ?";
+
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setLong(1, cutoff);
+            return stmt.executeUpdate();
+        }
     }
 }
