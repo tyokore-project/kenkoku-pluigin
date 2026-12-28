@@ -59,6 +59,22 @@ public final class GuestRepository {
         });
     }
 
+    public boolean isPending(Invite invite) throws SQLException {
+        return store.execute(connection -> {
+            try (var sql = connection.prepareStatement("""
+                    SELECT 1 FROM territory_guests WHERE country_id = ? AND guest_uuid = ?
+                    AND invitation_id = ? AND expires_at = 0
+                    """)) {
+                sql.setInt(1, invite.country());
+                sql.setString(2, invite.guest().toString());
+                sql.setString(3, invite.token().toString());
+                try (var rows = sql.executeQuery()) {
+                    return rows.next();
+                }
+            }
+        });
+    }
+
     public void accept(Invite invite) throws SQLException {
         store.transaction(connection -> {
             check(connection, invite);

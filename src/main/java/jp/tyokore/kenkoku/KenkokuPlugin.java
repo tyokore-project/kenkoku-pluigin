@@ -298,8 +298,6 @@ public class KenkokuPlugin extends JavaPlugin {
             }
             getServer().getPluginManager().registerEvents(
                     new CountryManagementListener(guiSettings, skriptAvailable), this);
-            getServer().getPluginManager().registerEvents(
-                    new CountryInvitationListener(guiSettings, skriptAvailable), this);
             var kupdateCommand = new KUpdateCommand(npcRefresh, npcReload,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
@@ -334,6 +332,7 @@ public class KenkokuPlugin extends JavaPlugin {
             var manager = getServer().getPluginManager();
             manager.registerEvents(new TerritoryGuard(land, getLogger()), this);
             manager.registerEvents(guestMenu, this);
+            manager.registerEvents(new CountryInvitationListener(guiSettings, skriptAvailable, guestMenu::reopen), this);
             String cost = getConfig().getString("territory.claim-price", "10000");
             if (cost.matches("[1-9][0-9]*") && new java.math.BigInteger(cost).bitLength() <= 63) {
                 manager.registerEvents(new TerritoryMenu(this, land, Long.parseLong(cost)), this);

@@ -17,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiPredicate;
 import static org.mockito.Mockito.*;
 
 class CountryInvitationListenerTest {
@@ -80,6 +82,57 @@ class CountryInvitationListenerTest {
 
         verify(player, never()).performCommand(anyString());
         verify(event, never()).setCancelled(anyBoolean());
+    }
+
+    @Test void reopeningGuestPreventsDirectSkriptUntilRunnableIsInvoked() {
+        var event = interact(invitationItem());
+        AtomicReference<Runnable> reopen = new AtomicReference<>();
+        @SuppressWarnings("unchecked")
+        BiPredicate<Player, Runnable> reopenGuest = mock(BiPredicate.class);
+        when(reopenGuest.test(eq(player), any(Runnable.class))).thenAnswer(invocation -> {
+            reopen.set(invocation.getArgument(1));
+            return true;
+        });
+
+        new CountryInvitationListener(settings(NpcGuiType.NORMAL), true, reopenGuest).onInteract(event);
+
+        verify(event).setCancelled(true);
+        verify(reopenGuest).test(player, reopen.get());
+        verify(player, never()).performCommand(anyString());
+
+        reopen.get().run();
+
+        verify(player).performCommand("kenkoku-country approvals");
+    }
+
+    @Test void callbackRunnableHonorsOriginalAndSkriptChecks() {
+        AtomicReference<Runnable> reopen = new AtomicReference<>();
+        @SuppressWarnings("unchecked")
+        BiPredicate<Player, Runnable> reopenGuest = mock(BiPredicate.class);
+        when(reopenGuest.test(eq(player), any(Runnable.class))).thenAnswer(invocation -> {
+            reopen.set(invocation.getArgument(1));
+            return true;
+        });
+
+        new CountryInvitationListener(settings(NpcGuiType.ORIGINAL), true, reopenGuest)
+                .onInteract(interact(invitationItem()));
+        reopen.get().run();
+
+        verify(player, never()).performCommand(anyString());
+        verify(player).sendMessage(any(Component.class));
+    }
+
+    @Test void falseFromCallbackOpensCountryDirectly() {
+        @SuppressWarnings("unchecked")
+        BiPredicate<Player, Runnable> reopenGuest = mock(BiPredicate.class);
+        when(reopenGuest.test(eq(player), any(Runnable.class))).thenReturn(false);
+        var event = interact(invitationItem());
+
+        new CountryInvitationListener(settings(NpcGuiType.NORMAL), true, reopenGuest).onInteract(event);
+
+        verify(event).setCancelled(true);
+        verify(reopenGuest).test(eq(player), any(Runnable.class));
+        verify(player).performCommand("kenkoku-country approvals");
     }
 
     private static NpcGuiSettings settings(NpcGuiType type) {

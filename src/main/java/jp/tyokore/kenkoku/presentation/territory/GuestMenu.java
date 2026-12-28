@@ -20,7 +20,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -30,7 +30,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class GuestMenu implements Listener, CommandExecutor {
-    private record Request(Player sender, Invite invite, Inventory menu) {}
+    private record Request(Player sender, Invite invite, Inventory menu, Runnable openCountry) {}
     private final Map<UUID, Request> requests = new HashMap<>();
     private final JavaPlugin plugin;
     private final GuestRepository guests;
@@ -62,21 +62,26 @@ public final class GuestMenu implements Listener, CommandExecutor {
         try {
             int country = nationals.countryOf(sender.getUniqueId()).orElseThrow(
                     () -> new IllegalArgumentException("国民だけが招待できます。"));
-            if (requests.containsKey(guest.getUniqueId())) throw new IllegalArgumentException("相手は招待に回答中です。");
+            if (pending(guest) != null) throw new IllegalArgumentException("相手は招待に回答中です。");
             var menu = plugin.getServer().createInventory(null, 9, Component.text("国ID " + country + " のゲスト招待"));
             menu.setItem(2, button(Material.LIME_WOOL, "承認（建築・破壊を24時間許可）"));
             menu.setItem(6, button(Material.RED_WOOL, "拒否"));
             var invite = guests.invite(country, guest.getUniqueId(), sender.getUniqueId());
-            var request = new Request(sender, invite, menu);
+            var request = new Request(sender, invite, menu, null);
             requests.put(guest.getUniqueId(), request);
             guest.sendMessage(sender.getName() + " さんから国ID " + country + " のゲスト招待です。");
-            if (guest.openInventory(menu) == null) cancel(request);
-            else sender.sendMessage("取り消しは /kguest revoke " + country + " " + guest.getName());
+            guest.sendMessage("見逃した場合は「招待状」を右クリックまたはタップして再表示できます。");
+            if (canPrompt(guest)) guest.openInventory(menu);
+            sender.sendMessage("取り消しは /kguest revoke " + country + " " + guest.getName());
         } catch (IllegalArgumentException e) {
             sender.sendMessage(e.getMessage());
         } catch (SQLException e) {
             failure(sender, e);
         }
+    }
+
+    static boolean canPrompt(Player guest) {
+        return guest.getOpenInventory().getType() == InventoryType.CRAFTING;
     }
 
     private void cancel(Request request) {
@@ -97,15 +102,33 @@ public final class GuestMenu implements Listener, CommandExecutor {
                     guest.sendMessage("招待者が退出しました。再招待が必要です。");
                     if (guest.getOpenInventory().getTopInventory().equals(r.menu())) guest.closeInventory();
                 }
-                if (requests.containsValue(r)) cancel(r);
+                cancel(r);
             }
         }
     }
 
-    @EventHandler
-    public void close(InventoryCloseEvent event) {
-        var r = requests.get(event.getPlayer().getUniqueId());
-        if (r != null && r.menu().equals(event.getInventory())) cancel(r);
+    private Request pending(Player guest) throws SQLException {
+        var r = requests.get(guest.getUniqueId());
+        if (r == null || guests.isPending(r.invite())) return r;
+        requests.remove(guest.getUniqueId());
+        guest.sendMessage("ゲスト招待は無効になりました。再招待が必要です。");
+        return null;
+    }
+
+    // Closing a screen is not a refusal. Only the explicit decline button cancels it.
+    public boolean reopen(Player guest, Runnable openCountry) {
+        try {
+            var r = pending(guest);
+            if (r == null) return false;
+            r.menu().setItem(4, button(Material.PAPER, "入国招待を見る"));
+            requests.put(guest.getUniqueId(), new Request(r.sender(), r.invite(), r.menu(), openCountry));
+            guest.sendMessage(r.sender().getName() + " さんからのゲスト招待です。");
+            if (guest.openInventory(r.menu()) == null) guest.sendMessage("画面を閉じてから招待状を使ってください。");
+            return true;
+        } catch (SQLException e) {
+            failure(guest, e);
+            return false;
+        }
     }
 
     @EventHandler
@@ -121,9 +144,14 @@ public final class GuestMenu implements Listener, CommandExecutor {
         if (r == null || !r.menu().equals(event.getInventory())) return;
         event.setCancelled(true);
         int slot = event.getRawSlot();
-        if (slot != 2 && slot != 6) return;
+        if (slot != 2 && slot != 6 && !(slot == 4 && r.openCountry() != null)) return;
         plugin.getServer().getScheduler().runTask(plugin, () -> {
             if (requests.get(guest.getUniqueId()) != r || !guest.getOpenInventory().getTopInventory().equals(r.menu())) return;
+            if (slot == 4) {
+                guest.closeInventory();
+                r.openCountry().run();
+                return;
+            }
             requests.remove(guest.getUniqueId());
             guest.closeInventory();
             if (slot == 6) cancel(r);
