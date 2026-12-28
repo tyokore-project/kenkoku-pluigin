@@ -13,6 +13,7 @@ final class TreasuryHistory {
     private TreasuryHistory() {}
 
     private static final long RETENTION_MILLIS = java.time.Duration.ofDays(90).toMillis();
+    private static final long ACCESS_RETENTION_MILLIS = java.time.Duration.ofDays(180).toMillis();
 
     static List<Treasury.Entry> recent(Connection connection, String org) throws SQLException {
         return recent(connection, org, System.currentTimeMillis());
@@ -57,6 +58,13 @@ final class TreasuryHistory {
 
         try (PreparedStatement stmt = connection.prepareStatement(sql)) {
             stmt.setLong(1, cutoff);
+            return stmt.executeUpdate();
+        }
+    }
+
+    static int purgeAccess(Connection connection, long now) throws SQLException {
+        try (var stmt = connection.prepareStatement("DELETE FROM treasury_history_access WHERE viewed_at < ?")) {
+            stmt.setLong(1, now - ACCESS_RETENTION_MILLIS);
             return stmt.executeUpdate();
         }
     }

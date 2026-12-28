@@ -27,7 +27,8 @@ public final class TreasuryRepository implements Treasury {
     }
 
     public int purgeExpiredHistory(long now) throws SQLException {
-        return store.transaction(connection -> TreasuryHistory.purge(connection, now));
+        return store.transaction(connection -> TreasuryHistory.purge(connection, now)
+                + TreasuryHistory.purgeAccess(connection, now));
     }
 
     @Override

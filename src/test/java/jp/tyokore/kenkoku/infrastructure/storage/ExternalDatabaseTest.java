@@ -133,7 +133,18 @@ class ExternalDatabaseTest {
         assertEquals(2, treasury.history(member, org.toString()).size());
         orgs.change(org, member, Change.LEAVE, member);
         assertThrows(IllegalArgumentException.class, () -> treasury.history(member, org.toString()));
+        long now = System.currentTimeMillis();
+        long cutoff = now - java.time.Duration.ofDays(180).toMillis();
         store.execute(connection -> {
+            try (var sql = connection.prepareStatement("""
+                    UPDATE treasury_history_access SET viewed_at = CASE WHEN entry_count = 0 THEN ? ELSE ? END
+                    WHERE viewer_uuid = ?
+                    """)) {
+                sql.setLong(1, cutoff - 1);
+                sql.setLong(2, cutoff);
+                sql.setString(3, investigator.toString());
+                assertEquals(2, sql.executeUpdate());
+            }
             try (var sql = connection.prepareStatement(
                     "UPDATE treasury_history SET occurred_at = 1 WHERE org_id = ? AND direction = 'DEPOSIT'")) {
                 sql.setString(1, org.toString());
@@ -142,8 +153,9 @@ class ExternalDatabaseTest {
             return null;
         });
         assertEquals(1, treasury.history(host, org.toString()).size());
-        assertEquals(1, treasury.purgeExpiredHistory(System.currentTimeMillis()));
-        assertEquals(0, treasury.purgeExpiredHistory(System.currentTimeMillis()));
+        assertEquals(2, treasury.purgeExpiredHistory(now));
+        assertEquals(0, treasury.purgeExpiredHistory(now));
+        assertEquals(1, treasury.purgeExpiredHistory(now + 1));
         assertEquals(2, treasury.history(host, id).size());
         orgs.disband(org, host, true);
         countries.deleteReleasingMembers(country, 2);
