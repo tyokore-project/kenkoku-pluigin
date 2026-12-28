@@ -52,7 +52,7 @@ class TerritoryMenuTest {
         }
     }
 
-    @Test void guestConsumesOnlyOnApproval() throws Exception {
+    @Test void guestReturnsReservedTicketOnlyOnKnownFailure() throws Exception {
         var guests = mock(GuestRepository.class);
         var menu = new GuestMenu(plugin, guests, null);
         var guest = mock(Player.class);
@@ -61,6 +61,8 @@ class TerritoryMenuTest {
         when(bag.getSize()).thenReturn(1);
         when(bag.getItem(0)).thenReturn(item);
         when(item.getAmount()).thenReturn(2);
+        var remaining = mock(ItemStack.class);
+        when(item.clone()).thenReturn(remaining);
         try (var ids = mockStatic(ItemIdentity.class)) {
             menu.approve(guest, player, invite);
             verify(guests).cancel(invite);
@@ -68,10 +70,34 @@ class TerritoryMenuTest {
             ids.when(() -> ItemIdentity.get(item)).thenReturn("guest_invitation");
             doThrow(new IllegalArgumentException("無効")).doNothing().when(guests).accept(invite);
             menu.approve(guest, player, invite);
-            verify(item, never()).setAmount(anyInt());
+            var order = inOrder(bag, guests);
+            order.verify(bag).setItem(0, remaining);
+            order.verify(guests).accept(invite);
+            order.verify(bag).setItem(0, item);
             menu.approve(guest, player, invite);
-            verify(item).setAmount(1);
+            verify(remaining, times(2)).setAmount(1);
             verify(bag).setItem(0, item);
+        }
+    }
+
+    @Test void uncertainApprovalHoldsTicketWithoutRetryOrCancellation() throws Exception {
+        var guests = mock(GuestRepository.class);
+        var guest = mock(Player.class);
+        var invite = new GuestRepository.Invite(2, UUID.randomUUID(), actor, UUID.randomUUID());
+        when(guest.getUniqueId()).thenReturn(invite.guest());
+        when(bag.getSize()).thenReturn(1);
+        when(bag.getItem(0)).thenReturn(item);
+        when(item.getAmount()).thenReturn(1);
+        doThrow(jp.tyokore.kenkoku.infrastructure.storage.JdbcStore.UncertainTransactionException.class)
+                .when(guests).accept(invite);
+        try (var ids = mockStatic(ItemIdentity.class)) {
+            ids.when(() -> ItemIdentity.get(item)).thenReturn("guest_invitation");
+            new GuestMenu(plugin, guests, null).approve(guest, player, invite);
+            verify(bag).setItem(0, null);
+            verify(bag, never()).setItem(0, item);
+            verify(guests).accept(invite);
+            verifyNoMoreInteractions(guests);
+            verify(plugin.getLogger()).severe(contains(invite.token().toString()));
         }
     }
 }

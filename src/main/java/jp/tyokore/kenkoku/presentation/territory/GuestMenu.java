@@ -139,18 +139,26 @@ public final class GuestMenu implements Listener, CommandExecutor {
                 for (int i = 0; i < inventory.getSize(); i++) {
                     var item = inventory.getItem(i);
                     if (!"guest_invitation".equals(ItemIdentity.get(item)) || item.getAmount() < 1) continue;
-                    guests.accept(invite);
-                    item.setAmount(item.getAmount() - 1);
-                    inventory.setItem(i, item.getAmount() == 0 ? null : item);
+                    var remaining = item.getAmount() == 1 ? null : item.clone();
+                    if (remaining != null) remaining.setAmount(item.getAmount() - 1);
+                    inventory.setItem(i, remaining);
+                    try {
+                        guests.accept(invite);
+                    } catch (UncertainTransactionException e) {
+                        plugin.getLogger().severe("Guest ticket held for reconciliation: " + invite.token());
+                        sender.sendMessage("招待券の処理を運営に確認してください。招待ID " + invite.token());
+                        failure(guest, e);
+                        return;
+                    } catch (SQLException | RuntimeException e) {
+                        inventory.setItem(i, item);
+                        throw e;
+                    }
                     guest.sendMessage("国ID " + invite.country() + " の領土で24時間建築・破壊できます。");
                     sender.sendMessage("ゲスト招待が承認されました。");
                     return;
                 }
             }
             throw new IllegalArgumentException("招待者または招待アイテムを確認できません。");
-        } catch (UncertainTransactionException e) {
-            failure(guest, e);
-            return;
         } catch (SQLException e) {
             failure(guest, e);
         } catch (IllegalArgumentException e) {
