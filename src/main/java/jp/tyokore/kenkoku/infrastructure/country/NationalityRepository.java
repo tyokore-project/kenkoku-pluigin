@@ -111,6 +111,7 @@ public final class NationalityRepository {
                     statement.executeUpdate();
                 }
             }
+            jp.tyokore.kenkoku.infrastructure.territory.GuestRepository.cancelPending(connection, player);
             try (var statement = connection.prepareStatement("DELETE FROM nationalities WHERE player_uuid = ?")) {
                 statement.setString(1, player.toString());
                 statement.executeUpdate();

@@ -41,6 +41,7 @@ final class TreasuryHistory {
                     String direction = rs.getString("direction");
                     Action action = switch (direction) {
                         case "DEPOSIT" -> Action.DEPOSIT;
+                        case "CLAIM" -> Action.CLAIM;
                         case "WITHDRAW" -> Action.WITHDRAW;
                         default -> throw new SQLException("Unknown treasury direction");
                     };
