@@ -110,7 +110,8 @@ public final class GuestMenu implements Listener, CommandExecutor {
     private Request pending(Player guest) throws SQLException {
         var r = requests.get(guest.getUniqueId());
         if (r == null || guests.isPending(r.invite())) return r;
-        requests.remove(guest.getUniqueId());
+        if (r.menu().equals(guest.getOpenInventory().getTopInventory())) guest.closeInventory();
+        requests.remove(guest.getUniqueId(), r);
         guest.sendMessage("ゲスト招待は無効になりました。再招待が必要です。");
         return null;
     }
