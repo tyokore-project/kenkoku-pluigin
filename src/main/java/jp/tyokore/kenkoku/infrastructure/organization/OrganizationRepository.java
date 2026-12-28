@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.infrastructure.organization;
 
+import jp.tyokore.kenkoku.infrastructure.treasury.TreasurySchema;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -17,6 +18,7 @@ public final class OrganizationRepository {
     public OrganizationRepository(JdbcStore store) throws SQLException {
         this.store = store;
         store.execute(connection -> {
+            TreasurySchema.create(connection);
             try (var statement = connection.createStatement()) {
                 statement.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS independent_organizations (
@@ -110,6 +112,7 @@ public final class OrganizationRepository {
                     }
                 }
             }
+            TreasurySchema.requireEmpty(connection, id.toString());
             if (!confirmed) return name;
             try (var retire = connection.prepareStatement("INSERT INTO independent_retirements (org_id) VALUES (?)");
                     var leave = connection.prepareStatement("DELETE FROM independent_roster WHERE org_id = ? AND player_uuid = ?")) {
