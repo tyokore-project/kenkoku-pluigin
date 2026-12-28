@@ -75,6 +75,9 @@ commands:
     permission: kenkoku.role.admin
 
 permissions:
+  kenkoku.treasury.investigate:
+    description: Read treasury history across organizations with mandatory access logging
+    default: false
   kenkoku.balance.admin:
     description: Inspect and correct player balances
     default: op
