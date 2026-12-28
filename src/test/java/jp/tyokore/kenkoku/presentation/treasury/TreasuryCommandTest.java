@@ -1,0 +1,83 @@
+package jp.tyokore.kenkoku.presentation.treasury;
+
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.bukkit.entity.Player;
+import org.bukkit.command.CommandSender;
+import jp.tyokore.kenkoku.infrastructure.treasury.Treasury;
+import jp.tyokore.kenkoku.infrastructure.treasury.Treasury.Entry;
+import jp.tyokore.kenkoku.infrastructure.treasury.Treasury.Action;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
+import java.util.logging.Logger;
+import jp.tyokore.kenkoku.infrastructure.organization.CasteRepository;
+import jp.tyokore.kenkoku.infrastructure.storage.JdbcStore;
+
+class TreasuryCommandTest {
+    private final Treasury treasury = mock(Treasury.class);
+    private final CasteRepository memberships = mock(CasteRepository.class);
+    private final TreasuryCommand command = new TreasuryCommand(treasury, memberships, mock(Logger.class));
+    private final Player player = mock(Player.class);
+    private final UUID actor = UUID.randomUUID();
+
+    @BeforeEach void setUp() {
+        when(player.getUniqueId()).thenReturn(actor);
+    }
+
+    private boolean run(String... args) {
+        return command.onCommand(player, null, "treasury", args);
+    }
+
+    @Test void rejectsConsoleInvalidArgumentsAndInvalidAmountsBeforeTransfer() {
+        assertTrue(command.onCommand(mock(CommandSender.class), null, "treasury", new String[]{"balance", "1"}));
+        assertFalse(run("balance"));
+        assertFalse(run("history", "1", "extra"));
+        assertFalse(run("withdraw", "1"));
+        assertFalse(run("invalid", "1"));
+        for (String amount : List.of("0", "-1", "1.5", "+1", "9223372036854775808")) {
+            assertTrue(run("deposit", "1", amount));
+            assertTrue(run("withdraw", "1", amount));
+        }
+        verifyNoInteractions(treasury);
+    }
+
+    @Test void showsBalanceAndSuccessfulTransfersInG() throws Exception {
+        when(treasury.balance(actor, "1")).thenReturn(100L);
+        when(treasury.transfer(actor, "1", 100, Action.DEPOSIT)).thenReturn(200L);
+        when(treasury.transfer(actor, "1", 50, Action.WITHDRAW)).thenReturn(150L);
+        assertTrue(run("balance", "1"));
+        assertTrue(run("deposit", "1", "100"));
+        assertTrue(run("withdraw", "1", "50"));
+        verify(player).sendMessage(contains("100 G です"));
+        verify(player).sendMessage(contains("国庫残高は 200 G"));
+        verify(player).sendMessage(contains("国庫残高は 150 G"));
+    }
+
+    @Test void historyShowsOperatorDirectionAmountAndJapanTime() throws Exception {
+        String id = UUID.randomUUID().toString();
+        when(treasury.history(actor, id)).thenReturn(List.of(new Entry(id, "G", actor, 0, 5, Action.WITHDRAW)));
+        assertTrue(run("history", id));
+        verify(player).sendMessage(contains("1970/01/01 09:00:00 出金 5 G " + actor));
+        assertTrue(run("history", "1"));
+        verify(player).sendMessage(contains("履歴はありません"));
+    }
+
+    @Test void reportsDenialAndNeverRetriesAnUncertainTransfer() throws Exception {
+        when(treasury.balance(actor, "1")).thenThrow(new IllegalArgumentException("権限がありません。"));
+        assertTrue(run("balance", "1"));
+        verify(player).sendMessage("§c権限がありません。");
+        when(treasury.transfer(actor, "1", 5, Action.DEPOSIT)).thenThrow(JdbcStore.UncertainTransactionException.class);
+        assertTrue(run("deposit", "1", "5"));
+        verify(treasury, times(1)).transfer(actor, "1", 5, Action.DEPOSIT);
+        verify(player).sendMessage(contains("再実行せず"));
+    }
+
+    @Test void completesActionsAndOnlyThePlayersMemberships() throws Exception {
+        when(memberships.scopes(actor)).thenReturn(List.of("1", "22"));
+        assertEquals(List.of("deposit"), command.onTabComplete(player, null, "treasury", new String[]{"dep"}));
+        assertEquals(List.of("22"), command.onTabComplete(player, null, "treasury", new String[]{"history", "2"}));
+        assertTrue(command.onTabComplete(mock(CommandSender.class), null, "treasury", new String[]{""}).isEmpty());
+    }
+}

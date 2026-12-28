@@ -38,6 +38,7 @@ class PluginLifecycleTest {
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kembed");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kcountry");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("korg");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("treasury");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("knationality");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("ptlist");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("krecovery");
@@ -58,7 +59,7 @@ class PluginLifecycleTest {
         verify(plugin.getCommand("krole")).setExecutor(any(jp.tyokore.kenkoku.presentation.role.RoleAdminCommand.class));
         verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.presentation.role.RolePermissionApplier.class), eq(plugin));
         for (String name : java.util.List.of("ptp", "pts", "kbalance", "npcspawn", "npcupdate", "kupdate",
-                "kitem", "kembed", "kcountry", "korg", "knationality", "ptlist",
+                "kitem", "kembed", "kcountry", "korg", "treasury", "knationality", "ptlist",
                 "krecovery", "krole")) {
             verify(plugin.getCommand(name)).setTabCompleter(any(org.bukkit.command.TabCompleter.class));
         }
