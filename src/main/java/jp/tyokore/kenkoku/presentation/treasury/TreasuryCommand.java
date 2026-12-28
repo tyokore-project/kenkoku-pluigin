@@ -49,12 +49,25 @@ public final class TreasuryCommand implements TabExecutor {
         try {
             var visible = memberships.targets(actor);
             boolean investigate = args[0].equals("history") && player.hasPermission("kenkoku.treasury.investigate");
-            if (investigate && !ScopeNames.legacy(input)
-                    && visible.stream().noneMatch(t -> t.name().equalsIgnoreCase(input))) {
-                var others = memberships.namedForInvestigation(input);
-                if (!others.isEmpty()) visible = others;
+            var options = ScopeNames.labels(visible);
+            if (investigate && !ScopeNames.legacy(input)) {
+                String name = input.replaceFirst("^(国|組織):", "");
+                var matches = memberships.namedForInvestigation(name);
+                if (input.startsWith("組織:") && name.matches(".*#[0-9a-fA-F]{8}")) {
+                    var candidates = new java.util.LinkedHashSet<>(matches);
+                    candidates.addAll(memberships.namedForInvestigation(name.substring(0, name.length() - 9)));
+                    matches = List.copyOf(candidates);
+                }
+                if (!matches.isEmpty()) {
+                    options = ScopeNames.labels(matches);
+                    if (options.stream().noneMatch(t -> t.name().equalsIgnoreCase(input))) {
+                        player.sendMessage("§e対象を選び直してください。");
+                        for (var option : options) player.sendMessage("§7- /treasury history " + option.name());
+                        return true;
+                    }
+                }
             }
-            var target = ScopeNames.resolve(ScopeNames.labels(visible), input);
+            var target = ScopeNames.resolve(options, input);
             String org = target.id();
             switch (args[0]) {
                 case "balance" -> player.sendMessage("§6国庫 " + target.name() + " の残高は " + treasury.balance(actor, org) + " G です。");

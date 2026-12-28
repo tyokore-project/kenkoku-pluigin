@@ -77,7 +77,7 @@ public final class GuestMenu implements Listener, TabExecutor {
             guest.sendMessage(sender.getName() + " さんから " + name + " のゲスト招待です。");
             guest.sendMessage("見逃した場合は「招待状」を右クリックまたはタップして再表示できます。");
             if (canPrompt(guest)) guest.openInventory(menu);
-            sender.sendMessage("取り消しは /kguest revoke " + (ScopeNames.legacy(name) ? "国:" + name : name) + " " + guest.getName());
+            sender.sendMessage("取り消しは /kguest revoke " + ScopeNames.labels(List.of(new Target(String.valueOf(country), name, true))).getFirst().name() + " " + guest.getName());
         } catch (IllegalArgumentException e) {
             sender.sendMessage(e.getMessage());
         } catch (SQLException e) {

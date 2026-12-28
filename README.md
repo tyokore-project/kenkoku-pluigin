@@ -66,21 +66,9 @@ sh build.sh clean
 
 | コマンド | 動作 |
 |---|---|
-| `/treasury balance 青空国`・`/treasury deposit 青空国 100`・`/treasury withdraw 青空国 50`・`/treasury history 青空国` | 所属国・組織の残高、入出金と直近10件。出金は国王・ホストのみ | 所属者（所属外の履歴調査は `kenkoku.treasury.investigate`） |
-| `/korg list [ページ]`・`/korg caste 青空国 list [ページ]` | 所属組織やカーストを表示。空白を含む名前も補完できます。同名や数字の名前は補完の区別表記を使います | 所属者 |
-| `/kguest revoke 青空国 Alex` | 有効なゲスト招待を取り消します | 招待者または国王 |
 | `/kbalance get <プレイヤー>` | 残高を表示します。 |
-| `/treasury balance 青空国`・`/treasury deposit 青空国 100`・`/treasury withdraw 青空国 50`・`/treasury history 青空国` | 所属国・組織の残高、入出金と直近10件。出金は国王・ホストのみ | 所属者（所属外の履歴調査は `kenkoku.treasury.investigate`） |
-| `/korg list [ページ]`・`/korg caste 青空国 list [ページ]` | 所属組織やカーストを表示。空白を含む名前も補完できます。同名や数字の名前は補完の区別表記を使います | 所属者 |
-| `/kguest revoke 青空国 Alex` | 有効なゲスト招待を取り消します | 招待者または国王 |
 | `/kbalance set <プレイヤー> <金額>` | 残高を指定額へ補正します。 |
-| `/treasury balance 青空国`・`/treasury deposit 青空国 100`・`/treasury withdraw 青空国 50`・`/treasury history 青空国` | 所属国・組織の残高、入出金と直近10件。出金は国王・ホストのみ | 所属者（所属外の履歴調査は `kenkoku.treasury.investigate`） |
-| `/korg list [ページ]`・`/korg caste 青空国 list [ページ]` | 所属組織やカーストを表示。空白を含む名前も補完できます。同名や数字の名前は補完の区別表記を使います | 所属者 |
-| `/kguest revoke 青空国 Alex` | 有効なゲスト招待を取り消します | 招待者または国王 |
 | `/kbalance add <プレイヤー> <金額>` | 指定額を加算します。 |
-| `/treasury balance 青空国`・`/treasury deposit 青空国 100`・`/treasury withdraw 青空国 50`・`/treasury history 青空国` | 所属国・組織の残高、入出金と直近10件。出金は国王・ホストのみ | 所属者（所属外の履歴調査は `kenkoku.treasury.investigate`） |
-| `/korg list [ページ]`・`/korg caste 青空国 list [ページ]` | 所属組織やカーストを表示。空白を含む名前も補完できます。同名や数字の名前は補完の区別表記を使います | 所属者 |
-| `/kguest revoke 青空国 Alex` | 有効なゲスト招待を取り消します | 招待者または国王 |
 | `/kbalance take <プレイヤー> <金額>` | 指定額を減算します。 |
 
 金額は0から `9223372036854775807` までの整数です。負値・小数・範囲外を拒否します。残高不足や加算後の上限超過では更新しません。SQLiteの保存失敗はコマンド失敗として通知します。

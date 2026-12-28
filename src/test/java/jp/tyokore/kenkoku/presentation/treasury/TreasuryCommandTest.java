@@ -78,6 +78,20 @@ class TreasuryCommandTest {
         verify(player).sendMessage(contains("再実行せず"));
     }
 
+    @Test void investigatorMustDisambiguateEvenWhenOneTargetIsLocal() throws Exception {
+        when(player.hasPermission("kenkoku.treasury.investigate")).thenReturn(true);
+        var country = new CasteRepository.Target("7", "青空", true);
+        var group = new CasteRepository.Target(UUID.randomUUID().toString(), "青空", false);
+        when(memberships.targets(actor)).thenReturn(List.of(country));
+        when(memberships.namedForInvestigation("青空")).thenReturn(List.of(country, group));
+        run("history", "青空");
+        verify(treasury, never()).investigate(any(), any());
+        run("history", "国:青空");
+        verify(treasury).investigate(actor, "7");
+        run("history", "組織:青空#" + group.id().substring(0, 8));
+        verify(treasury).investigate(actor, group.id());
+    }
+
     @Test void investigationRequiresDedicatedPermissionAndNeverFallsBackOnAuditFailure() throws Exception {
         when(player.isOp()).thenReturn(true);
         assertTrue(run("history", "1"));
