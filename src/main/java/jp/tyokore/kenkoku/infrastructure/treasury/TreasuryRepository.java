@@ -75,26 +75,46 @@ public final class TreasuryRepository implements Treasury {
                 throw new IllegalArgumentException(deposit ? "個人残高が不足しています。" : "個人残高の上限を超えます。");
             }
             long after = deposit ? before + amount : before - amount;
-            try (var update = connection.prepareStatement(
-                    "INSERT INTO treasury_balances (org_id, currency, amount) VALUES (?, 'G', ?)"
-                            + store.dialect().upsert("org_id, currency", "amount = excluded.amount"))) {
-                update.setString(1, id);
-                update.setLong(2, after);
-                if (update.executeUpdate() < 1) throw new SQLException("Treasury update failed");
-            }
-            try (var insert = connection.prepareStatement("""
-                    INSERT INTO treasury_history (org_id, currency, actor_uuid, occurred_at, amount, direction, event_id)
-                    VALUES (?, 'G', ?, ?, ?, ?, ?)
-                    """)) {
-                insert.setString(1, id);
-                insert.setString(2, actor.toString());
-                insert.setLong(3, System.currentTimeMillis());
-                insert.setLong(4, amount);
-                insert.setString(5, action.name());
-                insert.setString(6, UUID.randomUUID().toString());
-                if (insert.executeUpdate() != 1) throw new SQLException("Treasury history insertion failed");
-            }
+            save(connection, id, actor, amount, action, after);
             return after;
         });
+    }
+
+    public void requireKing(Connection connection, UUID actor, int country) throws SQLException {
+        if (country <= 0) throw new IllegalArgumentException("国IDが不正です。");
+        TreasuryAccess.require(connection, store.dialect(), actor, Integer.toString(country), Action.WITHDRAW);
+    }
+
+    public long payForPlot(Connection connection, UUID actor, int country, long price) throws SQLException {
+        if (price <= 0) throw new IllegalArgumentException("取得費は正の整数で指定してください。");
+        requireKing(connection, actor, country);
+        String id = Integer.toString(country);
+        long balance = read(connection, id);
+        if (balance < price) throw new IllegalArgumentException("国庫の残高が不足しています。");
+        save(connection, id, actor, price, Action.CLAIM, balance - price);
+        return balance - price;
+    }
+
+    private void save(Connection connection, String id, UUID actor, long amount, Action action, long after)
+            throws SQLException {
+        try (var update = connection.prepareStatement(
+                "INSERT INTO treasury_balances (org_id, currency, amount) VALUES (?, 'G', ?)"
+                        + store.dialect().upsert("org_id, currency", "amount = excluded.amount"))) {
+            update.setString(1, id);
+            update.setLong(2, after);
+            if (update.executeUpdate() < 1) throw new SQLException("Treasury update failed");
+        }
+        try (var insert = connection.prepareStatement("""
+                INSERT INTO treasury_history (org_id, currency, actor_uuid, occurred_at, amount, direction, event_id)
+                VALUES (?, 'G', ?, ?, ?, ?, ?)
+                """)) {
+            insert.setString(1, id);
+            insert.setString(2, actor.toString());
+            insert.setLong(3, System.currentTimeMillis());
+            insert.setLong(4, amount);
+            insert.setString(5, action.name());
+            insert.setString(6, UUID.randomUUID().toString());
+            if (insert.executeUpdate() != 1) throw new SQLException("Treasury history insertion failed");
+        }
     }
 }

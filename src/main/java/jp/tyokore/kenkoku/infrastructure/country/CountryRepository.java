@@ -1,6 +1,7 @@
 package jp.tyokore.kenkoku.infrastructure.country;
 
 import jp.tyokore.kenkoku.infrastructure.treasury.TreasurySchema;
+import jp.tyokore.kenkoku.infrastructure.territory.TerritoryRepository;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -158,7 +159,7 @@ public final class CountryRepository {
         }
     }
 
-    private void requireEmptyCountry(Connection connection, int id) throws SQLException {
+    private void prepareDeletion(Connection connection, int id) throws SQLException {
         try (var statement = connection.prepareStatement(
                 "SELECT 1 FROM countries WHERE id = ? AND deleted = 0" + store.dialect().forUpdate())) {
             statement.setInt(1, id);
@@ -167,13 +168,14 @@ public final class CountryRepository {
             }
         }
         TreasurySchema.requireEmpty(connection, Integer.toString(id));
+        TerritoryRepository.releaseAll(connection, id);
     }
 
     /** Logical deletion: the row and its kings stay, but the country is no longer active. */
     public void delete(int id) throws SQLException {
         if (id <= 0) throw new IllegalArgumentException("Country ID must be positive");
         store.transaction(connection -> {
-            requireEmptyCountry(connection, id);
+            prepareDeletion(connection, id);
             try (var statement = connection.prepareStatement("UPDATE countries SET deleted = 1 WHERE id = ?")) {
                 statement.setInt(1, id);
                 statement.executeUpdate();
@@ -190,7 +192,7 @@ public final class CountryRepository {
     public List<UUID> deleteReleasingMembers(int id, long leftAt) throws SQLException {
         if (id <= 0) throw new IllegalArgumentException("Country ID must be positive");
         return store.transaction(connection -> {
-            requireEmptyCountry(connection, id);
+            prepareDeletion(connection, id);
             var members = new ArrayList<UUID>();
             try (var statement = connection.prepareStatement(
                     "SELECT player_uuid FROM nationalities WHERE country_id = ? ORDER BY player_uuid")) {
