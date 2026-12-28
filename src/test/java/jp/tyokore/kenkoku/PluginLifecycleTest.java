@@ -36,6 +36,7 @@ class PluginLifecycleTest {
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kupdate");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kitem");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kembed");
+        doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kguest");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("kcountry");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("korg");
         doReturn(mock(PluginCommand.class)).when(plugin).getCommand("treasury");

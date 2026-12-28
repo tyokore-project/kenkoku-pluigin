@@ -24,6 +24,8 @@ import java.util.logging.Level;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.Configuration;
 import org.bukkit.plugin.java.JavaPlugin;
+import jp.tyokore.kenkoku.infrastructure.territory.*;
+import jp.tyokore.kenkoku.presentation.territory.*;
 import jp.tyokore.kenkoku.presentation.point.PtpCommand;
 import jp.tyokore.kenkoku.presentation.currency.BalanceAdminCommand;
 import jp.tyokore.kenkoku.presentation.point.PtsCommand;
@@ -324,6 +326,20 @@ public class KenkokuPlugin extends JavaPlugin {
             krole.setExecutor(kroleCommand);
             krole.setTabCompleter(kroleCommand);
             migrateIfConfigured();
+            var land = new TerritoryRepository(store);
+            var guests = new GuestRepository(store);
+            guests.clearPending();
+            var guestMenu = new GuestMenu(this, guests, nationalityRepository);
+            Objects.requireNonNull(getCommand("kguest")).setExecutor(guestMenu);
+            var manager = getServer().getPluginManager();
+            manager.registerEvents(new TerritoryGuard(land, getLogger()), this);
+            manager.registerEvents(guestMenu, this);
+            String cost = getConfig().getString("territory.claim-price", "10000");
+            if (cost.matches("[1-9][0-9]*") && new java.math.BigInteger(cost).bitLength() <= 63) {
+                manager.registerEvents(new TerritoryMenu(this, land, Long.parseLong(cost)), this);
+            } else {
+                getLogger().severe("territory.claim-price が不正なため領土管理を停止しました。");
+            }
             treasuryRepository.purgeExpiredHistory(System.currentTimeMillis());
             getServer().getScheduler().runTaskTimer(this, () -> {
                 try {

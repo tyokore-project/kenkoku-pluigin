@@ -6,6 +6,8 @@ import java.util.List;
 import jp.tyokore.kenkoku.domain.item.ReservedItemIdentifiers;
 import jp.tyokore.kenkoku.infrastructure.country.CountryInvitationItem;
 import jp.tyokore.kenkoku.infrastructure.country.CountryManagementItem;
+import jp.tyokore.kenkoku.infrastructure.country.GuestInvitationItem;
+import jp.tyokore.kenkoku.infrastructure.country.TerritoryClaimItem;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
 import jp.tyokore.kenkoku.infrastructure.currency.WalletFactory;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
@@ -67,6 +69,16 @@ public final class KItemCommand implements CommandExecutor, TabCompleter {
                     if (args.length > 3) throw new IllegalArgumentException("country_management には値を指定できません。");
                     deliver(sender, PlayerTargets.online(sender, args[1]), "country_management",
                             CountryManagementItem.create());
+                }
+                case "territory_claim" -> {
+                    if (args.length > 3) throw new IllegalArgumentException("territory_claim には値を指定できません。");
+                    deliver(sender, PlayerTargets.online(sender, args[1]), "territory_claim",
+                            TerritoryClaimItem.create());
+                }
+                case "guest_invitation" -> {
+                    if (args.length > 3) throw new IllegalArgumentException("guest_invitation には値を指定できません。");
+                    deliver(sender, PlayerTargets.online(sender, args[1]), "guest_invitation",
+                            GuestInvitationItem.create());
                 }
                 case "trade_ticket" -> {
                     if (args.length > 3) throw new IllegalArgumentException("trade_ticket には値を指定できません。");
