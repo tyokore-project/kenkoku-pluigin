@@ -48,6 +48,9 @@ commands:
     usage: /kembed <acquire|pickup|cursor|move|use|consume|drop>[,...] [--consume|--keep] <command...> | /kembed clear
     permission: kenkoku.item.admin
 
+  treasury:
+    description: Manage the common currency treasury of your country or organization
+    usage: /treasury <balance|history> <国IDまたは組織UUID> | /treasury <deposit|withdraw> <国IDまたは組織UUID> <金額>
   korg:
     description: 独立組織の作成と所属管理
     usage: /korg create <組織名> | /korg list | /korg <add|promote> <組織ID> <オンラインプレイヤー> | /korg remove <組織ID> <オンラインプレイヤー|UUID> | /korg <leave|resign> <組織ID> | /korg disband <組織ID> [confirm] | /korg caste <国IDまたは組織UUID> <list|show [対象]|define 番号 名称|set 対象 番号|clear 対象>
