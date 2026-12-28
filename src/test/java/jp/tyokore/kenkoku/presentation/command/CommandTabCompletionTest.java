@@ -156,6 +156,7 @@ class CommandTabCompletionTest {
         when(sender.hasPermission(anyString())).thenReturn(true);
         assertEquals(List.of("egg", "place"),
                 command.onTabComplete(sender, null, "npcspawn", new String[] {""}));
+        assertTrue(command.onTabComplete(sender, null, "npcspawn", new String[]{"bad", ""}).isEmpty());
         assertEquals(List.of("3", "5"),
                 command.onTabComplete(sender, null, "npcspawn", new String[] {"egg", ""}));
         var noPerm = mock(Player.class);
@@ -176,9 +177,9 @@ class CommandTabCompletionTest {
 
     @Test void recoveryCompletesPendingTargets() throws Exception {
         var trades = mock(TradeRecovery.class);
-        when(trades.pending()).thenReturn(List.of(new TradeRecovery.Pending(ALICE_ID, 7, "PROCESSING")));
+        when(trades.pendingIds(ALICE_ID)).thenReturn(List.of(7));
         var notes = mock(BanknoteRecovery.class);
-        when(notes.all()).thenReturn(List.of(
+        when(notes.pending(ALICE_ID)).thenReturn(java.util.Optional.of(
                 new BanknoteRecovery.Pending(ALICE_ID, BanknoteRecovery.Kind.DEPOSIT, 100)));
         var command = new RecoveryAdminCommand(trades, notes, mock(Logger.class));
         assertEquals(List.of("list", "trade", "banknote"),
@@ -189,6 +190,10 @@ class CommandTabCompletionTest {
             bukkit.when(() -> Bukkit.getPlayerExact(ALICE_ID.toString())).thenReturn(alice);
             assertEquals(List.of("Alice", "@p", "@s"),
                     command.onTabComplete(permitted(), null, "krecovery", new String[] {"trade", ""}));
+            var hidden = mock(Player.class);
+            when(hidden.hasPermission(anyString())).thenReturn(true);
+            assertTrue(command.onTabComplete(hidden, null, "krecovery", new String[] {"trade", "Alice", ""}).isEmpty());
+            verify(trades, never()).pendingIds(ALICE_ID);
             assertEquals(List.of("7"),
                     command.onTabComplete(permitted(), null, "krecovery", new String[] {"trade", "Alice", ""}));
             assertEquals(List.of("7"),

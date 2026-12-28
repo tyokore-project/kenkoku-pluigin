@@ -3,7 +3,6 @@ package jp.tyokore.kenkoku.presentation.recovery;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -25,7 +24,7 @@ import org.bukkit.command.TabCompleter;
 public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter {
     public static final String PERMISSION = "kenkoku.recovery.admin";
 
-    private static final String USAGE = "使い方: /krecovery list"
+    private static final String USAGE = "使い方: /krecovery list [ページ]"
             + " | /krecovery trade <プレイヤー> <取引ID> [--reason 理由...]"
             + " | /krecovery banknote <プレイヤー> <DEPOSIT|WITHDRAWAL> <金額> [--reason 理由...]";
 
@@ -60,32 +59,18 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
 
     private List<String> tradeIds(CommandSender sender, String playerArg, String prefix) throws SQLException {
         UUID player = PlayerTargets.onlineUuid(sender, playerArg);
-        var ids = new ArrayList<String>();
-        for (var pending : trades.pending()) {
-            if (pending.player().equals(player)) ids.add(String.valueOf(pending.tradeId()));
-        }
-        return CommandCompletions.filter(ids, prefix);
+        return CommandCompletions.filter(trades.pendingIds(player).stream().map(String::valueOf).toList(), prefix);
     }
 
     private List<String> banknoteKinds(CommandSender sender, String playerArg, String prefix) throws SQLException {
         UUID player = PlayerTargets.onlineUuid(sender, playerArg);
-        var kinds = new LinkedHashSet<String>();
-        for (var pending : notes.all()) {
-            if (pending.player().equals(player)) kinds.add(pending.kind().name());
-        }
-        return CommandCompletions.filter(kinds, prefix);
+        return CommandCompletions.filter(notes.pending(player).stream().map(n -> n.kind().name()).toList(), prefix);
     }
 
     private List<String> banknoteValues(CommandSender sender, String playerArg, String kindArg, String prefix) throws SQLException {
         UUID player = PlayerTargets.onlineUuid(sender, playerArg);
-        var kind = BanknoteRecovery.Kind.valueOf(kindArg);
-        var values = new ArrayList<String>();
-        for (var pending : notes.all()) {
-            if (pending.player().equals(player) && pending.kind() == kind) {
-                values.add(String.valueOf(pending.value()));
-            }
-        }
-        return CommandCompletions.filter(values, prefix);
+        return CommandCompletions.filter(notes.pending(player).stream().filter(n -> n.kind().name().equals(kindArg))
+                .map(n -> String.valueOf(n.value())).toList(), prefix);
     }
 
     @Override
@@ -148,7 +133,7 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
                     + " §7金額: §e" + pending.value());
         }
         rows.sort(String::compareTo);
-        jp.tyokore.kenkoku.presentation.command.CommandList.page(sender, "取引・紙幣の復旧待ち", rows, page, "/krecovery list");
+        jp.tyokore.kenkoku.presentation.command.CommandList.page(sender, "取引・紙幣の復旧待ち", rows, page, "/krecovery list [ページ]");
     }
 
     private static String reason(String[] args, int start) {

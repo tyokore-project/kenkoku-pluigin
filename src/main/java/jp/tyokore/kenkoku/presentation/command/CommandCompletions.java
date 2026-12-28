@@ -26,7 +26,9 @@ public final class CommandCompletions {
     public static List<String> words(Collection<String> names, String[] args, int start) {
         String input = String.join(" ", java.util.Arrays.copyOfRange(args, start, args.length));
         int offset = input.length() - args[args.length - 1].length();
-        return filter(names, input).stream().map(name -> name.substring(offset)).distinct().toList();
+        var result = new ArrayList<>(filter(names, input));
+        if (offset == 0 && !input.isEmpty() && !input.startsWith("「")) result.addAll(filter(names, "「" + input));
+        return result.stream().map(name -> name.substring(offset)).distinct().toList();
     }
 
     public static List<String> players(Collection<String> names, String prefix) {

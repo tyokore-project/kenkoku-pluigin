@@ -33,7 +33,7 @@ public final class NpcSpawnCommand implements CommandExecutor, TabCompleter {
         try {
             return switch (args.length) {
                 case 1 -> CommandCompletions.filter(List.of("egg", "place"), args[0]);
-                case 2 -> definitions == null ? List.of() : npcIds(args[1]);
+                case 2 -> definitions == null || !List.of("egg", "place").contains(args[0]) ? List.of() : npcIds(args[1]);
                 default -> List.of();
             };
         } catch (SQLException e) {

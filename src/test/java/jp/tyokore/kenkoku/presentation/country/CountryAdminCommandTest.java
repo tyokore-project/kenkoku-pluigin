@@ -132,6 +132,24 @@ class CountryAdminCommandTest {
         verify(sender, times(2)).sendMessage(contains("New Town"));
     }
 
+    @Test void renameSeparatorInsideCountryCannotRenameAnotherCountry() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(1, "A"),
+                new CountryRepository.CountryName(2, "A -- B")));
+        command.onCommand(sender, null, "kcountry", new String[]{"rename", "A", "--", "B", "C"});
+        verify(countries, never()).save(any());
+        when(countries.find(2)).thenReturn(java.util.Optional.of(new Country(2, "A -- B", List.of())));
+        command.onCommand(sender, null, "kcountry", new String[]{"rename", "「A", "--", "B」", "C"});
+        verify(countries).save(new Country(2, "C", List.of()));
+    }
+
+    @Test void exactNameWinsButUnknownCaseIsAmbiguous() throws Exception {
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(1, "East"),
+                new CountryRepository.CountryName(2, "east")));
+        assertEquals(2, CountryAdminCommand.country(countries, "east").id());
+        assertThrows(IllegalArgumentException.class, () -> CountryAdminCommand.country(countries, "EAST"));
+    }
+
     @Test void numericCountryHasAnExecutableName() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
         when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(2, "7"),

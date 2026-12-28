@@ -53,24 +53,37 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
 
     private List<String> pointNames() throws SQLException {
         var names = new ArrayList<String>();
-        for (var stored : points.all()) names.add(stored.point().name());
+        for (var stored : points.all()) names.add(TeleportArguments.label(stored.point().name()));
         return names;
     }
 
     private static int feeIndex(String[] args) {
+        if (args[0].startsWith("「")) {
+            int close = TeleportArguments.closingIndex(args);
+            return close == -1 ? args.length : close + 1;
+        }
         for (int i = 1; i < args.length; i++) {
             if (args[i].equals("-") || args[i].matches("[+-]?[0-9]+")) return i;
         }
         return args.length;
     }
 
-    private static String[] normalize(String[] args) {
+    private String[] normalize(String[] args) throws SQLException {
         if (args.length < 2) return args;
         if (args[0].equals("remove"))
-            return new String[]{"remove", String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length))};
+            return new String[]{"remove", TeleportArguments.unquote(String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)))};
         int fee = feeIndex(args);
         if (fee == args.length) throw new NumberFormatException();
-        String name = String.join(" ", java.util.Arrays.copyOf(args, fee));
+        if (!args[0].startsWith("「")) {
+            String input = String.join(" ", args) + " ";
+            for (var stored : points.all()) {
+                String candidate = stored.point().name();
+                if (input.startsWith(candidate + " ") && candidate.split(" ", -1).length > fee) {
+                    throw new IllegalArgumentException("ポイント名と料金を区別できません。補完の「」付きの名前を使ってください。");
+                }
+            }
+        }
+        String name = TeleportArguments.unquote(String.join(" ", java.util.Arrays.copyOf(args, fee)));
         if (fee == args.length - 1) return new String[]{name, args[fee]};
         return new String[]{name, args[fee], String.join(" ", java.util.Arrays.copyOfRange(args, fee + 1, args.length))};
     }
@@ -88,7 +101,7 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
         try {
             var args = normalize(input);
             if (args.length < 1 || args.length > 3) throw new IllegalArgumentException();
-            if (args[0].equals("remove")) {
+            if (input[0].equals("remove")) {
                 if (args.length != 2) throw new IllegalArgumentException();
                 StoredPoint stored = points.find(args[1]).orElseThrow(
                         () -> new IllegalArgumentException("そのポイントは見つかりませんでした: " + args[1]));

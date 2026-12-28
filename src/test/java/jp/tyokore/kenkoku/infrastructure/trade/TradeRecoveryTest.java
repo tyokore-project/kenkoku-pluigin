@@ -61,6 +61,8 @@ class TradeRecoveryTest {
             recovery.markPending(playerId, request.tradeId(), "delivery unknown");
             recovery.markPending(playerId, request.tradeId(), "delivery unknown");
             assertEquals(1, recovery.pending().size());
+            assertEquals(List.of(request.tradeId()), recovery.pendingIds(playerId));
+            assertTrue(recovery.pendingIds(UUID.randomUUID()).isEmpty());
 
             if (!recovery.isPending(playerId, request.tradeId())) {
                 trades.executeQuest(request, 2, terms, 0, List.of(reward()));

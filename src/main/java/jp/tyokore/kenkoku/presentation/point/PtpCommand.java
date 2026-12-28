@@ -46,7 +46,7 @@ public final class PtpCommand implements CommandExecutor, TabCompleter {
 
     private List<String> pointNames() throws SQLException {
         var names = new ArrayList<String>();
-        for (var stored : points.all()) names.add(stored.point().name());
+        for (var stored : points.all()) names.add(TeleportArguments.label(stored.point().name()));
         return names;
     }
 

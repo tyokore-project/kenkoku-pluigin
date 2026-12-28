@@ -66,7 +66,12 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
 
     /** Completes the remainder of the last argument, so names with spaces can be completed word by word. */
     private List<String> countryNames(String[] args, int start) throws SQLException {
-        return CommandCompletions.words(labels(countries), args, start);
+        var names = labels(countries);
+        if (args[0].equals("rename")) {
+            names = names.stream().map(n -> n.contains(" -- ") || n.endsWith(" --") || n.startsWith("-- ")
+                    || n.equals("--") || n.startsWith("「") ? "「" + n + "」" : n).toList();
+        }
+        return CommandCompletions.words(names, args, start);
     }
 
     static List<String> labels(CountryRepository countries) throws SQLException {
@@ -92,15 +97,7 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
                     return true;
                 }
                 case "rename" -> {
-                    if (args.length < 3) throw new IllegalArgumentException();
-                    int separator = Arrays.asList(args).indexOf("--");
-                    int end = separator == -1 ? args.length - 1 : separator;
-                    if (end <= 1 || separator == args.length - 1) throw new IllegalArgumentException();
-                    var target = country(String.join(" ", Arrays.copyOfRange(args, 1, end)));
-                    Country current = existing(target.id());
-                    String newName = String.join(" ", Arrays.copyOfRange(args, separator == -1 ? end : end + 1, args.length));
-                    countries.save(new Country(current.id(), newName, current.kings()));
-                    sender.sendMessage("§a国「" + current.name() + "」を「" + newName + "」に更新しました。");
+                    rename(sender, args);
                     return true;
                 }
                 case "king" -> {
@@ -173,6 +170,39 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
         }
     }
 
+    private void rename(CommandSender sender, String[] args) throws SQLException {
+        if (args.length < 3) throw new IllegalArgumentException();
+        int boundary = 1;
+        if (args[1].startsWith("「")) {
+            while (boundary < args.length && !args[boundary].endsWith("」")) boundary++;
+            if (boundary == args.length) throw new IllegalArgumentException();
+            boundary++;
+        }
+        int separator = -1;
+        for (int i = boundary; i < args.length; i++) {
+            if (args[i].equals("--")) { separator = i; break; }
+        }
+        if (separator >= 0) {
+            String input = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
+            if (countries.activeNames().stream().anyMatch(c -> (" " + c.name() + " ").contains(" -- ")
+                    && (input + " ").regionMatches(true, 0, c.name() + " ", 0, c.name().length() + 1))) {
+                throw new IllegalArgumentException("区切りと国名が重複しています。補完から選び直してください。");
+            }
+        }
+        int end = separator == -1 ? args.length - 1 : separator;
+        if (end <= 1 || separator == args.length - 1) throw new IllegalArgumentException();
+        String old = String.join(" ", Arrays.copyOfRange(args, 1, end));
+        if (boundary > 1) {
+            if (boundary != end) throw new IllegalArgumentException();
+            old = old.substring(1, old.length() - 1);
+        }
+        var target = country(old);
+        Country current = existing(target.id());
+        String newName = String.join(" ", Arrays.copyOfRange(args, separator == -1 ? end : end + 1, args.length));
+        countries.save(new Country(current.id(), newName, current.kings()));
+        sender.sendMessage("§a国「" + current.name() + "」を「" + newName + "」に更新しました。");
+    }
+
     private Country existing(int id) throws SQLException {
         return countries.find(id).orElseThrow(() -> new IllegalArgumentException("存在しない国 ID です: " + id));
     }
@@ -187,16 +217,20 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
         if (explicit) name = name.substring(2);
         Integer numericId = explicit ? null : numericId(name);
         CountryRepository.CountryName named = null;
+        int matches = 0;
+        int exact = 0;
         CountryRepository.CountryName legacy = null;
         for (var country : countries.activeNames()) {
             boolean sameName = country.name().equalsIgnoreCase(name)
                     || (numericId != null && numericId.equals(numericId(country.name())));
             if (sameName) {
-                if (named != null) throw new IllegalArgumentException("同名の国が重複しています: " + name);
-                named = country;
+                matches++;
+                if (country.name().equals(name)) exact++;
+                if (named == null || country.name().equals(name)) named = country;
             }
             if (numericId != null && country.id() == numericId) legacy = country;
         }
+        if (matches > 1 && exact != 1) throw new IllegalArgumentException("同名の国が重複しています: " + name);
         if (named != null && legacy != null && named.id() != legacy.id()) {
             throw new IllegalArgumentException("国名と別の国のIDが重複しています: " + name);
         }

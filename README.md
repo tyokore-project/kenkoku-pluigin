@@ -28,7 +28,7 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 
 `/kitem give` の識別子 `wallet`・`banknote`・`spawn_egg`・`country_invitation`・`country_management`・`territory_claim`・`guest_invitation`・`trade_ticket` は予約されており、オリジナルアイテムには使えません。同名のオリジナルアイテム定義は読み込み時に不正として扱われます。
 
-国名は補完から選択します。例は `/kcountry rename New Town -- West City` です。新しい国名に空白が含まれる場合は `--` で区切ります。数字の国名は `国:7` のように指定します。`/npcupdate 2`、`/kupdate 2`、`/kcountry import 2` は直近の更新結果の2ページ目を表示し、再実行しません。
+国名は補完から選択します。例は `/kcountry rename New Town -- West City` です。新しい国名に空白が含まれる場合は `--` で区切ります。区切りを含む国名や空白入りのポイント名は補完の括弧ごと使います（`/kcountry rename 「A -- B」 C`、`/pts 「駅 2」 -`、`/ptp 「駅 2」`）。数字の国名は `国:7` のように指定します。`/npcupdate 2`、`/kupdate 2`、`/kcountry import 2` は直近の更新結果の2ページ目を表示し、再実行しません。
 
 ## パッケージ構成
 

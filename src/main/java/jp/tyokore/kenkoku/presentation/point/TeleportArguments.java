@@ -19,14 +19,31 @@ public final class TeleportArguments {
 
     private TeleportArguments() {}
 
+    static String label(String name) {
+        return name.contains(" ") || name.startsWith("「") || name.equals("remove") ? "「" + name + "」" : name;
+    }
+
+    static int closingIndex(String[] args) {
+        for (int i = 0; i < args.length; i++) if (args[i].endsWith("」")) return i;
+        return -1;
+    }
+
+    static String unquote(String name) {
+        if (!name.startsWith("「")) return name;
+        if (!name.endsWith("」") || name.length() < 3) throw new IllegalArgumentException();
+        return name.substring(1, name.length() - 1);
+    }
+
     public static Parsed parse(CommandSender sender, String[] args, TeleportPointRepository points)
             throws SQLException {
         if (args.length == 0) throw new IllegalArgumentException();
         boolean admin = sender.hasPermission(PERMISSION);
         StoredPoint point = null;
         int end = args.length;
+        boolean quoted = args[0].startsWith("「");
         for (int i = args.length; i >= Math.max(1, args.length - (admin ? 2 : 0)); i--) {
-            var match = points.find(String.join(" ", java.util.Arrays.copyOf(args, i)));
+            if (quoted && i != closingIndex(args) + 1) continue;
+            var match = points.find(unquote(String.join(" ", java.util.Arrays.copyOf(args, i))));
             if (match.isEmpty()) continue;
             if (point != null) throw new IllegalArgumentException("ポイント名と対象者を一意に特定できません。");
             point = match.get();
