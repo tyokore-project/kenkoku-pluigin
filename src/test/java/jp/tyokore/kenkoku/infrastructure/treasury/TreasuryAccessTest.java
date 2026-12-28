@@ -36,12 +36,14 @@ class TreasuryAccessTest {
             }
             assertEquals("1", require(store, member, "01", Action.HISTORY));
             String id = org.toString();
-            assertThrows(IllegalArgumentException.class, () -> require(store, member, id, Action.HISTORY));
+            assertEquals(id, require(store, member, id, Action.HISTORY));
             orgs.change(org, host, Change.PROMOTE, member);
             assertEquals(id, require(store, member, id, Action.WITHDRAW));
             orgs.change(org, member, Change.RESIGN, member);
             assertThrows(IllegalArgumentException.class, () -> require(store, member, id, Action.WITHDRAW));
+            assertEquals(id, require(store, member, id, Action.HISTORY));
             orgs.change(org, member, Change.LEAVE, member);
+            assertThrows(IllegalArgumentException.class, () -> require(store, member, id, Action.HISTORY));
             assertThrows(IllegalArgumentException.class, () -> require(store, member, id, Action.DEPOSIT));
             for (String invalid : new String[]{"", "0", "-1", "2", "1-1-1-1-1", UUID.randomUUID().toString()}) {
                 assertThrows(IllegalArgumentException.class, () -> require(store, host, invalid, Action.BALANCE));

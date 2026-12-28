@@ -28,7 +28,7 @@ final class TreasuryAccess {
                 stmt.setString(1, id);
                 stmt.setString(2, actor.toString());
                 try (var rows = stmt.executeQuery()) {
-                    if (!rows.next() || ((action == Action.WITHDRAW || action == Action.HISTORY) && rows.getInt(1) != 1)) {
+                    if (!rows.next() || (action == Action.WITHDRAW && rows.getInt(1) != 1)) {
                         throw new IllegalArgumentException("この組織の国庫を操作する権限がありません。");
                     }
                 }

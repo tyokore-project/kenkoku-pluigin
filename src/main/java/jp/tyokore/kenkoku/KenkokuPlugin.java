@@ -258,7 +258,8 @@ public class KenkokuPlugin extends JavaPlugin {
                     castes, getLogger());
             korg.setExecutor(organizations);
             korg.setTabCompleter(organizations);
-            var treasuryCommand = new TreasuryCommand(new TreasuryRepository(store), castes, getLogger());
+            var treasuryRepository = new TreasuryRepository(store);
+            var treasuryCommand = new TreasuryCommand(treasuryRepository, castes, getLogger());
             treasury.setExecutor(treasuryCommand);
             treasury.setTabCompleter(treasuryCommand);
             var countryService = new CountryService(countryRepository);
@@ -323,6 +324,14 @@ public class KenkokuPlugin extends JavaPlugin {
             krole.setExecutor(kroleCommand);
             krole.setTabCompleter(kroleCommand);
             migrateIfConfigured();
+            treasuryRepository.purgeExpiredHistory(System.currentTimeMillis());
+            getServer().getScheduler().runTaskTimer(this, () -> {
+                try {
+                    treasuryRepository.purgeExpiredHistory(System.currentTimeMillis());
+                } catch (SQLException e) {
+                    getLogger().log(Level.WARNING, "Failed to purge expired treasury history", e);
+                }
+            }, 20L * 60 * 60, 20L * 60 * 60);
             getLogger().info("KenkokuPlugin enabled");
         } catch (IOException | SQLException | RuntimeException e) {
             closeStorage();
