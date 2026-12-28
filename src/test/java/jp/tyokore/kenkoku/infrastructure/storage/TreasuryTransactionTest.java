@@ -91,6 +91,37 @@ class TreasuryTransactionTest {
         }
     }
 
+    @Test void failedAccessPurgeRollsBackBothHistoryDeletes() throws Exception {
+        try (var store = JdbcStore.open(directory)) {
+            String id = setup(store);
+            var treasury = new TreasuryRepository(store);
+            treasury.transfer(actor, id, 10, DEPOSIT);
+            treasury.investigate(actor, id);
+            long later = System.currentTimeMillis() + java.time.Duration.ofDays(181).toMillis();
+            store.execute(connection -> {
+                try (var sql = connection.createStatement()) {
+                    sql.executeUpdate("""
+                        CREATE TRIGGER reject_purge BEFORE DELETE ON treasury_history_access
+                        BEGIN SELECT RAISE(ABORT, 'cannot delete access records'); END
+                        """);
+                }
+                return null;
+            });
+            assertThrows(SQLException.class, () -> treasury.purgeExpiredHistory(later));
+            assertEquals(1, treasury.history(actor, id).size());
+            store.execute(connection -> {
+                try (var sql = connection.createStatement()) {
+                    sql.executeUpdate("DROP TRIGGER reject_purge");
+                }
+                return null;
+            });
+            assertEquals(2, treasury.purgeExpiredHistory(later));
+            assertEquals(0, treasury.purgeExpiredHistory(later));
+            assertEquals(10, treasury.balance(actor, id));
+            assertEquals(90, new BalanceRepository(store).get(actor));
+        }
+    }
+
     @Test void failedAuditDoesNotReturnHistoryOrChangeBalances() throws Exception {
         try (var store = JdbcStore.open(directory)) {
             String id = setup(store);
