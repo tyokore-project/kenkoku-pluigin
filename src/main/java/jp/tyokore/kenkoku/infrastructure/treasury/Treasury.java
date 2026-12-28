@@ -9,5 +9,6 @@ public interface Treasury {
 
     long balance(UUID actor, String org) throws java.sql.SQLException;
     long transfer(UUID actor, String org, long amount, Action action) throws java.sql.SQLException;
+    List<Entry> investigate(UUID actor, String org) throws java.sql.SQLException;
     List<Entry> history(UUID actor, String org) throws java.sql.SQLException;
 }

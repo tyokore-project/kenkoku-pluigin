@@ -17,6 +17,15 @@ public final class TreasurySchema {
                     )
                     """);
             sql.executeUpdate("""
+                    CREATE TABLE IF NOT EXISTS treasury_history_access (
+                        access_id VARCHAR(36) PRIMARY KEY,
+                        viewer_uuid VARCHAR(36) NOT NULL,
+                        org_id VARCHAR(36) NOT NULL,
+                        viewed_at BIGINT NOT NULL,
+                        entry_count INTEGER NOT NULL
+                    )
+                    """);
+            sql.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS treasury_history (
                         org_id VARCHAR(36) NOT NULL,
                         currency VARCHAR(8) NOT NULL,

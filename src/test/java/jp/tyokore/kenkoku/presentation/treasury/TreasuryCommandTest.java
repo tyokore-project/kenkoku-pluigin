@@ -74,6 +74,21 @@ class TreasuryCommandTest {
         verify(player).sendMessage(contains("再実行せず"));
     }
 
+    @Test void investigationRequiresDedicatedPermissionAndNeverFallsBackOnAuditFailure() throws Exception {
+        when(player.isOp()).thenReturn(true);
+        assertTrue(run("history", "1"));
+        verify(treasury).history(actor, "1");
+        verify(treasury, never()).investigate(any(), any());
+        when(player.hasPermission("kenkoku.treasury.investigate")).thenReturn(true);
+        when(treasury.investigate(actor, "2")).thenThrow(new java.sql.SQLException("audit unavailable"));
+        assertTrue(run("history", "2"));
+        verify(treasury).investigate(actor, "2");
+        verify(treasury, never()).history(actor, "2");
+        verify(player).sendMessage(contains("処理に失敗"));
+        assertTrue(run("balance", "2"));
+        verify(treasury).balance(actor, "2");
+    }
+
     @Test void completesActionsAndOnlyThePlayersMemberships() throws Exception {
         when(memberships.scopes(actor)).thenReturn(List.of("1", "22"));
         assertEquals(List.of("deposit"), command.onTabComplete(player, null, "treasury", new String[]{"dep"}));

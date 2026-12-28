@@ -29,6 +29,7 @@ class PluginArtifactTest {
         for (String removed : List.of("kgive", "ksystemitem", "countryupdate")) {
             assertFalse(commands.contains(removed), removed);
         }
+        assertEquals(Boolean.FALSE, yaml.get("permissions.kenkoku.treasury.investigate.default"));
         assertEquals("kenkoku.item.admin", yaml.getString("commands.kitem.permission"));
         assertEquals("kenkoku.country.admin", yaml.getString("commands.kcountry.permission"));
     }
