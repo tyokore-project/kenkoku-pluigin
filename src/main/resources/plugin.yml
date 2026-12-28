@@ -16,7 +16,7 @@ commands:
 
   ptlist:
     description: List nearby teleport points
-    usage: /ptlist [radius]
+    usage: /ptlist [半径] [ページ]
 
   kbalance:
     description: Inspect or correct a common currency balance
@@ -30,12 +30,12 @@ commands:
 
   npcupdate:
     description: Reload NPC and trade definition files and replace all placed NPCs
-    usage: /npcupdate
+    usage: /npcupdate [ページ]
     permission: kenkoku.npc.spawn
 
   kupdate:
     description: Reload every definition folder (items, trades, NPCs) and replace all placed NPCs
-    usage: /kupdate
+    usage: /kupdate [ページ]
     permission: kenkoku.npc.spawn
 
   kitem:
@@ -59,7 +59,7 @@ commands:
     usage: /kguest revoke <国名> <プレイヤー名|UUID>
   kcountry:
     description: Manage countries and their kings
-    usage: /kcountry <create|rename> <ID> <name> | /kcountry delete <ID> | /kcountry king <add|remove> <country_name> <player|@selector|UUID> | /kcountry manage | /kcountry import|export
+    usage: /kcountry create <ID> <国名> | /kcountry rename <国名> [--] <新しい国名> | /kcountry delete <国名> | /kcountry king <add|remove> <country_name> <player|@selector|UUID> | /kcountry manage | /kcountry import [ページ]|export
     permission: kenkoku.country.admin
 
   knationality:
@@ -69,12 +69,12 @@ commands:
 
   krecovery:
     description: List or manually clear pending trade and banknote recoveries
-    usage: /krecovery list | /krecovery trade <player|@selector|UUID> <trade ID> [--reason text...] | /krecovery banknote <player|@selector|UUID> <DEPOSIT|WITHDRAWAL> <value> [--reason text...]
+    usage: /krecovery list [ページ] | /krecovery trade <player|@selector|UUID> <trade ID> [--reason text...] | /krecovery banknote <player|@selector|UUID> <DEPOSIT|WITHDRAWAL> <value> [--reason text...]
     permission: kenkoku.recovery.admin
 
   krole:
     description: List, assign, remove or reload player roles
-    usage: /krole list [国名] | /krole assign <player|@selector|UUID> <role> | /krole remove <player|@selector|UUID> <role> | /krole reload
+    usage: /krole list [国名] [--page 番号] | /krole assign <player|@selector|UUID> <role> | /krole remove <player|@selector|UUID> <role> | /krole reload
     permission: kenkoku.role.admin
 
 permissions:

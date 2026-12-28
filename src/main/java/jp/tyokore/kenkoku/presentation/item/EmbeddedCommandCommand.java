@@ -25,24 +25,40 @@ public final class EmbeddedCommandCommand implements CommandExecutor, TabComplet
 
     private final EmbeddedCommandEditor editor;
 
+    private final List<String> allowed;
+
     public EmbeddedCommandCommand(EmbeddedCommandEditor editor) {
+        this(editor, List.of());
+    }
+
+    public EmbeddedCommandCommand(EmbeddedCommandEditor editor, List<String> allowed) {
+        this.allowed = List.copyOf(allowed);
         this.editor = editor;
     }
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(EmbeddedCommandEditor.PERMISSION)) return List.of();
-        return switch (args.length) {
-            case 1 -> {
-                var triggers = new ArrayList<String>();
-                for (var trigger : Trigger.values()) triggers.add(trigger.name().toLowerCase(Locale.ROOT));
-                triggers.add("clear");
-                yield CommandCompletions.filter(triggers, args[0]);
+        if (args.length == 0 || args.length > 3) return List.of();
+        try {
+            if (args.length >= 2) {
+                triggers(args[0]);
+                if (args.length == 3) return consumeFlag(args[1]) ? CommandCompletions.filter(allowed, args[2]) : List.of();
+                var options = new ArrayList<>(List.of("--consume", "--keep"));
+                options.addAll(allowed);
+                return CommandCompletions.filter(options, args[1]);
             }
-            case 2 -> args[0].equals("clear") ? List.of()
-                    : CommandCompletions.filter(List.of("--consume", "--keep"), args[1]);
-            default -> List.of();
-        };
+            String previous = args[0].substring(0, args[0].lastIndexOf(',') + 1);
+            Set<Trigger> used = previous.isEmpty() ? Set.of() : triggers(previous);
+            var options = new ArrayList<String>();
+            for (var trigger : Trigger.values()) {
+                if (!used.contains(trigger)) options.add(previous + trigger.name().toLowerCase(Locale.ROOT));
+            }
+            if (previous.isEmpty()) options.add("clear");
+            return CommandCompletions.filter(options, args[0]);
+        } catch (IllegalArgumentException invalid) {
+            return List.of();
+        }
     }
 
     @Override

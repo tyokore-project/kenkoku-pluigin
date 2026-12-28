@@ -33,7 +33,9 @@ public final class PlayerTargets {
 
     /** Online-only variant for tab completion, so partial names never touch offline lookups. */
     public static UUID onlineUuid(CommandSender sender, String arg) {
-        return online(sender, arg).getUniqueId();
+        Player target = online(sender, arg);
+        if (sender instanceof Player viewer && !viewer.canSee(target)) throw notFound(arg);
+        return target.getUniqueId();
     }
 
     public static UUID uuid(CommandSender sender, String arg) {

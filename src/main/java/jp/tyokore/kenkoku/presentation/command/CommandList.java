@@ -6,6 +6,36 @@ import org.bukkit.command.CommandSender;
 public final class CommandList {
     private CommandList() {}
 
+    /** Paging a reload report must never repeat the reload itself. */
+    public static final class Report {
+        private final String title;
+        private final String command;
+        private List<String> last;
+
+        public Report(String title, String command) {
+            this.title = title;
+            this.command = command;
+        }
+
+        public void publish(CommandSender sender, List<String> names) {
+            last = List.copyOf(names);
+            if (last.size() > 10) show(sender, "1");
+            else if (!last.isEmpty()) section(sender, title, last);
+        }
+
+        public void show(CommandSender sender, String number) {
+            if (last == null) {
+                sender.sendMessage("§eまだ更新結果がありません。");
+                return;
+            }
+            try {
+                page(sender, title + "（直近の更新）", last, number, command);
+            } catch (IllegalArgumentException invalid) {
+                sender.sendMessage("§c" + invalid.getMessage());
+            }
+        }
+    }
+
     public static void section(CommandSender sender, String heading, List<String> names) {
         sender.sendMessage("§e## " + heading);
         if (names.isEmpty()) sender.sendMessage("§7- なし");

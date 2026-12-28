@@ -51,9 +51,25 @@ command /kenkoku-points [<text>]:
         if {_rows::*} is not set:
             send "&e近くにポイントはありません。"
             stop
-        if arg-1 is "raw":
-            loop {_rows::*}:
-                send loop-value
+        set {_words::*} to arg-1 split at " "
+        if {_words::1} is "raw":
+            set {_page} to 1
+            if {_words::2} is set:
+                set {_page} to {_words::2} parsed as integer
+            set {_pages} to ceil(size of {_rows::*} / 10)
+            if {_page} is not set:
+                send "&c使い方 /kenkoku-points raw [ページ]"
+                stop
+            if {_page} is not between 1 and {_pages}:
+                send "&cページは1〜%{_pages}%で指定してください。"
+                stop
+            send "&e近隣ポイント（診断用） %{_page}% / %{_pages}%"
+            loop 10 times:
+                set {_index} to ({_page} - 1) * 10 + loop-number
+                if {_rows::%{_index}%} is set:
+                    send "&7- %{_rows::%{_index}%}%"
+            if {_pages} > 1:
+                send "&7ページ移動 /kenkoku-points raw <番号>"
             stop
         set {_radiusText} to "%{_radius}% ブロック"
         if {_radius} < 0:

@@ -27,6 +27,22 @@ class TeleportArgumentsTest {
                 TeleportArguments.parse(player, new String[] {"spawn"}, points));
     }
 
+    @Test void quotedCompletionSelectsTheLongerPointEvenForAdmins() throws Exception {
+        when(player.hasPermission(anyString())).thenReturn(true);
+        when(points.find("駅 前")).thenReturn(Optional.of(stored));
+        when(points.find("駅")).thenReturn(Optional.of(stored));
+        assertEquals(new Parsed(stored, null, null),
+                TeleportArguments.parse(player, TeleportArguments.label("駅 前").split(" "), points));
+        assertThrows(IllegalArgumentException.class, () -> TeleportArguments.parse(player, new String[]{"駅", "前"}, points));
+    }
+
+    @Test void multiWordPointDoesNotAuthorizeFeeOverrides() throws Exception {
+        when(points.find("New Town")).thenReturn(Optional.of(stored));
+        assertEquals(new Parsed(stored, null, null), TeleportArguments.parse(player, new String[]{"New", "Town"}, points));
+        assertThrows(IllegalArgumentException.class,
+                () -> TeleportArguments.parse(player, new String[]{"New", "Town", "Bob", "0"}, points));
+    }
+
     @Test void rejectsFeesAndTargetsForPlayers() throws Exception {
         when(player.hasPermission(anyString())).thenReturn(false);
 

@@ -30,7 +30,7 @@ public final class NationalityAdminCommand implements CommandExecutor, TabComple
             return switch (args.length) {
                 case 0 -> List.of();
                 case 1 -> CommandCompletions.filter(List.of("set", "leave"), args[0]);
-                case 2 -> CommandCompletions.onlinePlayers(sender, args[1]);
+                case 2 -> List.of("set", "leave").contains(args[0]) ? CommandCompletions.onlinePlayers(sender, args[1]) : List.of();
                 default -> args[0].equals("set") ? countryNames(args) : List.of();
             };
         } catch (SQLException e) {
@@ -39,33 +39,7 @@ public final class NationalityAdminCommand implements CommandExecutor, TabComple
     }
 
     private List<String> countryNames(String[] args) throws SQLException {
-        String prefix = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
-        int offset = prefix.length() - args[args.length - 1].length();
-        return countries.activeNames().stream().map(CountryRepository.CountryName::name)
-                .filter(name -> name.regionMatches(true, 0, prefix, 0, prefix.length()))
-                .map(name -> name.substring(offset)).toList();
-    }
-
-    private int countryId(String name) throws SQLException {
-        // Preserve numeric arguments used by existing administration scripts.
-        Integer numericId;
-        try {
-            numericId = Integer.parseInt(name);
-        } catch (NumberFormatException ignored) {
-            numericId = null;
-        }
-        Integer legacyId = null;
-        Integer namedId = null;
-        for (var country : countries.activeNames()) {
-            if (country.name().equalsIgnoreCase(name)) namedId = country.id();
-            if (numericId != null && country.id() == numericId) legacyId = country.id();
-        }
-        if (namedId != null && legacyId != null && !namedId.equals(legacyId)) {
-            throw new IllegalArgumentException("国名と別の国のIDが重複しています: " + name);
-        }
-        if (namedId != null) return namedId;
-        if (legacyId != null) return legacyId;
-        throw new IllegalArgumentException("存在しない国名です: " + name);
+        return CommandCompletions.words(CountryAdminCommand.labels(countries), args, 2);
     }
 
     @Override
@@ -80,15 +54,20 @@ public final class NationalityAdminCommand implements CommandExecutor, TabComple
             switch (args[0]) {
                 case "set" -> {
                     if (args.length < 3) throw new IllegalArgumentException();
-                    nationalities.assign(player, countryId(String.join(" ", Arrays.copyOfRange(args, 2, args.length))));
+                    var country = CountryAdminCommand.country(countries,
+                            String.join(" ", Arrays.copyOfRange(args, 2, args.length)));
+                    nationalities.assign(player, country.id());
+                    sender.sendMessage("§a" + PlayerTargets.displayName(player) + " を国「" + country.name() + "」に所属させました。");
+                    return true;
                 }
                 case "leave" -> {
                     if (args.length != 2) throw new IllegalArgumentException();
                     nationalities.leaveRecordingHistory(player, System.currentTimeMillis());
+                    sender.sendMessage("§a" + PlayerTargets.displayName(player) + " の所属を解除しました。");
+                    return true;
                 }
                 default -> throw new IllegalArgumentException();
             }
-            sender.sendMessage("§a所属を更新しました。");
         } catch (IllegalArgumentException e) {
             sender.sendMessage("§c" + (e.getMessage() == null
                     ? "使い方: /knationality <set|leave> <プレイヤー> [国名]"

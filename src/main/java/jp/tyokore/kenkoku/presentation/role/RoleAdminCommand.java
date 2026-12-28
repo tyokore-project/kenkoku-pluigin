@@ -8,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.function.Supplier;
 import jp.tyokore.kenkoku.application.role.RoleService;
@@ -29,7 +28,7 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
     public static final String PERMISSION = "kenkoku.role.admin";
     private static final List<String> SUBCOMMANDS = List.of("list", "assign", "remove", "reload");
     private static final String USAGE =
-            "使い方: /krole list [国名] | /krole assign <プレイヤー> <役職> | /krole remove <プレイヤー> <役職> | /krole reload";
+            "使い方: /krole list [国名] [--page 番号] | /krole assign <プレイヤー> <役職> | /krole remove <プレイヤー> <役職> | /krole reload";
 
     private final RoleService service;
     private final RolePermissionApplier applier;
@@ -53,11 +52,17 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(PERMISSION)) return List.of();
         try {
+            if (args.length > 1 && args[0].equals("list")) {
+                var names = countryNames();
+                var result = new ArrayList<>(CommandCompletions.words(names, args, 1));
+                if (args.length == 2 || names.contains(String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length - 1))))
+                    result.addAll(CommandCompletions.filter(List.of("--page"), args[args.length - 1]));
+                return result;
+            }
             return switch (args.length) {
                 case 1 -> CommandCompletions.filter(SUBCOMMANDS, args[0]);
                 case 2 -> switch (args[0]) {
                     case "assign", "remove" -> CommandCompletions.players(CommandCompletions.visibleNames(sender, onlinePlayers.get()), args[1]);
-                    case "list" -> CommandCompletions.filter(countryNames(), args[1]);
                     default -> List.of();
                 };
                 case 3 -> (args[0].equals("assign") || args[0].equals("remove"))
@@ -90,7 +95,10 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
             if (args.length == 0) throw new IllegalArgumentException();
             switch (args[0]) {
                 case "list" -> {
-                    list(sender, args.length == 1 ? null : String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)));
+                    boolean paged = args.length >= 3 && args[args.length - 2].equals("--page");
+                    int end = paged ? args.length - 2 : args.length;
+                    list(sender, end == 1 ? null : String.join(" ", java.util.Arrays.copyOfRange(args, 1, end)),
+                            paged ? args[end + 1] : "1");
                 }
                 case "assign", "remove" -> {
                     if (args.length != 3) throw new IllegalArgumentException();
@@ -128,7 +136,7 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
      * All stored assignments (offline holders included), optionally limited to one country name.
      * Roles that no longer have a definition are still listed, marked as undefined.
      */
-    private void list(CommandSender sender, String countryFilter) {
+    private void list(CommandSender sender, String countryFilter, String page) {
         var definitions = service.definitions();
         var holdersByRole = new LinkedHashMap<String, List<String>>();
         for (String roleId : definitions.keySet()) holdersByRole.put(roleId, new ArrayList<>());
@@ -141,23 +149,32 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
                 return;
             }
             var names = new HashMap<UUID, String>();
-            var countryIds = new HashMap<UUID, OptionalInt>();
+            var countryIds = nationalities.memberships();
             for (var assignment : service.allAssignments()) {
                 hasAssignments = true;
                 var countryId = countryIds.get(assignment.player());
-                if (countryId == null) {
-                    countryId = nationalities.countryOf(assignment.player());
-                    countryIds.put(assignment.player(), countryId);
-                }
-                String countryName = countryId.isPresent() ? countryNames.get(countryId.getAsInt()) : null;
+                String countryName = countryId == null ? null : countryNames.get(countryId);
                 if (countryFilter != null && !countryFilter.equals(countryName)) continue;
-                String nationality = countryId.isEmpty() ? "無所属"
-                        : countryName != null ? countryName : "国#" + countryId.getAsInt();
+                String nationality = countryId == null ? "無所属"
+                        : countryName != null ? countryName : "国名不明";
                 holdersByRole.computeIfAbsent(assignment.roleId(), key -> new ArrayList<>())
                         .add(playerName(assignment.player(), names) + " (" + nationality + ")");
             }
         } catch (SQLException e) {
             sender.sendMessage("§c役職の読込に失敗しました。");
+            return;
+        }
+        var rows = new ArrayList<String>();
+        for (String id : new java.util.TreeSet<>(holdersByRole.keySet())) {
+            var holders = holdersByRole.get(id);
+            holders.sort(String::compareTo);
+            String name = definitions.containsKey(id) ? definitions.get(id).name() : id + " (定義なし)";
+            if (holders.isEmpty()) rows.add(name + " なし");
+            for (String holder : holders) rows.add(name + " " + holder);
+        }
+        if (rows.size() > 10 || !page.equals("1")) {
+            CommandList.page(sender, "役職一覧", rows, page,
+                    "/krole list" + (countryFilter == null ? "" : " " + countryFilter) + " --page");
             return;
         }
         sender.sendMessage("§a=== 役職一覧 ===");

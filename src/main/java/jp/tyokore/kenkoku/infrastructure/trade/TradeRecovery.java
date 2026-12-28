@@ -85,6 +85,20 @@ public final class TradeRecovery {
         });
     }
 
+    public List<Integer> pendingIds(UUID player) throws SQLException {
+        return store.execute(connection -> {
+            var ids = new ArrayList<Integer>();
+            try (var query = connection.prepareStatement(
+                    "SELECT trade_id FROM trade_recovery WHERE player_uuid = ? ORDER BY trade_id")) {
+                query.setString(1, player.toString());
+                try (var rows = query.executeQuery()) {
+                    while (rows.next()) ids.add(rows.getInt(1));
+                }
+            }
+            return ids;
+        });
+    }
+
     public void resolve(UUID player, int tradeId) throws SQLException {
         Objects.requireNonNull(player);
         store.execute(connection -> {

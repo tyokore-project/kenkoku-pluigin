@@ -22,6 +22,17 @@ class PtsCommandTest {
     private final PtsCommand command = new PtsCommand(points, countries, closeViews);
     private final Player player = mock(Player.class);
 
+    @Test void numericNameCannotOverwriteTheShorterPoint() throws Exception {
+        when(player.hasPermission(anyString())).thenReturn(true);
+        var station = new StoredPoint(3, new TeleportPoint("駅 2", "world", "minecraft:overworld", 0, 0, 0, 0, 0, null));
+        when(points.all()).thenReturn(List.of(station));
+        command.onCommand(player, null, "pts", new String[]{"駅", "2", "-"});
+        verify(points, never()).save(anyInt(), any());
+        assertTrue(command.onTabComplete(player, null, "pts", new String[]{"駅"}).contains("「駅 2」"));
+        command.onCommand(player, null, "pts", new String[]{"remove", "「駅", "2」"});
+        verify(points).find("駅 2");
+    }
+
     @Test void requiresPermission() throws Exception {
         when(player.hasPermission(anyString())).thenReturn(false);
 
