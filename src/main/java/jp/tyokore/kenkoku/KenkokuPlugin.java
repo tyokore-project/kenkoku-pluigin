@@ -63,6 +63,8 @@ import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
 import jp.tyokore.kenkoku.infrastructure.organization.CasteRepository;
 import jp.tyokore.kenkoku.infrastructure.organization.OrganizationRepository;
 import jp.tyokore.kenkoku.presentation.organization.OrganizationCommand;
+import jp.tyokore.kenkoku.infrastructure.treasury.TreasuryRepository;
+import jp.tyokore.kenkoku.presentation.treasury.TreasuryCommand;
 import jp.tyokore.kenkoku.presentation.country.CountryAdminCommand;
 import jp.tyokore.kenkoku.presentation.recovery.RecoveryAdminCommand;
 import jp.tyokore.kenkoku.presentation.country.CountryUpdateCommand;
@@ -123,6 +125,7 @@ public class KenkokuPlugin extends JavaPlugin {
             PluginCommand kupdate = Objects.requireNonNull(getCommand("kupdate"), "Missing command in plugin.yml: kupdate");
             PluginCommand kitem = Objects.requireNonNull(getCommand("kitem"), "Missing command in plugin.yml: kitem");
             PluginCommand kembed = Objects.requireNonNull(getCommand("kembed"), "Missing command in plugin.yml: kembed");
+            PluginCommand treasury = Objects.requireNonNull(getCommand("treasury"), "Missing command in plugin.yml: treasury");
             PluginCommand korg = Objects.requireNonNull(getCommand("korg"), "Missing command in plugin.yml: korg");
             PluginCommand kcountry = Objects.requireNonNull(getCommand("kcountry"), "Missing command in plugin.yml: kcountry");
             PluginCommand knationality = Objects.requireNonNull(getCommand("knationality"), "Missing command in plugin.yml: knationality");
@@ -249,10 +252,15 @@ public class KenkokuPlugin extends JavaPlugin {
             pts.setExecutor(ptsCommand);
             pts.setTabCompleter(ptsCommand);
             var nationalityRepository = new NationalityRepository(store);
-            var organizations = new OrganizationCommand(new OrganizationRepository(store),
-                    new CasteRepository(store), getLogger());
+            var organizationRepository = new OrganizationRepository(store);
+            var castes = new CasteRepository(store);
+            var organizations = new OrganizationCommand(organizationRepository,
+                    castes, getLogger());
             korg.setExecutor(organizations);
             korg.setTabCompleter(organizations);
+            var treasuryCommand = new TreasuryCommand(new TreasuryRepository(store), castes, getLogger());
+            treasury.setExecutor(treasuryCommand);
+            treasury.setTabCompleter(treasuryCommand);
             var countryService = new CountryService(countryRepository);
             String definitionFormat = definitionFormat(getConfig());
             var countryUpdate = new CountryUpdateCommand(npcReload, countryRepository,
