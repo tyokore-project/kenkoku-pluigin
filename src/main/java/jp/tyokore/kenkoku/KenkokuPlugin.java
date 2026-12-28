@@ -191,7 +191,7 @@ public class KenkokuPlugin extends JavaPlugin {
             var itemFactory = new OriginalItemFactory();
             var banknoteFactory = new BanknoteFactory(currencySettings);
             var kitemCommand = new KItemCommand(
-                    new OriginalItemGiveCommand(itemRepository, itemFactory), banknoteFactory);
+                    new OriginalItemGiveCommand(itemRepository, itemFactory), banknoteFactory, npcDefinitions);
             kitem.setExecutor(kitemCommand);
             kitem.setTabCompleter(kitemCommand);
             var tradeDispatcher = new TradeEventDispatcher(
@@ -226,10 +226,10 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(new NpcTradeListener(npcDefinitions, itemRepository,
                     itemFactory, merchantTrades, TradeTicket::create, currencySettings,
                     guiSettings, tradeDispatcher, NpcDialog::show), this);
-            var kembedCommand = new EmbeddedCommandCommand(new EmbeddedCommandEditor());
+            var allowlist = getConfig().getStringList("items.embedded-command-allowlist");
+            var kembedCommand = new EmbeddedCommandCommand(new EmbeddedCommandEditor(), allowlist);
             kembed.setExecutor(kembedCommand);
             kembed.setTabCompleter(kembedCommand);
-            var allowlist = getConfig().getStringList("items.embedded-command-allowlist");
             getLogger().info("Embedded command allowlist: "
                     + (getConfig().isSet("items.embedded-command-allowlist")
                             ? "configured" : "bundled default (key missing)")
@@ -291,6 +291,7 @@ public class KenkokuPlugin extends JavaPlugin {
                     KenkokuSkriptAddon.register(this, pointListService);
                     CountrySkript.register(countryRepository, nationalityRepository, invitationService, roleService);
                     ItemExpression.register(itemRepository, itemFactory);
+                    getServer().getPluginManager().registerEvents(new jp.tyokore.kenkoku.presentation.command.ScriptCompletions(), this);
                     skriptAvailable = true;
                 } catch (NoClassDefFoundError | RuntimeException e) {
                     getLogger().log(Level.WARNING, "Skript integration is disabled", e);

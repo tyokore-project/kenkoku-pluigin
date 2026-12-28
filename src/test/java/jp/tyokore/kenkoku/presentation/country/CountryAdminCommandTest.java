@@ -57,11 +57,12 @@ class CountryAdminCommandTest {
 
     @Test void deletesACountryThroughTheService() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(1, "建国")));
 
         command.onCommand(sender, null, "kcountry", new String[] {"delete", "1"});
 
         verify(service).delete(1);
-        verify(sender).sendMessage(contains("削除"));
+        verify(sender).sendMessage(argThat((String message) -> message.contains("建国") && message.contains("削除")));
         verify(sender, never()).sendMessage(contains("更新"));
     }
 
@@ -81,7 +82,8 @@ class CountryAdminCommandTest {
 
         verify(service, never()).delete(anyInt());
         verify(countries, never()).save(any());
-        verify(sender, times(2)).sendMessage(argThat((String message) -> message.contains("整数")
+        verify(sender).sendMessage(contains("存在しない国名"));
+        verify(sender).sendMessage(argThat((String message) -> message.contains("整数")
                 && !message.contains("For input string")));
     }
 
@@ -98,12 +100,90 @@ class CountryAdminCommandTest {
         when(sender.hasPermission(anyString())).thenReturn(true);
         var king = UUID.randomUUID();
         when(countries.find(1)).thenReturn(Optional.of(new Country(1, "旧名", List.of(king))));
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(1, "旧名")));
 
         command.onCommand(sender, null, "kcountry", new String[] {"create", "2", "隣国"});
         command.onCommand(sender, null, "kcountry", new String[] {"rename", "1", "新名"});
 
         verify(countries).create(2, "隣国");
         verify(countries).save(new Country(1, "新名", List.of(king)));
+        verify(sender).sendMessage(contains("隣国"));
+        verify(sender).sendMessage(argThat((String message) -> message.contains("旧名") && message.contains("新名")));
+    }
+
+    @Test void renameAndDeleteAcceptMultiWordNamesAndLegacyIds() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        var king = UUID.randomUUID();
+        when(countries.activeNames()).thenReturn(List.of(
+                new CountryRepository.CountryName(1, "New Town"),
+                new CountryRepository.CountryName(2, "East")));
+        when(countries.find(1)).thenReturn(Optional.of(new Country(1, "New Town", List.of(king))));
+        when(countries.find(2)).thenReturn(Optional.of(new Country(2, "East", List.of())));
+
+        command.onCommand(sender, null, "kcountry", new String[] {"rename", "New", "Town", "Capitol"});
+        command.onCommand(sender, null, "kcountry", new String[] {"rename", "2", "West"});
+        command.onCommand(sender, null, "kcountry", new String[] {"delete", "New", "Town"});
+        command.onCommand(sender, null, "kcountry", new String[] {"delete", "2"});
+
+        verify(countries).save(new Country(1, "Capitol", List.of(king)));
+        verify(countries).save(new Country(2, "West", List.of()));
+        verify(service).delete(1);
+        verify(service).delete(2);
+        verify(sender, times(2)).sendMessage(contains("New Town"));
+    }
+
+    @Test void numericCountryHasAnExecutableName() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(2, "7"),
+                new CountryRepository.CountryName(7, "East")));
+        assertEquals(List.of("国:7", "East"), command.onTabComplete(sender, null, "kcountry", new String[]{"delete", ""}));
+        command.onCommand(sender, null, "kcountry", new String[]{"delete", "国:7"});
+        verify(service).delete(2);
+    }
+
+    @Test void rejectsAmbiguousCountryTargetsWithoutChangingAnything() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        UUID kingId = UUID.randomUUID();
+        when(countries.activeNames()).thenReturn(List.of(
+                new CountryRepository.CountryName(2, "7"),
+                new CountryRepository.CountryName(7, "East")));
+
+        command.onCommand(sender, null, "kcountry", new String[] {"rename", "7", "West"});
+        command.onCommand(sender, null, "kcountry", new String[] {"delete", "007"});
+        command.onCommand(sender, null, "kcountry", new String[] {"king", "add", "7", kingId.toString()});
+
+        verify(countries, never()).save(any());
+        verify(countries, never()).addKing(anyInt(), any(), anyBoolean());
+        verifyNoInteractions(service);
+        verify(sender, times(3)).sendMessage(contains("重複"));
+
+        clearInvocations(sender);
+        when(countries.activeNames()).thenReturn(List.of(
+                new CountryRepository.CountryName(1, "Same"),
+                new CountryRepository.CountryName(2, "Same")));
+        command.onCommand(sender, null, "kcountry", new String[] {"delete", "Same"});
+        verifyNoInteractions(service);
+        verify(sender).sendMessage(contains("重複"));
+    }
+
+    @Test void completesCountryNamesIncludingSpacesForRenameDeleteAndKing() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        when(countries.activeNames()).thenReturn(List.of(
+                new CountryRepository.CountryName(1, "New Town"),
+                new CountryRepository.CountryName(2, "East")));
+
+        assertEquals(List.of("New Town", "East"),
+                command.onTabComplete(sender, null, "kcountry", new String[] {"rename", ""}));
+        assertEquals(List.of("Town"),
+                command.onTabComplete(sender, null, "kcountry", new String[] {"delete", "New", "T"}));
+        assertEquals(List.of("East"),
+                command.onTabComplete(sender, null, "kcountry", new String[] {"rename", "e"}));
+        assertEquals(List.of("New Town", "East"),
+                command.onTabComplete(sender, null, "kcountry", new String[] {"king", "add", ""}));
+        assertEquals(List.of("New Town"),
+                command.onTabComplete(sender, null, "kcountry", new String[] {"king", "add", "New"}));
+        assertEquals(List.of(),
+                command.onTabComplete(sender, null, "kcountry", new String[] {"create", ""}));
     }
 
     @Test void rejectsDuplicatesAndMissingTargets() throws Exception {
@@ -161,6 +241,7 @@ class CountryAdminCommandTest {
         when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(1, "建国")));
         when(roles.find("king")).thenReturn(Optional.of(new RoleDefinition("king", "国王", Set.of("kenkoku.role.king"))));
         when(applier.apply(alice)).thenReturn(true);
+        when(alice.getName()).thenReturn("Alice");
         try (var bukkit = mockStatic(Bukkit.class)) {
             bukkit.when(() -> Bukkit.getPlayerExact("Alice")).thenReturn(alice);
             bukkit.when(() -> Bukkit.getPlayer(kingId)).thenReturn(alice);
@@ -169,12 +250,14 @@ class CountryAdminCommandTest {
 
         verify(countries).addKing(1, kingId, true);
         verify(applier).apply(alice);
+        verify(sender).sendMessage(argThat((String message) -> message.contains("建国") && message.contains("Alice")));
     }
 
     @Test void removesKingFromMultiWordCountryAndRefreshesOnlinePermissions() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
         UUID id = UUID.randomUUID();
         var player = mock(Player.class);
+        when(player.getName()).thenReturn("Bob");
         when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(1, "New Town")));
         try (var bukkit = mockStatic(Bukkit.class)) {
             bukkit.when(() -> Bukkit.getPlayer(id)).thenReturn(player);
@@ -183,7 +266,8 @@ class CountryAdminCommandTest {
         verify(countries).removeKing(1, id);
         verify(applier).apply(player);
         verify(applier).detach(player);
-        verify(sender).sendMessage(contains("一時解除"));
+        verify(sender).sendMessage(argThat((String message) -> message.contains("一時解除") && message.contains("Bob")));
+        verify(sender).sendMessage(argThat((String message) -> message.contains("New Town") && message.contains("Bob")));
     }
 
     @Test void kingAddSucceedsWithAWarningWhenTheKingRoleIsUndefined() throws Exception {
@@ -192,7 +276,9 @@ class CountryAdminCommandTest {
         when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(1, "建国")));
         when(roles.find("king")).thenReturn(Optional.empty());
 
-        command.onCommand(sender, null, "kcountry", new String[] {"king", "add", "建国", kingId.toString()});
+        try (var bukkit = mockStatic(Bukkit.class)) {
+            command.onCommand(sender, null, "kcountry", new String[] {"king", "add", "建国", kingId.toString()});
+        }
 
         verify(countries).addKing(1, kingId, false);
         verify(roles, never()).assign(any(), anyString());

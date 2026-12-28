@@ -52,7 +52,7 @@ public final class CountryMembersExpression extends SimpleExpression<String> {
         var rows = new ArrayList<String>();
         for (UUID member : nationalities.members(countryId)) {
             OfflinePlayer player = Bukkit.getOfflinePlayer(member);
-            String name = player.getName() != null ? player.getName() : member.toString();
+            String name = player.getName() != null ? player.getName() : "名前不明";
             var names = roles.rolesOf(member).stream().sorted(ROLE_ORDER)
                     .map(id -> roles.find(id).map(role -> role.name()).orElse(id).replace('|', '｜'))
                     .toList();

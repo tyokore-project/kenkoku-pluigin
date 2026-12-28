@@ -8,25 +8,27 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 |---|---|---|
 | `/ptp <ポイント名> [プレイヤー] [料金]` | ポイントへ移動します。料金・対象者は運営のみ指定できます | なし（料金・対象者指定は `kenkoku.point.admin`） |
 | `/pts <ポイント名> <料金\|-> [国名\|-]` / `/pts remove <ポイント名>` | ポイントを保存・更新・削除します。料金の `-` は既存値を維持、国名は省略で既存を維持、`-` で解除します | `kenkoku.point.admin` |
-| `/ptlist [半径]` | 近隣ポイントを一覧します | なし |
-| `/kenkoku-points [raw]` | 近隣ポイントのチェストを開きます。`raw` で式の戻り値を表示します | なし（下記スクリプト導入時のみ） |
+| `/ptlist [半径] [ページ]` | 近隣ポイントを一覧します | なし |
+| `/kenkoku-points [raw [ページ]]` | 近隣ポイントのチェストを開きます。`raw` で式の戻り値を表示します | なし（下記スクリプト導入時のみ） |
 | `/treasury balance 青空国`・`/treasury deposit 青空国 100`・`/treasury withdraw 青空国 50`・`/treasury history 青空国` | 所属国・組織の残高、入出金と直近10件。出金は国王・ホストのみ | 所属者（所属外の履歴調査は `kenkoku.treasury.investigate`） |
 | `/korg list [ページ]`・`/korg caste 青空国 list [ページ]` | 所属組織やカーストを表示。空白を含む名前も補完できます。同名や数字の名前は補完の区別表記を使います | 所属者 |
 | `/kguest revoke 青空国 Alex` | 有効なゲスト招待を取り消します | 招待者または国王 |
 | `/kbalance <get\|set\|add\|take> <プレイヤー> [金額]` | 共通通貨の残高を確認・補正します。プレイヤーは名前・セレクタ・UUID で指定できます | `kenkoku.balance.admin` |
-| `/krecovery list` / `/krecovery trade <プレイヤー> <取引ID> [--reason 理由...]` / `/krecovery banknote <プレイヤー> <DEPOSIT\|WITHDRAWAL> <金額> [--reason 理由...]` | 国の招待は帳簿の「保留中の招待」で確認します。このコマンドは復旧待ちの取引・紙幣を一覧し、対象を完全一致で指定した場合だけ保留を解除します（決済・返金・再実行は行いません） | `kenkoku.recovery.admin` |
+| `/krecovery list [ページ]` / `/krecovery trade <プレイヤー> <取引ID> [--reason 理由...]` / `/krecovery banknote <プレイヤー> <DEPOSIT\|WITHDRAWAL> <金額> [--reason 理由...]` | 国の招待は帳簿の「保留中の招待」で確認します。このコマンドは復旧待ちの取引・紙幣を一覧し、対象を完全一致で指定した場合だけ保留を解除します（決済・返金・再実行は行いません） | `kenkoku.recovery.admin` |
 | `/npcspawn <egg\|place> <NPC ID>` | NPC のスポーンエッグを取得、または配置します | `kenkoku.npc.spawn` |
 | `/npcupdate` | 定義ファイルを再読込し、配置済み NPC を置き換えます | `kenkoku.npc.spawn` |
 | `/kitem give <プレイヤー> <識別子> [値] [データ...]` | アイテムを付与します。対象は名前・セレクタ（`@s` は実行者自身）・UUID で指定できます。識別子が `wallet` ならお財布（値は指定不可）、`banknote` なら金額（正の整数）、`spawn_egg` なら NPC ID（正の整数）、`country_invitation` なら招待状（値は指定不可）、`country_management` なら国王用の帳簿（値は指定不可）、`trade_ticket` なら取引チケット（値は指定不可）を渡し、それ以外はオリジナルアイテムとして `[値]` を個数、以降をデータとして扱います | `kenkoku.item.admin` |
 | `/kembed <acquire/pickup/cursor/move/use/consume/drop>[,...] [--consume/--keep] <command...>` / `/kembed clear` | 手に持ったアイテムへトリガー別のコマンドを設定・削除します。トリガーはカンマ区切りで複数指定でき、コマンド列は共通です。`--consume` は1件でもコマンドが実行された場合にアイテムを1個削除し、1件も実行されなかった場合は削除しません。実行できるコマンドは `config.yml` の `items.embedded-command-allowlist` に限定されます | `kenkoku.item.admin`（実質コンソールコマンド実行権限） |
-| `/kcountry <create\|rename\|delete> <ID> [名前]` / `/kcountry king <add\|remove> <国名> <プレイヤー>` / `/kcountry import\|export` | 国と国王を管理します。`king add` は国名で国を指定し、対象プレイヤーをその国の国民と国王役職（`king`）にも登録します（既に別の国に所属している場合は拒否）。国名に空白がある場合は引用符なしで入力します。`king remove` は国籍と他の役職を残し、最後の国で解任したときに `king` を解除します。`delete` は所属者を解除して履歴を残します。`import` は国定義ファイルを取り込み、`export` は有効な国をファイルへ書き出します（バックアップ） | `kenkoku.country.admin` |
+| `/kcountry create <ID> <国名>` / `/kcountry rename <国名> [--] <新しい国名>` / `/kcountry delete <国名>` / `/kcountry king <add\|remove> <国名> <プレイヤー>` / `/kcountry import\|export` | 国と国王を管理します。`king add` は国名で国を指定し、対象プレイヤーをその国の国民と国王役職（`king`）にも登録します（既に別の国に所属している場合は拒否）。国名に空白がある場合は引用符なしで入力します。`king remove` は国籍と他の役職を残し、最後の国で解任したときに `king` を解除します。`delete` は所属者を解除して履歴を残します。`import` は国定義ファイルを取り込み、`export` は有効な国をファイルへ書き出します（バックアップ） | `kenkoku.country.admin` |
 | `/knationality <set\|leave> <プレイヤー> [国名]` | 国名で補完し、空白を含む国名も指定できます。旧形式の数値IDは別の国名と重複しないときに使えます。プレイヤーは名前・セレクタ・UUID で指定できます | `kenkoku.country.admin` |
-| `/krole list [国名]` / `/krole assign <プレイヤー> <役職>` / `/krole remove <プレイヤー> <役職>` / `/krole reload` | 役職を一覧・付与・解除・再読込します。一覧は国名で絞り込めます。対象は名前・セレクタ・UUID で指定でき、オフラインの既知名も受け付けます | `kenkoku.role.admin` |
+| `/krole list [国名] [--page 番号]` / `/krole assign <プレイヤー> <役職>` / `/krole remove <プレイヤー> <役職>` / `/krole reload` | 役職を一覧・付与・解除・再読込します。一覧は国名で絞り込めます。対象は名前・セレクタ・UUID で指定でき、オフラインの既知名も受け付けます | `kenkoku.role.admin` |
 | Skript 式・エフェクト | 「Skript 連携」を参照 | Skript 導入時のみ登録 |
 
-`/countryupdate`・`/kgive`・`/ksystemitem` は廃止しました。それぞれ `/kcountry import|export`・`/kitem give` を使ってください（旧名のエイリアスはありません）。`/kcountry item` も廃止し、国王用の帳簿は `/kitem give <プレイヤー> country_management` で配布します。
+`/countryupdate`・`/kgive`・`/ksystemitem` は廃止しました。それぞれ `/kcountry import [ページ]|export`・`/kitem give` を使ってください（旧名のエイリアスはありません）。`/kcountry item` も廃止し、国王用の帳簿は `/kitem give <プレイヤー> country_management` で配布します。
 
 `/kitem give` の識別子 `wallet`・`banknote`・`spawn_egg`・`country_invitation`・`country_management`・`territory_claim`・`guest_invitation`・`trade_ticket` は予約されており、オリジナルアイテムには使えません。同名のオリジナルアイテム定義は読み込み時に不正として扱われます。
+
+国名は補完から選択します。例は `/kcountry rename New Town -- West City` です。新しい国名に空白が含まれる場合は `--` で区切ります。数字の国名は `国:7` のように指定します。`/npcupdate 2`、`/kupdate 2`、`/kcountry import 2` は直近の更新結果の2ページ目を表示し、再実行しません。
 
 ## パッケージ構成
 
@@ -93,7 +95,7 @@ permissions = ["kenkoku.role.king", "kenkoku.country.admin"]
 - 権限適用は参加時・付与/解除・再読込後に対象プレイヤーへ再適用し、退出時とプラグイン無効化時に attachment を解放します。再適用時は旧 attachment を必ず外すため二重付与しません。役職の読み取りに失敗した場合は既存の権限を維持し、失敗を通知します。`roles.apply-permissions: false` の場合は何も適用しません。
 - 付与データに定義の無い役職 ID が残っている場合は警告しますが、勝手に削除しません。
 - 帳簿の国民一覧では、各プレイヤーの頭に代表の役職名を表示します。数字だけの役職IDを数値の降順で優先し、その他は辞書順の降順です。複数ある場合は `...` を付け、頭にカーソルを合わせると接続状態と全役職名が表示されます。新しいプラグインと `skript/kenkoku-country.sk` を一緒に更新してください。
-- `/krole list [国名]` は役職一覧と全保持者（オフライン含む）を所属国付きで表示し、国名を指定するとその国に所属するプレイヤーの付与だけに絞り込みます。定義から消えた役職の付与は `(定義なし)` として表示します。`/krole reload` は `roles.directory` の再読込と権限の再適用を行います。
+- `/krole list [国名] [--page 番号]` は役職一覧と全保持者（オフライン含む）を所属国付きで表示し、国名を指定するとその国に所属するプレイヤーの付与だけに絞り込みます。定義から消えた役職の付与は `(定義なし)` として表示します。`/krole reload` は `roles.directory` の再読込と権限の再適用を行います。
 
 ### 旧形式（`roles.file`）からの移行
 
@@ -103,7 +105,7 @@ permissions = ["kenkoku.role.king", "kenkoku.country.admin"]
 
 1. `config.yml` の `roles.file` を `roles.directory` に置き換えます（旧ファイルが `roles/roles.conf` なら `directory: roles`）。
 2. 旧ファイルをそのまま役職ディレクトリに置くか、`roles/king.conf` のように 1ファイル=1役職へ分割します。
-3. `/krole list [国名]` で役職と保持者が変わっていないことを確認し、不要になった旧ファイルを削除します。バックアップは役職ディレクトリの外へ退避します。
+3. `/krole list [国名] [--page 番号]` で役職と保持者が変わっていないことを確認し、不要になった旧ファイルを削除します。バックアップは役職ディレクトリの外へ退避します。
 
 ## 埋め込みコマンド（/kembed）
 
@@ -119,7 +121,7 @@ permissions = ["kenkoku.role.king", "kenkoku.country.admin"]
 - 取引画面の結果は表示用です。標準の取引イベントをキャンセルし、登録済みNPC・画面・取引ID・チケットを検証した要求だけを専用処理へ渡します。
 - 国・国籍は `/kcountry`・`/knationality` で管理します。国を削除すると所属者は解除され、`nationality_history` に履歴が残ります。
 - テレポートの料金・権限制御は `/ptp`・`/pts`・Skript エフェクトで共通の処理を通ります。移動成功後に課金し、未課金・課金不明はログに残します。
-- 取引と紙幣の不確定状態は DB に保留として記録し、同じ操作の再実行を拒否します。自動照合は行わず、運営は `/krecovery list` で保留を確認し、`/krecovery trade <プレイヤー> <取引ID> [--reason 理由...]` / `/krecovery banknote <プレイヤー> <DEPOSIT\|WITHDRAWAL> <金額> [--reason 理由...]` で対象を完全一致で指定して解除します。プレイヤーは名前・セレクタ・UUID で指定できます。解除だけでは決済・返金・再実行を行わないため、結果を確認してから解除してください。解除時は実行者・対象・日時・理由が INFO ログに残ります。理由は200文字以内で、省略時は「未指定」です。
+- 取引と紙幣の不確定状態は DB に保留として記録し、同じ操作の再実行を拒否します。自動照合は行わず、運営は `/krecovery list [ページ]` で保留を確認し、`/krecovery trade <プレイヤー> <取引ID> [--reason 理由...]` / `/krecovery banknote <プレイヤー> <DEPOSIT\|WITHDRAWAL> <金額> [--reason 理由...]` で対象を完全一致で指定して解除します。プレイヤーは名前・セレクタ・UUID で指定できます。解除だけでは決済・返金・再実行を行わないため、結果を確認してから解除してください。解除時は実行者・対象・日時・理由が INFO ログに残ります。理由は200文字以内で、省略時は「未指定」です。
 
 ## 取引の支払いと受渡し（P019〜P021）
 

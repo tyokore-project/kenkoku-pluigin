@@ -30,13 +30,15 @@ public final class PtpCommand implements CommandExecutor, TabCompleter {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         try {
-            return switch (args.length) {
-                case 1 -> CommandCompletions.filter(pointNames(), args[0]);
-                // Target is operator-only (see TeleportArguments); the fee is numeric.
-                case 2 -> sender.hasPermission(TeleportArguments.PERMISSION)
-                        ? CommandCompletions.onlinePlayers(sender, args[1]) : List.of();
-                default -> List.of();
-            };
+            if (args.length == 0) return List.of();
+            var points = pointNames();
+            var result = new ArrayList<>(CommandCompletions.words(points, args, 0));
+            int last = args.length - 1;
+            if (last > 0 && sender.hasPermission(TeleportArguments.PERMISSION)
+                    && points.contains(String.join(" ", java.util.Arrays.copyOf(args, last)))) {
+                result.addAll(CommandCompletions.onlinePlayers(sender, args[last]));
+            }
+            return result;
         } catch (SQLException e) {
             return List.of();
         }

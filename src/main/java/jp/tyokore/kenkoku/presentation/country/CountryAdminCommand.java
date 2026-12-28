@@ -1,7 +1,6 @@
 package jp.tyokore.kenkoku.presentation.country;
 
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -45,29 +44,34 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(PERMISSION) || args.length == 0) return List.of();
         try {
+            if (args.length >= 3 && args[0].equals("king")) {
+                if (!List.of("add", "remove").contains(args[1])) return List.of();
+                var names = labels(countries);
+                var options = new java.util.ArrayList<>(CommandCompletions.words(names, args, 2));
+                if (args.length > 3 && names.contains(String.join(" ", Arrays.copyOfRange(args, 2, args.length - 1))))
+                    options.addAll(CommandCompletions.onlinePlayers(sender, args[args.length - 1]));
+                return options;
+            }
             return switch (args.length) {
                 case 1 -> CommandCompletions.filter(List.of("create", "rename", "delete", "king", "manage", "import", "export"), args[0]);
                 case 2 -> args[0].equals("king")
                         ? CommandCompletions.filter(List.of("add", "remove"), args[1])
-                        : (args[0].equals("rename") || args[0].equals("delete")) ? countryIds(args[1]) : List.of();
-                case 3 -> args[0].equals("king") ? countryNames(args[2]) : List.of();
-                default -> args[0].equals("king") ? CommandCompletions.onlinePlayers(sender, args[args.length - 1]) : List.of();
+                        : (args[0].equals("rename") || args[0].equals("delete")) ? countryNames(args, 1) : List.of();
+                default -> (args[0].equals("rename") || args[0].equals("delete")) ? countryNames(args, 1) : List.of();
             };
         } catch (SQLException e) {
             return List.of();
         }
     }
 
-    private List<String> countryIds(String prefix) throws SQLException {
-        var ids = new ArrayList<String>();
-        for (var country : countries.activeNames()) ids.add(String.valueOf(country.id()));
-        return CommandCompletions.filter(ids, prefix);
+    /** Completes the remainder of the last argument, so names with spaces can be completed word by word. */
+    private List<String> countryNames(String[] args, int start) throws SQLException {
+        return CommandCompletions.words(labels(countries), args, start);
     }
 
-    private List<String> countryNames(String prefix) throws SQLException {
-        var names = new ArrayList<String>();
-        for (var country : countries.activeNames()) names.add(country.name());
-        return CommandCompletions.filter(names, prefix);
+    static List<String> labels(CountryRepository countries) throws SQLException {
+        return countries.activeNames().stream().map(CountryRepository.CountryName::name)
+                .map(name -> numericId(name) != null || name.startsWith("国:") ? "国:" + name : name).toList();
     }
 
     @Override
@@ -81,18 +85,27 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
             String action = args[0].toLowerCase(Locale.ROOT);
             switch (action) {
                 case "create" -> {
-                    if (args.length != 3) throw new IllegalArgumentException();
-                    countries.create(Integer.parseInt(args[1]), args[2]);
+                    if (args.length < 3) throw new IllegalArgumentException();
+                    String created = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
+                    countries.create(Integer.parseInt(args[1]), created);
+                    sender.sendMessage("§a国「" + created + "」を作成しました。");
+                    return true;
                 }
                 case "rename" -> {
-                    if (args.length != 3) throw new IllegalArgumentException();
-                    int id = Integer.parseInt(args[1]);
-                    var country = existing(id);
-                    countries.save(new Country(id, args[2], country.kings()));
+                    if (args.length < 3) throw new IllegalArgumentException();
+                    int separator = Arrays.asList(args).indexOf("--");
+                    int end = separator == -1 ? args.length - 1 : separator;
+                    if (end <= 1 || separator == args.length - 1) throw new IllegalArgumentException();
+                    var target = country(String.join(" ", Arrays.copyOfRange(args, 1, end)));
+                    Country current = existing(target.id());
+                    String newName = String.join(" ", Arrays.copyOfRange(args, separator == -1 ? end : end + 1, args.length));
+                    countries.save(new Country(current.id(), newName, current.kings()));
+                    sender.sendMessage("§a国「" + current.name() + "」を「" + newName + "」に更新しました。");
+                    return true;
                 }
                 case "king" -> {
                     if (args.length < 4) throw new IllegalArgumentException();
-                    var country = existing(String.join(" ", Arrays.copyOfRange(args, 2, args.length - 1)));
+                    var country = country(String.join(" ", Arrays.copyOfRange(args, 2, args.length - 1)));
                     UUID king = PlayerTargets.uuid(sender, args[args.length - 1]);
                     if (args[1].equals("add")) {
                         boolean defined = roles.find(KING_ROLE).isPresent();
@@ -108,11 +121,14 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
                     } else {
                         throw new IllegalArgumentException();
                     }
+                    sender.sendMessage("§a国「" + country.name() + "」の国王 " + PlayerTargets.displayName(king) + " を更新しました。");
+                    return true;
                 }
                 case "delete" -> {
-                    if (args.length != 2) throw new IllegalArgumentException();
-                    service.delete(Integer.parseInt(args[1]));
-                    sender.sendMessage("§a国を削除しました。");
+                    if (args.length < 2) throw new IllegalArgumentException();
+                    var country = country(String.join(" ", Arrays.copyOfRange(args, 1, args.length)));
+                    service.delete(country.id());
+                    sender.sendMessage("§a国「" + country.name() + "」を削除しました。");
                     return true;
                 }
                 case "manage" -> {
@@ -122,18 +138,21 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
                     return true;
                 }
                 case "import", "export" -> {
+                    if (action.equals("import") && args.length == 2 && args[1].matches("[0-9]+")) {
+                        update.page(sender, args[1]);
+                        return true;
+                    }
                     if (args.length != 1) throw new IllegalArgumentException();
                     update.run(sender, action);
                     return true;
                 }
                 default -> throw new IllegalArgumentException();
             }
-            sender.sendMessage("§a国を更新しました。");
         } catch (NumberFormatException e) {
             sender.sendMessage("§cID は整数で指定してください。");
         } catch (IllegalArgumentException e) {
             sender.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /kcountry <create|rename> <ID> <名前> | /kcountry delete <ID> | /kcountry king <add|remove> <国名> <プレイヤー> | /kcountry manage | /kcountry import|export"
+                    ? "使い方: /kcountry create <ID> <名前> | /kcountry rename <国名> <新しい国名> | /kcountry delete <国名> | /kcountry king <add|remove> <国名> <プレイヤー> | /kcountry manage | /kcountry import [ページ]|export"
                     : e.getMessage()));
         } catch (SQLException e) {
             sender.sendMessage("§c国の保存に失敗しました。");
@@ -146,9 +165,10 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
         if (online != null && !applier.apply(online)) {
             if (removing) {
                 applier.detach(online);
-                sender.sendMessage("§c権限を再取得できなかったため、役職権限を一時解除しました。再参加してください。");
+                sender.sendMessage("§c" + PlayerTargets.displayName(king)
+                        + " の権限を再取得できなかったため、役職権限を一時解除しました。再参加してください。");
             } else {
-                sender.sendMessage("§c国王ロールの権限反映に失敗しました。");
+                sender.sendMessage("§c" + PlayerTargets.displayName(king) + " の国王ロールの権限反映に失敗しました。");
             }
         }
     }
@@ -157,10 +177,39 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
         return countries.find(id).orElseThrow(() -> new IllegalArgumentException("存在しない国 ID です: " + id));
     }
 
-    private CountryRepository.CountryName existing(String name) throws SQLException {
+    private CountryRepository.CountryName country(String name) throws SQLException {
+        return country(countries, name);
+    }
+
+    /** Resolves an active country by name, or by legacy numeric ID when it does not collide with another country. */
+    static CountryRepository.CountryName country(CountryRepository countries, String name) throws SQLException {
+        boolean explicit = name.startsWith("国:");
+        if (explicit) name = name.substring(2);
+        Integer numericId = explicit ? null : numericId(name);
+        CountryRepository.CountryName named = null;
+        CountryRepository.CountryName legacy = null;
         for (var country : countries.activeNames()) {
-            if (country.name().equalsIgnoreCase(name)) return country;
+            boolean sameName = country.name().equalsIgnoreCase(name)
+                    || (numericId != null && numericId.equals(numericId(country.name())));
+            if (sameName) {
+                if (named != null) throw new IllegalArgumentException("同名の国が重複しています: " + name);
+                named = country;
+            }
+            if (numericId != null && country.id() == numericId) legacy = country;
         }
+        if (named != null && legacy != null && named.id() != legacy.id()) {
+            throw new IllegalArgumentException("国名と別の国のIDが重複しています: " + name);
+        }
+        if (named != null) return named;
+        if (legacy != null) return legacy;
         throw new IllegalArgumentException("存在しない国名です: " + name);
+    }
+
+    private static Integer numericId(String name) {
+        try {
+            return Integer.parseInt(name);
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
     }
 }

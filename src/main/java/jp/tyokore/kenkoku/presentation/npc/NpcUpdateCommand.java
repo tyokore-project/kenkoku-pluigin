@@ -25,9 +25,10 @@ public final class NpcUpdateCommand implements CommandExecutor, TabCompleter {
         this.format = format;
     }
 
+    private final jp.tyokore.kenkoku.presentation.command.CommandList.Report report = new jp.tyokore.kenkoku.presentation.command.CommandList.Report("NPC名", "/npcupdate");
+
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
-        // No arguments: the executor ignores any given args, so nothing to complete.
         return List.of();
     }
 
@@ -37,10 +38,15 @@ public final class NpcUpdateCommand implements CommandExecutor, TabCompleter {
             sender.sendMessage("§c権限がありません。");
             return true;
         }
+        if (args.length > 0) {
+            report.show(sender, args.length == 1 ? args[0] : "");
+            return true;
+        }
         try {
             var result = service.refresh(npcDirectory, tradeDirectory, format);
             sender.sendMessage("§a=== NPC 更新 ===");
             showResult(sender, result);
+            report.publish(sender, result.applied());
         } catch (IOException | SQLException e) {
             sender.sendMessage("§cNPC の更新に失敗しました。");
         }
@@ -52,6 +58,5 @@ public final class NpcUpdateCommand implements CommandExecutor, TabCompleter {
         sender.sendMessage("§7- 失敗: §c" + result.failed() + "件");
         sender.sendMessage("§7- 消失: §e" + result.missing() + "件");
         sender.sendMessage("§7- ファイル不正: §c" + result.rejectedFiles() + "件");
-        if (!result.applied().isEmpty()) CommandList.section(sender, "NPC名", result.applied());
     }
 }

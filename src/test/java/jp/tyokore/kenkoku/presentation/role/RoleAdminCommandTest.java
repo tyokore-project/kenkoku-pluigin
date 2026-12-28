@@ -3,7 +3,6 @@ package jp.tyokore.kenkoku.presentation.role;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -78,7 +77,7 @@ class RoleAdminCommandTest {
     @Test void listsStoredHoldersWithCountryAndReloads() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
         when(service.allAssignments()).thenReturn(List.of(new RoleRepository.Assignment(aliceId, "king")));
-        when(nationalities.countryOf(aliceId)).thenReturn(OptionalInt.of(1));
+        when(nationalities.memberships()).thenReturn(java.util.Map.of(aliceId, 1));
         var command = command();
         command.onCommand(sender, null, "krole", new String[] {"list"});
         verify(sender).sendMessage(contains("国王"));
@@ -92,7 +91,7 @@ class RoleAdminCommandTest {
     @Test void listUsesTheUnifiedDisplayFormat() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
         when(service.allAssignments()).thenReturn(List.of(new RoleRepository.Assignment(aliceId, "king")));
-        when(nationalities.countryOf(aliceId)).thenReturn(OptionalInt.of(1));
+        when(nationalities.memberships()).thenReturn(java.util.Map.of(aliceId, 1));
         var command = command();
         command.onCommand(sender, null, "krole", new String[] {"list"});
         var messages = org.mockito.ArgumentCaptor.forClass(String.class);
@@ -110,7 +109,6 @@ class RoleAdminCommandTest {
         when(carol.getName()).thenReturn("Carol");
         bukkit.when(() -> Bukkit.getPlayer(carolId)).thenReturn(null);
         bukkit.when(() -> Bukkit.getOfflinePlayer(carolId)).thenReturn(carol);
-        when(nationalities.countryOf(carolId)).thenReturn(OptionalInt.empty());
         when(service.allAssignments()).thenReturn(List.of(
                 new RoleRepository.Assignment(carolId, "king"),
                 new RoleRepository.Assignment(carolId, "commoner")));
@@ -119,13 +117,13 @@ class RoleAdminCommandTest {
         verify(sender, times(2)).sendMessage(contains("Carol (無所属)"));
         bukkit.verify(() -> Bukkit.getOfflinePlayer(carolId), times(1));
         verify(carol, times(1)).getName();
-        verify(nationalities, times(1)).countryOf(carolId);
+        verify(nationalities, times(1)).memberships();
     }
 
     @Test void listsAssignmentsForRolesWithoutDefinition() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
         when(service.allAssignments()).thenReturn(List.of(new RoleRepository.Assignment(aliceId, "former_king")));
-        when(nationalities.countryOf(aliceId)).thenReturn(OptionalInt.of(2));
+        when(nationalities.memberships()).thenReturn(java.util.Map.of(aliceId, 2));
         var command = command();
         command.onCommand(sender, null, "krole", new String[] {"list"});
         verify(sender).sendMessage(contains("former_king (定義なし)"));
@@ -135,7 +133,7 @@ class RoleAdminCommandTest {
     @Test void listsStoredAssignmentsEvenWithoutDefinitions() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
         when(service.allAssignments()).thenReturn(List.of(new RoleRepository.Assignment(aliceId, "king")));
-        when(nationalities.countryOf(aliceId)).thenReturn(OptionalInt.of(1));
+        when(nationalities.memberships()).thenReturn(java.util.Map.of(aliceId, 1));
         var command = command();
         when(service.definitions()).thenReturn(Map.of());
         command.onCommand(sender, null, "krole", new String[] {"list"});
@@ -162,8 +160,7 @@ class RoleAdminCommandTest {
         when(service.allAssignments()).thenReturn(List.of(
                 new RoleRepository.Assignment(aliceId, "king"),
                 new RoleRepository.Assignment(carolId, "king")));
-        when(nationalities.countryOf(aliceId)).thenReturn(OptionalInt.of(1));
-        when(nationalities.countryOf(carolId)).thenReturn(OptionalInt.of(2));
+        when(nationalities.memberships()).thenReturn(java.util.Map.of(aliceId, 1, carolId, 2));
         var command = command();
         command.onCommand(sender, null, "krole", new String[] {"list", "建国"});
         verify(sender).sendMessage(contains("Alice (建国)"));
@@ -242,7 +239,7 @@ class RoleAdminCommandTest {
                 command.onTabComplete(sender, null, "krole", new String[] {"assign", "Alice", "k"}));
         assertEquals(List.of("commoner", "king"),
                 command.onTabComplete(sender, null, "krole", new String[] {"remove", "Alice", ""}));
-        assertEquals(List.of("建国", "秋津"),
+        assertEquals(List.of("建国", "秋津", "--page"),
                 command.onTabComplete(sender, null, "krole", new String[] {"list", ""}));
         assertEquals(List.of("建国"),
                 command.onTabComplete(sender, null, "krole", new String[] {"list", "建"}));

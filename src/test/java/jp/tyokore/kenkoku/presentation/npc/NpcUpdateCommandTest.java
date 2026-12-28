@@ -20,6 +20,17 @@ class NpcUpdateCommandTest {
         return new NpcUpdateCommand(refresh, directory, directory, "hocon");
     }
 
+    @Test void readingPageTwoDoesNotReloadAgain() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        var names = java.util.stream.IntStream.rangeClosed(1, 11).mapToObj(i -> "NPC" + i).toList();
+        when(refresh.refresh(directory, directory, "hocon")).thenReturn(new RefreshResult(11, 0, 0, 0, names));
+        var cmd = command();
+        cmd.onCommand(sender, null, "npcupdate", new String[0]);
+        cmd.onCommand(sender, null, "npcupdate", new String[]{"2"});
+        verify(refresh, times(1)).refresh(directory, directory, "hocon");
+        verify(sender).sendMessage("§7- §fNPC11");
+    }
+
     @Test void showsResultOnSeparateLinesWithCounts() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
         when(refresh.refresh(directory, directory, "hocon"))

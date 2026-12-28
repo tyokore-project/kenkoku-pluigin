@@ -45,10 +45,12 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
         try {
             return switch (args.length) {
                 case 1 -> CommandCompletions.filter(List.of("list", "trade", "banknote"), args[0]);
-                case 2 -> CommandCompletions.onlinePlayers(sender, args[1]);
+                case 2 -> List.of("trade", "banknote").contains(args[0]) ? CommandCompletions.onlinePlayers(sender, args[1]) : List.of();
                 case 3 -> args[0].equals("trade") ? tradeIds(sender, args[1], args[2])
                         : args[0].equals("banknote") ? banknoteKinds(sender, args[1], args[2]) : List.of();
-                case 4 -> args[0].equals("banknote") ? banknoteValues(sender, args[1], args[2], args[3]) : List.of();
+                case 4 -> args[0].equals("banknote") ? banknoteValues(sender, args[1], args[2], args[3])
+                        : args[0].equals("trade") ? CommandCompletions.filter(List.of("--reason"), args[3]) : List.of();
+                case 5 -> args[0].equals("banknote") ? CommandCompletions.filter(List.of("--reason"), args[4]) : List.of();
                 default -> List.of();
             };
         } catch (IllegalArgumentException | SQLException e) {
@@ -96,8 +98,8 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
             if (args.length == 0) throw new IllegalArgumentException();
             switch (args[0]) {
                 case "list" -> {
-                    if (args.length != 1) throw new IllegalArgumentException();
-                    list(sender);
+                    if (args.length > 2) throw new IllegalArgumentException();
+                    list(sender, args.length == 1 ? "1" : args[1]);
                 }
                 case "trade" -> {
                     String reason = reason(args, 3);
@@ -133,24 +135,20 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
         return true;
     }
 
-    private void list(CommandSender sender) throws SQLException {
+    private void list(CommandSender sender, String page) throws SQLException {
         var pendingTrades = trades.pending();
         var pendingNotes = notes.all();
-        sender.sendMessage("§a=== 取引・紙幣の復旧待ち ===");
-        if (pendingTrades.isEmpty() && pendingNotes.isEmpty()) {
-            sender.sendMessage("§7- なし");
-            return;
-        }
-        if (!pendingTrades.isEmpty()) sender.sendMessage("§e## 取引（" + pendingTrades.size() + "件）");
+        var rows = new ArrayList<String>();
         for (var pending : pendingTrades) {
-            sender.sendMessage("§7- §f" + PlayerTargets.displayName(pending.player()) + " §7ID: §e" + pending.tradeId()
+            rows.add(PlayerTargets.displayName(pending.player()) + " §7取引 ID: §e" + pending.tradeId()
                     + " §7理由: §e" + pending.reason());
         }
-        if (!pendingNotes.isEmpty()) sender.sendMessage("§e## 紙幣（" + pendingNotes.size() + "件）");
         for (var pending : pendingNotes) {
-            sender.sendMessage("§7- §f" + PlayerTargets.displayName(pending.player()) + " §7種別: §e" + pending.kind()
+            rows.add(PlayerTargets.displayName(pending.player()) + " §7紙幣 種別: §e" + pending.kind()
                     + " §7金額: §e" + pending.value());
         }
+        rows.sort(String::compareTo);
+        jp.tyokore.kenkoku.presentation.command.CommandList.page(sender, "取引・紙幣の復旧待ち", rows, page, "/krecovery list");
     }
 
     private static String reason(String[] args, int start) {

@@ -107,7 +107,7 @@ class CommandTabCompletionTest {
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {""}));
             assertEquals(List.of("add", "remove"),
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", ""}));
-            assertEquals(List.of("1", "2"),
+            assertEquals(List.of("Alpha", "Beta"),
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {"rename", ""}));
             assertEquals(List.of("Alpha", "Beta"),
                     command.onTabComplete(permitted(), null, "kcountry", new String[] {"king", "add", ""}));
@@ -216,7 +216,7 @@ class CommandTabCompletionTest {
                 command.onTabComplete(sender, null, "pts", new String[] {""}));
         assertEquals(List.of("spawn"),
                 command.onTabComplete(sender, null, "pts", new String[] {"remove", ""}));
-        assertEquals(List.of("建国"),
+        assertEquals(List.of("建国", "-"),
                 command.onTabComplete(sender, null, "pts", new String[] {"spawn", "10", ""}));
         var noPerm = mock(Player.class);
         when(noPerm.hasPermission(anyString())).thenReturn(false);
@@ -248,8 +248,12 @@ class CommandTabCompletionTest {
         when(items.all()).thenReturn(new OriginalItemDefinitions(List.of(
                 new OriginalItemDefinitions.Definition(1, "apple_item", "minecraft:apple", "Apple",
                         List.of(), Map.of(), List.of()))));
+        var definitions = mock(NpcDefinitionRepository.class);
+        when(definitions.npcIds()).thenReturn(List.of(3, 52));
         var command = new KItemCommand(new OriginalItemGiveCommand(items, mock(OriginalItemFactory.class)),
-                mock(jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory.class));
+                mock(jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory.class), definitions);
+        assertEquals(List.of("52"), command.onTabComplete(permitted(), null, "kitem",
+                new String[]{"give", "Alice", "spawn_egg", "5"}));
         try (var bukkit = onlinePlayers(online("Alice", ALICE_ID))) {
             assertEquals(List.of("give"),
                     command.onTabComplete(permitted(), null, "kitem", new String[] {""}));
@@ -262,10 +266,23 @@ class CommandTabCompletionTest {
         }
     }
 
+    @Test void scriptArgumentsAndAllowedCommands() {
+        var event = mock(org.bukkit.event.server.TabCompleteEvent.class);
+        when(event.getSender()).thenReturn(mock(Player.class));
+        when(event.getBuffer()).thenReturn("/kenkoku-country ap");
+        new jp.tyokore.kenkoku.presentation.command.ScriptCompletions().complete(event);
+        org.mockito.Mockito.verify(event).setCompletions(List.of("approvals"));
+        var embed = new EmbeddedCommandCommand(mock(EmbeddedCommandEditor.class), List.of("say"));
+        assertEquals(List.of("say"), embed.onTabComplete(permitted(), null, "kembed",
+                new String[]{"use", "--keep", "s"}));
+    }
+
     @Test void kembedCompletesTriggersAndConsumeFlags() {
         var command = new EmbeddedCommandCommand(mock(EmbeddedCommandEditor.class));
         var sender = mock(Player.class);
         when(sender.hasPermission(anyString())).thenReturn(true);
+        assertEquals(List.of("use,drop"), command.onTabComplete(sender, null, "kembed", new String[]{"use,d"}));
+        assertTrue(command.onTabComplete(sender, null, "kembed", new String[]{"use,u"}).isEmpty());
         var triggers = command.onTabComplete(sender, null, "kembed", new String[] {""});
         assertTrue(triggers.containsAll(List.of("acquire", "use", "drop", "clear")), triggers.toString());
         assertEquals(List.of("--consume", "--keep"),

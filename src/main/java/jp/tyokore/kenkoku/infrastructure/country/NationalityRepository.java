@@ -135,6 +135,17 @@ public final class NationalityRepository {
         }
     }
 
+    public java.util.Map<UUID, Integer> memberships() throws SQLException {
+        return store.execute(connection -> {
+            var result = new java.util.HashMap<UUID, Integer>();
+            try (var query = connection.prepareStatement("SELECT player_uuid, country_id FROM nationalities");
+                 var rows = query.executeQuery()) {
+                while (rows.next()) result.put(UUID.fromString(rows.getString(1)), rows.getInt(2));
+            }
+            return result;
+        });
+    }
+
     public List<UUID> members(int countryId) throws SQLException {
         if (countryId <= 0) throw new IllegalArgumentException("Country ID must be positive");
         return store.execute(connection -> {

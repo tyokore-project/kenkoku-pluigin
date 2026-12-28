@@ -21,21 +21,26 @@ public final class TeleportArguments {
 
     public static Parsed parse(CommandSender sender, String[] args, TeleportPointRepository points)
             throws SQLException {
-        if (args.length < 1 || args.length > 3) throw new IllegalArgumentException();
+        if (args.length == 0) throw new IllegalArgumentException();
         boolean admin = sender.hasPermission(PERMISSION);
-        if (args.length > 1 && !admin) {
-            throw new IllegalArgumentException("料金や対象者を指定できるのは運営だけです");
+        StoredPoint point = null;
+        int end = args.length;
+        for (int i = args.length; i >= Math.max(1, args.length - (admin ? 2 : 0)); i--) {
+            var match = points.find(String.join(" ", java.util.Arrays.copyOf(args, i)));
+            if (match.isEmpty()) continue;
+            if (point != null) throw new IllegalArgumentException("ポイント名と対象者を一意に特定できません。");
+            point = match.get();
+            end = i;
         }
-        String target = args.length > 1 ? args[1] : null;
+        if (point == null) throw new IllegalArgumentException("そのポイントは見つかりませんでした: " + String.join(" ", args));
+        String target = end < args.length ? args[end] : null;
         Long fee = null;
-        if (args.length > 2) {
-            fee = Long.parseLong(args[2]);
+        if (args.length == end + 2) {
+            fee = Long.parseLong(args[end + 1]);
             if (fee < 0 || fee > MAX_FEE) {
                 throw new IllegalArgumentException("料金は 0〜" + MAX_FEE + " の範囲で指定してください");
             }
         }
-        StoredPoint point = points.find(args[0]).orElseThrow(
-                () -> new IllegalArgumentException("そのポイントは見つかりませんでした: " + args[0]));
         return new Parsed(point, fee, target);
     }
 }

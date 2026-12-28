@@ -33,18 +33,19 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(PERMISSION)) return List.of();
         try {
-            return switch (args.length) {
-                case 1 -> {
-                    var candidates = new ArrayList<String>(pointNames());
-                    candidates.add(0, "remove");
-                    yield CommandCompletions.filter(candidates, args[0]);
-                }
-                // Arg 2 is a fee (free text) or the point name after remove.
-                case 2 -> args[0].equals("remove") ? CommandCompletions.filter(pointNames(), args[1]) : List.of();
-                // Arg 3 is a country name.
-                case 3 -> args[0].equals("remove") ? List.of() : countryNames(args[2]);
-                default -> List.of();
-            };
+            if (args.length == 0) return List.of();
+            if (args.length > 1 && args[0].equals("remove")) return CommandCompletions.words(pointNames(), args, 1);
+            int fee = feeIndex(args);
+            if (fee < args.length - 1) {
+                var names = new ArrayList<String>();
+                for (var country : countries.activeNames()) names.add(country.name());
+                names.add("-");
+                return CommandCompletions.words(names, args, fee + 1);
+            }
+            var candidates = new ArrayList<>(pointNames());
+            candidates.add(0, "remove");
+            if (args.length > 1 && args[args.length - 1].isEmpty()) candidates.add(String.join(" ", args) + "-");
+            return CommandCompletions.words(candidates, args, 0);
         } catch (SQLException e) {
             return List.of();
         }
@@ -56,14 +57,26 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
         return names;
     }
 
-    private List<String> countryNames(String prefix) throws SQLException {
-        var names = new ArrayList<String>();
-        for (var country : countries.activeNames()) names.add(country.name());
-        return CommandCompletions.filter(names, prefix);
+    private static int feeIndex(String[] args) {
+        for (int i = 1; i < args.length; i++) {
+            if (args[i].equals("-") || args[i].matches("[+-]?[0-9]+")) return i;
+        }
+        return args.length;
+    }
+
+    private static String[] normalize(String[] args) {
+        if (args.length < 2) return args;
+        if (args[0].equals("remove"))
+            return new String[]{"remove", String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length))};
+        int fee = feeIndex(args);
+        if (fee == args.length) throw new NumberFormatException();
+        String name = String.join(" ", java.util.Arrays.copyOf(args, fee));
+        if (fee == args.length - 1) return new String[]{name, args[fee]};
+        return new String[]{name, args[fee], String.join(" ", java.util.Arrays.copyOfRange(args, fee + 1, args.length))};
     }
 
     @Override
-    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] input) {
         if (!sender.hasPermission(PERMISSION)) {
             sender.sendMessage("§c権限がありません。");
             return true;
@@ -73,6 +86,7 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         try {
+            var args = normalize(input);
             if (args.length < 1 || args.length > 3) throw new IllegalArgumentException();
             if (args[0].equals("remove")) {
                 if (args.length != 2) throw new IllegalArgumentException();

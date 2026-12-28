@@ -27,6 +27,13 @@ class TeleportArgumentsTest {
                 TeleportArguments.parse(player, new String[] {"spawn"}, points));
     }
 
+    @Test void multiWordPointDoesNotAuthorizeFeeOverrides() throws Exception {
+        when(points.find("New Town")).thenReturn(Optional.of(stored));
+        assertEquals(new Parsed(stored, null, null), TeleportArguments.parse(player, new String[]{"New", "Town"}, points));
+        assertThrows(IllegalArgumentException.class,
+                () -> TeleportArguments.parse(player, new String[]{"New", "Town", "Bob", "0"}, points));
+    }
+
     @Test void rejectsFeesAndTargetsForPlayers() throws Exception {
         when(player.hasPermission(anyString())).thenReturn(false);
 
