@@ -151,6 +151,10 @@ class ExternalDatabaseTest {
         assertThrows(IllegalArgumentException.class, () -> guests.accept(old));
         assertFalse(guests.isPending(old));
         assertTrue(guests.isPending(invite));
+        var expected = new GuestRepository.Revocable(country, guests.countryName(country), guest);
+        assertTrue(guests.revocable(member).contains(expected));
+        assertTrue(guests.revocable(king).contains(expected));
+        assertTrue(guests.revocable(guest).isEmpty());
         guests.cancel(old);
         assertFalse(land.canBuild(guest, plot));
         guests.accept(invite);

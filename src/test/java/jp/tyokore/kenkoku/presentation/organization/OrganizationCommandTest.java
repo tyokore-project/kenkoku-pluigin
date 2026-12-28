@@ -49,6 +49,7 @@ class OrganizationCommandTest {
         command.onCommand(other, null, "korg", confirm);
         command.onCommand(player, null, "korg", new String[]{"disband", UUID.randomUUID().toString(), "confirm"});
         verify(organizations).disband(id, actor, false);
+        verify(organizations).memberships(actor);
         verifyNoMoreInteractions(organizations);
         command.onCommand(player, null, "korg", request);
         command.onCommand(player, null, "korg", confirm);
@@ -80,8 +81,23 @@ class OrganizationCommandTest {
         var second = UUID.randomUUID();
         when(organizations.memberships(actor)).thenReturn(List.of(
                 new Membership(first, "A", false), new Membership(second, "B", true)));
-        assertEquals(List.of(second.toString()), command.onTabComplete(player, null, "korg", new String[]{"add", ""}));
-        assertEquals(List.of(first.toString(), second.toString()),
+        assertEquals(List.of("B"), command.onTabComplete(player, null, "korg", new String[]{"add", ""}));
+        assertEquals(List.of("A", "B"),
                 command.onTabComplete(player, null, "korg", new String[]{"leave", ""}));
+    }
+
+    @Test void completesAndExecutesSpacedNamesWithoutIds() throws Exception {
+        var player = mock(Player.class);
+        var actor = UUID.randomUUID();
+        var id = UUID.randomUUID();
+        when(player.getUniqueId()).thenReturn(actor);
+        when(organizations.memberships(actor)).thenReturn(List.of(new Membership(id, "New Club", true)));
+        assertEquals(List.of("Club"), command.onTabComplete(player, null, "", new String[]{"leave", "New", "C"}));
+        command.onCommand(player, null, "", new String[]{"leave", "New", "Club"});
+        verify(organizations).change(id, actor, Change.LEAVE, actor);
+        when(castes.targets(actor)).thenReturn(List.of(new CasteRepository.Target("1", "New Town", false)));
+        assertEquals(List.of("list", "show"), command.onTabComplete(player, null, "", new String[]{"caste", "New", "Town", ""}));
+        command.onCommand(player, null, "", new String[]{"caste", "New", "Town", "show"});
+        verify(castes).show("1", actor, actor);
     }
 }

@@ -50,13 +50,13 @@ commands:
 
   treasury:
     description: Manage the common currency treasury of your country or organization
-    usage: /treasury <balance|history> <国IDまたは組織UUID> | /treasury <deposit|withdraw> <国IDまたは組織UUID> <金額>
+    usage: /treasury <balance|history> <国名または組織名> | /treasury <deposit|withdraw> <国名または組織名> <金額>
   korg:
     description: 独立組織の作成と所属管理
-    usage: /korg create <組織名> | /korg list | /korg <add|promote> <組織ID> <オンラインプレイヤー> | /korg remove <組織ID> <オンラインプレイヤー|UUID> | /korg <leave|resign> <組織ID> | /korg disband <組織ID> [confirm] | /korg caste <国IDまたは組織UUID> <list|show [対象]|define 番号 名称|set 対象 番号|clear 対象>
+    usage: /korg create <組織名> | /korg list [ページ] | /korg <add|promote> <組織名> <オンラインプレイヤー> | /korg remove <組織名> <オンラインプレイヤー|UUID> | /korg <leave|resign> <組織名> | /korg disband <組織名> [confirm] | /korg caste <国名または組織名> <list [ページ]|show [対象]|define 番号 名称|set 対象 番号|clear 対象>
   kguest:
     description: ゲストの招待または資格を解除します
-    usage: /kguest revoke <国ID> <プレイヤー名|UUID>
+    usage: /kguest revoke <国名> <プレイヤー名|UUID>
   kcountry:
     description: Manage countries and their kings
     usage: /kcountry <create|rename> <ID> <name> | /kcountry delete <ID> | /kcountry king <add|remove> <country_name> <player|@selector|UUID> | /kcountry manage | /kcountry import|export

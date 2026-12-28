@@ -14,7 +14,7 @@ public final class PlayerTargets {
         var online = Bukkit.getPlayer(id);
         var profile = online != null ? online : Bukkit.getOfflinePlayer(id);
         String name = profile == null ? null : profile.getName();
-        return name == null ? id.toString() : name;
+        return name == null || name.isBlank() ? "名前不明" : name;
     }
 
     public static Player online(CommandSender sender, String arg) {

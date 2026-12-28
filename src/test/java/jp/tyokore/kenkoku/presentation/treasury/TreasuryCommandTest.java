@@ -33,7 +33,7 @@ class TreasuryCommandTest {
     @Test void rejectsConsoleInvalidArgumentsAndInvalidAmountsBeforeTransfer() {
         assertTrue(command.onCommand(mock(CommandSender.class), null, "treasury", new String[]{"balance", "1"}));
         assertFalse(run("balance"));
-        assertFalse(run("history", "1", "extra"));
+        assertTrue(run("history", "1", "extra"));
         assertFalse(run("withdraw", "1"));
         assertFalse(run("invalid", "1"));
         for (String amount : List.of("0", "-1", "1.5", "+1", "9223372036854775808")) {
@@ -58,8 +58,12 @@ class TreasuryCommandTest {
     @Test void historyShowsOperatorDirectionAmountAndJapanTime() throws Exception {
         String id = UUID.randomUUID().toString();
         when(treasury.history(actor, id)).thenReturn(List.of(new Entry(id, "G", actor, 0, 5, Action.WITHDRAW)));
-        assertTrue(run("history", id));
-        verify(player).sendMessage(contains("1970/01/01 09:00:00 出金 5 G " + actor));
+        try (var bukkit = mockStatic(org.bukkit.Bukkit.class)) {
+            bukkit.when(() -> org.bukkit.Bukkit.getPlayer(actor)).thenReturn(player);
+            when(player.getName()).thenReturn("Alice");
+            assertTrue(run("history", id));
+            verify(player).sendMessage(contains("1970/01/01 09:00:00 出金 5 G Alice"));
+        }
         assertTrue(run("history", "1"));
         verify(player).sendMessage(contains("履歴はありません"));
     }
@@ -72,6 +76,20 @@ class TreasuryCommandTest {
         assertTrue(run("deposit", "1", "5"));
         verify(treasury, times(1)).transfer(actor, "1", 5, Action.DEPOSIT);
         verify(player).sendMessage(contains("再実行せず"));
+    }
+
+    @Test void investigatorMustDisambiguateEvenWhenOneTargetIsLocal() throws Exception {
+        when(player.hasPermission("kenkoku.treasury.investigate")).thenReturn(true);
+        var country = new CasteRepository.Target("7", "青空", true);
+        var group = new CasteRepository.Target(UUID.randomUUID().toString(), "青空", false);
+        when(memberships.targets(actor)).thenReturn(List.of(country));
+        when(memberships.namedForInvestigation("青空")).thenReturn(List.of(country, group));
+        run("history", "青空");
+        verify(treasury, never()).investigate(any(), any());
+        run("history", "国:青空");
+        verify(treasury).investigate(actor, "7");
+        run("history", "組織:青空#" + group.id().substring(0, 8));
+        verify(treasury).investigate(actor, group.id());
     }
 
     @Test void investigationRequiresDedicatedPermissionAndNeverFallsBackOnAuditFailure() throws Exception {
@@ -90,9 +108,13 @@ class TreasuryCommandTest {
     }
 
     @Test void completesActionsAndOnlyThePlayersMemberships() throws Exception {
-        when(memberships.scopes(actor)).thenReturn(List.of("1", "22"));
+        when(memberships.targets(actor)).thenReturn(List.of(
+                new CasteRepository.Target("1", "北国", true), new CasteRepository.Target("22", "New Town", false)));
         assertEquals(List.of("deposit"), command.onTabComplete(player, null, "treasury", new String[]{"dep"}));
-        assertEquals(List.of("22"), command.onTabComplete(player, null, "treasury", new String[]{"history", "2"}));
+        assertEquals(List.of("Town"), command.onTabComplete(player, null, "treasury", new String[]{"history", "New", "T"}));
+        assertEquals(List.of("北国"), command.onTabComplete(player, null, "treasury", new String[]{"withdraw", ""}));
+        assertTrue(run("deposit", "New", "Town", "50"));
+        verify(treasury).transfer(actor, "22", 50, Action.DEPOSIT);
         assertTrue(command.onTabComplete(mock(CommandSender.class), null, "treasury", new String[]{""}).isEmpty());
     }
 }

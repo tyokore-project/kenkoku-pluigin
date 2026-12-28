@@ -328,7 +328,9 @@ public class KenkokuPlugin extends JavaPlugin {
             var guests = new GuestRepository(store);
             guests.clearPending();
             var guestMenu = new GuestMenu(this, guests, nationalityRepository);
-            Objects.requireNonNull(getCommand("kguest")).setExecutor(guestMenu);
+            var kguest = Objects.requireNonNull(getCommand("kguest"));
+            kguest.setExecutor(guestMenu);
+            kguest.setTabCompleter(guestMenu);
             var manager = getServer().getPluginManager();
             manager.registerEvents(new TerritoryGuard(land, getLogger()), this);
             manager.registerEvents(guestMenu, this);
