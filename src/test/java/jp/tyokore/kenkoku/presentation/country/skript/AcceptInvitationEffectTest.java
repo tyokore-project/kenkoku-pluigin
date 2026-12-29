@@ -52,7 +52,7 @@ class AcceptInvitationEffectTest {
         when(participant.getUniqueId()).thenReturn(participantId);
         when(invitations.accept(participantId, 1, 100)).thenReturn(AcceptResult.NOT_FOUND);
 
-        assertEquals("招待が見つかりません。", AcceptInvitationEffect.accept(
+        assertEquals("§c[エラー] §f招待が見つかりません。", AcceptInvitationEffect.accept(
                 invitations, countries, nationalities, participant, 1, 100));
 
         verifyNoInteractions(countries, nationalities);
@@ -63,7 +63,7 @@ class AcceptInvitationEffectTest {
         when(participant.getUniqueId()).thenReturn(participantId);
         when(invitations.accept(participantId, 1, 100)).thenThrow(new SQLException("保存に失敗"));
 
-        assertEquals("参加に失敗しました。", AcceptInvitationEffect.accept(
+        assertEquals("§c[エラー] §f参加に失敗しました。", AcceptInvitationEffect.accept(
                 invitations, countries, nationalities, participant, 1, 100));
 
         verifyNoInteractions(countries, nationalities);

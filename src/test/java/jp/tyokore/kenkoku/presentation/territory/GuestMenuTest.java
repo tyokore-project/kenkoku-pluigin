@@ -80,6 +80,9 @@ class GuestMenuTest {
             verify(repo, never()).cancel(any());
             verify(repo, never()).accept(any());
             verify(bag, never()).setItem(anyInt(), any());
+            verify(guest, times(2)).sendMessage(sender.getName() + " さんから New Town のゲスト招待です。");
+            verify(guest, times(2)).sendMessage("見逃した場合は「招待状」を右クリックまたはタップして再表示できます。");
+            verify(guest).sendMessage("§c[エラー] §fゲスト招待は無効になりました。再招待が必要です。");
         }
     }
 
@@ -95,5 +98,59 @@ class GuestMenuTest {
         assertEquals(java.util.List.of("Town"), menu.onTabComplete(actor, null, "", new String[]{"revoke", "New", "T"}));
         assertTrue(menu.onCommand(actor, null, "", new String[]{"revoke", "New", "Town", target.toString()}));
         verify(repo).revoke(7, target, id);
+        verify(actor, never()).sendMessage(org.mockito.ArgumentMatchers.contains("§c[エラー]"));
+    }
+
+    @org.junit.jupiter.api.Test void commandErrorsUseSharedPrefix() throws Exception {
+        var plugin = mock(JavaPlugin.class);
+        var repo = mock(GuestRepository.class);
+        var actor = mock(Player.class);
+        var console = mock(org.bukkit.command.CommandSender.class);
+        var id = UUID.randomUUID();
+        var target = UUID.randomUUID();
+        when(plugin.getLogger()).thenReturn(mock(java.util.logging.Logger.class));
+        when(actor.getUniqueId()).thenReturn(id);
+        var menu = new GuestMenu(plugin, repo, mock(NationalityRepository.class));
+
+        assertTrue(menu.onCommand(console, null, "", new String[]{"revoke", "New", "Town", target.toString()}));
+        verify(console).sendMessage("§c[エラー] §fゲーム内で実行してください。");
+
+        when(repo.revocable(id)).thenReturn(java.util.List.of());
+        assertTrue(menu.onCommand(actor, null, "", new String[]{"revoke", "99999999999999999999", target.toString()}));
+        verify(actor).sendMessage("§c[エラー] §f国名を確認してください。");
+
+        assertTrue(menu.onCommand(actor, null, "", new String[]{"revoke", "New", "Town", target.toString()}));
+        verify(actor).sendMessage("§c[エラー] §f対象が見つかりません。補完から選び直してください。");
+
+        when(repo.revocable(id)).thenReturn(java.util.List.of(new GuestRepository.Revocable(7, "New Town", target)));
+        doThrow(new java.sql.SQLException()).when(repo).revoke(7, target, id);
+        assertTrue(menu.onCommand(actor, null, "", new String[]{"revoke", "New", "Town", target.toString()}));
+        verify(actor).sendMessage("§c[エラー] §f処理結果を確認できません。再操作せず運営に連絡してください。");
+    }
+
+    @org.junit.jupiter.api.Test void inviteErrorUsesSharedPrefix() throws Exception {
+        var plugin = mock(JavaPlugin.class);
+        var repo = mock(GuestRepository.class);
+        var nationals = mock(NationalityRepository.class);
+        var menu = new GuestMenu(plugin, repo, nationals);
+        var sender = mock(Player.class);
+        var guest = mock(Player.class);
+        var event = mock(PlayerInteractEntityEvent.class);
+        var bag = mock(PlayerInventory.class);
+        var ticket = mock(ItemStack.class);
+        var id = UUID.randomUUID();
+        when(plugin.getServer()).thenReturn(mock(Server.class));
+        when(event.getPlayer()).thenReturn(sender);
+        when(event.getRightClicked()).thenReturn(guest);
+        when(event.getHand()).thenReturn(EquipmentSlot.HAND);
+        when(sender.getInventory()).thenReturn(bag);
+        when(sender.getUniqueId()).thenReturn(id);
+        when(bag.getItemInMainHand()).thenReturn(ticket);
+        when(nationals.countryOf(id)).thenReturn(OptionalInt.empty());
+        try (var identity = mockStatic(ItemIdentity.class)) {
+            identity.when(() -> ItemIdentity.get(ticket)).thenReturn("guest_invitation");
+            menu.invite(event);
+        }
+        verify(sender).sendMessage("§c[エラー] §f国民だけが招待できます。");
     }
 }

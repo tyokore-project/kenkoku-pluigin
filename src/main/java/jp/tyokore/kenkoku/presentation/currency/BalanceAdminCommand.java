@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.currency;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -42,7 +43,7 @@ public final class BalanceAdminCommand implements CommandExecutor, TabCompleter 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission("kenkoku.balance.admin")) {
-            sender.sendMessage("§c権限がありません。");
+            sender.sendMessage(GameError.format("権限がありません。"));
             return true;
         }
         try {
@@ -51,7 +52,7 @@ public final class BalanceAdminCommand implements CommandExecutor, TabCompleter 
             try {
                 player = PlayerTargets.uuid(sender, args[1]);
             } catch (IllegalArgumentException e) {
-                sender.sendMessage("§c" + e.getMessage());
+                sender.sendMessage(GameError.format(e.getMessage()));
                 return true;
             }
             if (args[0].equals("get")) {
@@ -69,12 +70,12 @@ public final class BalanceAdminCommand implements CommandExecutor, TabCompleter 
                 case "take" -> updated = service.withdraw(player, amount);
                 default -> throw new IllegalArgumentException();
             }
-            sender.sendMessage(updated ? "§a残高を更新しました。" : "§c残高不足または残高上限のため更新できません。");
+            sender.sendMessage(updated ? "§a残高を更新しました。" : GameError.format("残高不足または残高上限のため更新できません。"));
         } catch (IllegalArgumentException e) {
-            sender.sendMessage("§c使い方: /kbalance <get|set|add|take> <プレイヤー> [金額]");
+            sender.sendMessage(GameError.usage("/kbalance <get|set|add|take> <プレイヤー> [金額]"));
         } catch (SQLException e) {
             logger.log(Level.SEVERE, "Balance administration failed", e);
-            sender.sendMessage("§c残高の保存・取得に失敗しました。");
+            sender.sendMessage(GameError.format("残高の保存・取得に失敗しました。"));
         }
         return true;
     }

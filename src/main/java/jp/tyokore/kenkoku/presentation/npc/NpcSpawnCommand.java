@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.npc;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -50,11 +51,11 @@ public final class NpcSpawnCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("§cプレイヤー専用コマンドです。");
+            sender.sendMessage(GameError.format("ゲーム内で実行してください。"));
             return true;
         }
         if (!player.hasPermission(NpcSpawnEggListener.PERMISSION)) {
-            player.sendMessage("§c権限がありません。");
+            player.sendMessage(GameError.format("権限がありません。"));
             return true;
         }
         try {
@@ -65,7 +66,7 @@ public final class NpcSpawnCommand implements CommandExecutor, TabCompleter {
                 case "place" -> {
                     Block target = player.getTargetBlockExact(10);
                     if (target == null) {
-                        player.sendMessage("§c設置先のブロックを10ブロック以内で見てください。");
+                        player.sendMessage(GameError.format("設置先のブロックを10ブロック以内で見てください。"));
                         return true;
                     }
                     placement.place(player, npcId, target.getRelative(BlockFace.UP).getLocation().add(0.5, 0, 0.5));
@@ -73,7 +74,7 @@ public final class NpcSpawnCommand implements CommandExecutor, TabCompleter {
                 default -> throw new IllegalArgumentException();
             }
         } catch (IllegalArgumentException e) {
-            player.sendMessage("§c使い方: /npcspawn <egg|place> <NPC ID>");
+            player.sendMessage(GameError.usage("/npcspawn <egg|place> <NPC ID>"));
         }
         return true;
     }

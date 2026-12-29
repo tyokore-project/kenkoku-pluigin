@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.country;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
@@ -45,7 +46,7 @@ public final class NationalityAdminCommand implements CommandExecutor, TabComple
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(CountryAdminCommand.PERMISSION)) {
-            sender.sendMessage("§c権限がありません。");
+            sender.sendMessage(GameError.format("権限がありません。"));
             return true;
         }
         try {
@@ -69,11 +70,10 @@ public final class NationalityAdminCommand implements CommandExecutor, TabComple
                 default -> throw new IllegalArgumentException();
             }
         } catch (IllegalArgumentException e) {
-            sender.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /knationality <set|leave> <プレイヤー> [国名]"
-                    : e.getMessage()));
+            sender.sendMessage(e.getMessage() == null
+                    ? GameError.usage("/knationality <set|leave> <プレイヤー> [国名]") : GameError.format(e.getMessage()));
         } catch (SQLException e) {
-            sender.sendMessage("§c所属の保存に失敗しました。");
+            sender.sendMessage(GameError.format("所属の保存に失敗しました。"));
         }
         return true;
     }

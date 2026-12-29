@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.npc;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.function.Consumer;
@@ -81,7 +82,7 @@ public final class NpcTradeListener implements Listener {
             case SKRIPT -> {
                 // view_name is not reflected here: the Skript chest menu does not receive offer display names.
                 if (settings.tradeCommand().isBlank()) {
-                    player.sendMessage("§c" + UNAVAILABLE);
+                    player.sendMessage(GameError.format(UNAVAILABLE));
                 } else {
                     // Hand the NPC context over for one command; the script consumes it once.
                     TradeContext.set(player.getUniqueId(),
@@ -104,11 +105,11 @@ public final class NpcTradeListener implements Listener {
         try {
             offers = offers(stored);
         } catch (SQLException e) {
-            player.sendMessage("§c取引定義の取得に失敗しました。");
+            player.sendMessage(GameError.format("取引定義の取得に失敗しました。"));
             return;
         }
         if (offers.isEmpty()) {
-            player.sendMessage("§c表示できる取引がありません。");
+            player.sendMessage("§e表示できる取引がありません。");
             return;
         }
         trades.register(new MerchantView(npc, offers, tickets.get()));
@@ -121,11 +122,11 @@ public final class NpcTradeListener implements Listener {
         try {
             offers = offers(stored);
         } catch (SQLException e) {
-            player.sendMessage("§c取引定義の取得に失敗しました。");
+            player.sendMessage(GameError.format("取引定義の取得に失敗しました。"));
             return;
         }
         if (offers.isEmpty()) {
-            player.sendMessage("§c表示できる取引がありません。");
+            player.sendMessage("§e表示できる取引がありません。");
             return;
         }
         dialogs.show(player, Component.text(stored.name()), offers.stream().map(offer -> {

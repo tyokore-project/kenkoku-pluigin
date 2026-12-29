@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.item;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -20,7 +21,7 @@ import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
 /** Embeds operator commands into the item held in the main hand. */
 public final class EmbeddedCommandCommand implements CommandExecutor, TabCompleter {
     private static final String USAGE =
-            "§c使い方: /kembed <acquire|pickup|cursor|move|use|consume|drop>[,...] [--consume|--keep] <command...>"
+            "/kembed <acquire|pickup|cursor|move|use|consume|drop>[,...] [--consume|--keep] <command...>"
             + " | /kembed clear";
 
     private final EmbeddedCommandEditor editor;
@@ -64,11 +65,11 @@ public final class EmbeddedCommandCommand implements CommandExecutor, TabComplet
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(EmbeddedCommandEditor.PERMISSION)) {
-            sender.sendMessage("§c権限がありません。");
+            sender.sendMessage(GameError.format("権限がありません。"));
             return true;
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("§cプレイヤー専用コマンドです。");
+            sender.sendMessage(GameError.format("ゲーム内で実行してください。"));
             return true;
         }
         ItemStack item = player.getInventory().getItemInMainHand();
@@ -95,7 +96,7 @@ public final class EmbeddedCommandCommand implements CommandExecutor, TabComplet
             player.sendMessage("§a埋め込みコマンドを設定しました(" + commands.size() + "件)"
                     + (consume ? "・実行後にアイテムを1個削除" : ""));
         } catch (IllegalArgumentException e) {
-            player.sendMessage(USAGE);
+            player.sendMessage(GameError.usage(USAGE));
         }
         return true;
     }

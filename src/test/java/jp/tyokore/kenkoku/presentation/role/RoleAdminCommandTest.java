@@ -62,6 +62,13 @@ class RoleAdminCommandTest {
         return new RoleAdminCommand(service, applier, online, reload, nationalities, countries);
     }
 
+    @Test void invalidRoleNeverReachesRepository() throws Exception {
+        when(sender.hasPermission(anyString())).thenReturn(true);
+        command().onCommand(sender, null, "krole", new String[]{"remove", "Alice", "BAD!"});
+        verify(sender).sendMessage(contains("§c[エラー] §f役職IDは"));
+        verify(service, never()).remove(aliceId, "BAD!");
+    }
+
     @Test void assignsRemovesAndReapplies() throws Exception {
         when(sender.hasPermission(anyString())).thenReturn(true);
         var command = command();

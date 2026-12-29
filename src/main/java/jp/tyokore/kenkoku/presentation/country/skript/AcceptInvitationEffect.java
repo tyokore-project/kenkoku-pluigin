@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.country.skript;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
@@ -37,8 +38,8 @@ public final class AcceptInvitationEffect extends Effect {
         Player target = player.getSingle(event);
         Number id = countryId.getSingle(event);
         if (target == null || id == null) return;
-        target.sendMessage(Component.text(accept(CountrySkript.invitations(), CountrySkript.countries(),
-                CountrySkript.nationalities(), target, id.intValue(), System.currentTimeMillis())));
+        target.sendMessage(accept(CountrySkript.invitations(), CountrySkript.countries(),
+                CountrySkript.nationalities(), target, id.intValue(), System.currentTimeMillis()));
     }
 
     static String accept(CountryInvitationService invitations, CountryRepository countries,
@@ -46,14 +47,14 @@ public final class AcceptInvitationEffect extends Effect {
         try {
             return switch (invitations.accept(player.getUniqueId(), countryId, now)) {
                 case ACCEPTED -> accepted(countries, nationalities, player, countryId);
-                case NOT_FOUND -> "招待が見つかりません。";
-                case EXPIRED -> "招待の期限が切れています。";
-                case COUNTRY_NOT_FOUND -> "国が見つかりません。";
-                case ALREADY_MEMBER -> "既に国に所属しています。";
+                case NOT_FOUND -> GameError.format("招待が見つかりません。");
+                case EXPIRED -> GameError.format("招待の期限が切れています。");
+                case COUNTRY_NOT_FOUND -> GameError.format("国が見つかりません。");
+                case ALREADY_MEMBER -> GameError.format("既に国に所属しています。");
             };
         } catch (SQLException e) {
             LOGGER.log(Level.WARNING, "Invitation acceptance failed", e);
-            return "参加に失敗しました。";
+            return GameError.format("参加に失敗しました。");
         }
     }
 

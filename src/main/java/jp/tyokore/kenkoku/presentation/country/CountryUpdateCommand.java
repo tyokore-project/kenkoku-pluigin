@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.country;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
@@ -38,7 +39,7 @@ public final class CountryUpdateCommand {
 
     public void run(CommandSender sender, String action) {
         if (!sender.hasPermission(CountryAdminCommand.PERMISSION)) {
-            sender.sendMessage("§c権限がありません。");
+            sender.sendMessage(GameError.format("権限がありません。"));
             return;
         }
         try {
@@ -62,12 +63,12 @@ public final class CountryUpdateCommand {
                     sender.sendMessage("§a=== 国 書き出し ===");
                     sender.sendMessage("§7書き出し: §a" + written + "件");
                 }
-                default -> sender.sendMessage("§c使い方: /kcountry import|export");
+                default -> sender.sendMessage(GameError.usage("/kcountry import|export"));
             }
         } catch (IllegalArgumentException e) {
-            sender.sendMessage("§c" + e.getMessage());
+            sender.sendMessage(GameError.format(e.getMessage()));
         } catch (IOException | SQLException e) {
-            sender.sendMessage("§c国の更新に失敗しました。");
+            sender.sendMessage(GameError.format("国の更新に失敗しました。"));
         }
     }
 }

@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.point;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -53,7 +54,7 @@ public final class PtpCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("§cプレイヤーのみ実行できます");
+            sender.sendMessage(GameError.format("ゲーム内で実行してください。"));
             return true;
         }
         try {
@@ -67,11 +68,13 @@ public final class PtpCommand implements CommandExecutor, TabCompleter {
                     : jp.tyokore.kenkoku.application.point.TeleportPricing.DEFAULT
                             .fee(target.getLocation(), destination, 1, point.fee());
             sender.sendMessage(message(teleports.teleport(target, point, destination, fee), fee));
+        } catch (NumberFormatException invalid) {
+            sender.sendMessage(GameError.format("料金は整数で指定してください。"));
         } catch (IllegalArgumentException e) {
-            sender.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /ptp <ポイント名> [プレイヤー] [料金]" : e.getMessage()));
+            sender.sendMessage(e.getMessage() == null
+                    ? GameError.usage("/ptp <ポイント名> [プレイヤー] [料金]") : GameError.format(e.getMessage()));
         } catch (SQLException e) {
-            sender.sendMessage("§cポイントの取得に失敗しました。");
+            sender.sendMessage(GameError.format("ポイントの取得に失敗しました。"));
         }
         return true;
     }
@@ -82,16 +85,16 @@ public final class PtpCommand implements CommandExecutor, TabCompleter {
         return new Location(world, point.x(), point.y(), point.z(), point.yaw(), point.pitch());
     }
 
-    static String message(TeleportService.Result result, long fee) {
+    public static String message(TeleportService.Result result, long fee) {
         return switch (result) {
             case TELEPORTED -> "§a移動しました。（料金 " + fee + "）";
-            case INSUFFICIENT_BALANCE -> "§c残高が不足しています。";
-            case WORLD_NOT_LOADED -> "§cワールドが読み込まれていません。";
-            case DIMENSION_MISMATCH -> "§cポイントのディメンションが一致しません。";
-            case INVALID_AMOUNT -> "§c料金が不正です。";
-            case TELEPORT_REJECTED -> "§c移動できませんでした。";
-            case UNCHARGED_MOVE -> "§e移動しましたが、課金できませんでした。運営に連絡してください。";
-            case UNCERTAIN_CHARGE -> "§c移動しましたが、課金結果が不明です。運営に連絡してください。";
+            case INSUFFICIENT_BALANCE -> GameError.format("残高が不足しています。");
+            case WORLD_NOT_LOADED -> GameError.format("ワールドが読み込まれていません。");
+            case DIMENSION_MISMATCH -> GameError.format("ポイントのディメンションが一致しません。");
+            case INVALID_AMOUNT -> GameError.format("料金が不正です。");
+            case TELEPORT_REJECTED -> GameError.format("移動できませんでした。");
+            case UNCHARGED_MOVE -> GameError.format("移動しましたが、課金できませんでした。運営に連絡してください。");
+            case UNCERTAIN_CHARGE -> GameError.format("移動しましたが、課金結果が不明です。運営に連絡してください。");
         };
     }
 }

@@ -11,7 +11,7 @@ function countryMenu(p: player):
     set {_u} to uuid of {_p}
     set {_rows::*} to king countries of {_p}
     if {_rows::*} is not set:
-        send "&cあなたはどの国の国王でもありません。" to {_p}
+        send "&c[エラー] &fあなたはどの国の国王でもありません。" to {_p}
         stop
     if size of {_rows::*} > 1:
         set {_menu} to a new chest inventory with 3 rows named "国管理 ｜ 国を選択"
@@ -156,7 +156,7 @@ command /kenkoku-country [<text>]:
         else if arg-1 is "approvals":
             countryApprovalMenu(player)
         else:
-            send "&c使い方: /kenkoku-country <king|approvals>" to player
+            send "&e[使い方] &f/kenkoku-country <king|approvals>" to player
 
 on inventory click:
     set {_u} to uuid of player

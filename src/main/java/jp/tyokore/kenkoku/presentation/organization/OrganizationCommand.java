@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.organization;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import java.util.Arrays;
 import jp.tyokore.kenkoku.infrastructure.organization.CasteRepository.Target;
@@ -40,7 +41,7 @@ public final class OrganizationCommand implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("§cプレイヤー専用です。");
+            sender.sendMessage(GameError.format("ゲーム内で実行してください。"));
             return true;
         }
         UUID actor = player.getUniqueId();
@@ -86,10 +87,10 @@ public final class OrganizationCommand implements TabExecutor {
                 }
             }
         } catch (IllegalArgumentException e) {
-            player.sendMessage("§c" + e.getMessage());
+            player.sendMessage(GameError.format(e.getMessage()));
         } catch (SQLException e) {
             logger.log(Level.SEVERE, "Organization operation failed", e);
-            player.sendMessage("§c処理結果を確認できません。所属を確認してください。");
+            player.sendMessage(GameError.format("処理結果を確認できません。所属を確認してください。"));
         }
         return true;
     }

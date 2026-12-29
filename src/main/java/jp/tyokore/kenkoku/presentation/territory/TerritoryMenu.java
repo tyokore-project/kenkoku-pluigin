@@ -7,6 +7,7 @@ import java.util.UUID;
 import java.util.HashMap;
 import jp.tyokore.kenkoku.infrastructure.territory.Territories;
 import jp.tyokore.kenkoku.infrastructure.territory.Territories.Plot;
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -53,7 +54,7 @@ public final class TerritoryMenu implements Listener {
             var kingdom = lands.kingdom(actor);
             var owner = lands.owner(plot);
             if (owner.isPresent() && owner.get().id() != kingdom.id()) {
-                player.sendMessage("他国の領土です。");
+                player.sendMessage(GameError.format("他国の領土です。"));
                 return;
             }
             var menu = plugin.getServer().createInventory(null, 9,
@@ -63,7 +64,7 @@ public final class TerritoryMenu implements Listener {
             menu.setItem(6, GuestMenu.button(Material.BARRIER, "キャンセル"));
             if (player.openInventory(menu) != null) choices.put(actor, new Choice(menu, kingdom.id(), plot, owner.isPresent()));
         } catch (IllegalArgumentException e) {
-            player.sendMessage(e.getMessage());
+            player.sendMessage(GameError.format(e.getMessage()));
         } catch (SQLException e) {
             failure(player, e);
         }
@@ -71,7 +72,7 @@ public final class TerritoryMenu implements Listener {
 
     private void failure(Player player, SQLException e) {
         plugin.getLogger().log(java.util.logging.Level.SEVERE, "Territory operation failed", e);
-        player.sendMessage("処理結果を確認できません。再操作せず運営に連絡してください。");
+        player.sendMessage(GameError.format("処理結果を確認できません。再操作せず運営に連絡してください。"));
     }
 
     @EventHandler
@@ -107,7 +108,7 @@ public final class TerritoryMenu implements Listener {
     void confirm(Player player, Choice choice) {
         if (!player.isOnline() || !choice.plot().equals(TerritoryGuard.plotAt(player.getLocation()))
                 || !TERRITORY_CLAIM_IDENTIFIER.equals(ItemIdentity.get(player.getInventory().getItemInMainHand()))) {
-            player.sendMessage("場所または持ち物が変わりました。操作を中止しました。");
+            player.sendMessage(GameError.format("場所または持ち物が変わりました。操作をキャンセルしました。"));
             return;
         }
         try {
@@ -119,7 +120,7 @@ public final class TerritoryMenu implements Listener {
                 player.sendMessage("領土を取得しました。国庫残高 " + balance + " G");
             }
         } catch (IllegalArgumentException e) {
-            player.sendMessage(e.getMessage());
+            player.sendMessage(GameError.format(e.getMessage()));
         } catch (SQLException e) {
             failure(player, e);
         }

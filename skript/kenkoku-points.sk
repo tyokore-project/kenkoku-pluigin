@@ -58,10 +58,10 @@ command /kenkoku-points [<text>]:
                 set {_page} to {_words::2} parsed as integer
             set {_pages} to ceil(size of {_rows::*} / 10)
             if {_page} is not set:
-                send "&c使い方 /kenkoku-points raw [ページ]"
+                send "&e[使い方] &f/kenkoku-points raw [ページ]"
                 stop
             if {_page} is not between 1 and {_pages}:
-                send "&cページは1〜%{_pages}%で指定してください。"
+                send "&c[エラー] &fページは1〜%{_pages}%で指定してください。"
                 stop
             send "&e近隣ポイント（診断用） %{_page}% / %{_pages}%"
             loop 10 times:

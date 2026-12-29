@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.currency;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
 
 import java.sql.SQLException;
@@ -29,7 +30,7 @@ public final class PlayerBalanceListener implements Listener {
             balances.initialize(player.getUniqueId());
         } catch (SQLException e) {
             logger.log(Level.SEVERE, "Player balance initialization failed", e);
-            player.sendMessage("§c残高を読み込めませんでした。運営に連絡してください。");
+            player.sendMessage(GameError.format("残高を読み込めませんでした。運営に連絡してください。"));
         }
     }
 }

@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.npc;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
@@ -35,7 +36,7 @@ public final class NpcUpdateCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(NpcSpawnEggListener.PERMISSION)) {
-            sender.sendMessage("§c権限がありません。");
+            sender.sendMessage(GameError.format("権限がありません。"));
             return true;
         }
         if (args.length > 0) {
@@ -48,7 +49,7 @@ public final class NpcUpdateCommand implements CommandExecutor, TabCompleter {
             showResult(sender, result);
             report.publish(sender, result.applied());
         } catch (IOException | SQLException e) {
-            sender.sendMessage("§cNPC の更新に失敗しました。");
+            sender.sendMessage(GameError.format("NPC の更新に失敗しました。"));
         }
         return true;
     }

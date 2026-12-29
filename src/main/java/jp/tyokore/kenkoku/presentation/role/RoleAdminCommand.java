@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.role;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -28,7 +29,7 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
     public static final String PERMISSION = "kenkoku.role.admin";
     private static final List<String> SUBCOMMANDS = List.of("list", "assign", "remove", "reload");
     private static final String USAGE =
-            "使い方: /krole list [国名] [--page 番号] | /krole assign <プレイヤー> <役職> | /krole remove <プレイヤー> <役職> | /krole reload";
+            "/krole list [国名] [--page 番号] | /krole assign <プレイヤー> <役職> | /krole remove <プレイヤー> <役職> | /krole reload";
 
     private final RoleService service;
     private final RolePermissionApplier applier;
@@ -88,7 +89,7 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(PERMISSION)) {
-            sender.sendMessage("§c権限がありません。");
+            sender.sendMessage(GameError.format("権限がありません。"));
             return true;
         }
         try {
@@ -102,12 +103,15 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
                 }
                 case "assign", "remove" -> {
                     if (args.length != 3) throw new IllegalArgumentException();
+                    if (!jp.tyokore.kenkoku.domain.role.RoleDefinition.ID_PATTERN.matcher(args[2]).matches()) {
+                        throw new IllegalArgumentException("役職IDは半角英小文字・数字・ハイフン・下線で1〜255文字にしてください。");
+                    }
                     var targetId = PlayerTargets.uuid(sender, args[1]);
                     if (args[0].equals("assign")) service.assign(targetId, args[2]);
                     else service.remove(targetId, args[2]);
                     var target = Bukkit.getPlayer(targetId);
                     if (target != null && !applier.apply(target)) {
-                        sender.sendMessage("§c権限の反映に失敗しました。");
+                        sender.sendMessage(GameError.format("権限の反映に失敗しました。"));
                     } else {
                         String name = service.find(args[2]).map(role -> role.name()).orElse(args[2]);
                         sender.sendMessage("§a" + name + " を " + PlayerTargets.displayName(targetId) + " に"
@@ -119,15 +123,16 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
                     if (Boolean.TRUE.equals(reload.get())) {
                         sender.sendMessage("§a役職定義を再読込しました。");
                     } else {
-                        sender.sendMessage("§c役職定義の再読込に失敗しました。旧定義を維持しています。");
+                        sender.sendMessage(GameError.format("役職定義の再読込に失敗しました。旧定義を維持しています。"));
                     }
                 }
                 default -> throw new IllegalArgumentException();
             }
         } catch (IllegalArgumentException e) {
-            sender.sendMessage("§c" + (e.getMessage() == null ? USAGE : e.getMessage()));
+            sender.sendMessage(e.getMessage() == null
+                    ? GameError.usage(USAGE) : GameError.format(e.getMessage()));
         } catch (SQLException e) {
-            sender.sendMessage("§c役職の保存に失敗しました。");
+            sender.sendMessage(GameError.format("役職の保存に失敗しました。"));
         }
         return true;
     }
@@ -145,7 +150,7 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
             var countryNames = new HashMap<Integer, String>();
             for (var country : countries.activeNames()) countryNames.put(country.id(), country.name());
             if (countryFilter != null && !countryNames.containsValue(countryFilter)) {
-                sender.sendMessage("§c存在しない国名です: " + countryFilter);
+                sender.sendMessage(GameError.format("存在しない国名です: " + countryFilter));
                 return;
             }
             var names = new HashMap<UUID, String>();
@@ -161,7 +166,7 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
                         .add(playerName(assignment.player(), names) + " (" + nationality + ")");
             }
         } catch (SQLException e) {
-            sender.sendMessage("§c役職の読込に失敗しました。");
+            sender.sendMessage(GameError.format("役職の読込に失敗しました。"));
             return;
         }
         var rows = new ArrayList<String>();
