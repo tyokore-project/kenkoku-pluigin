@@ -347,6 +347,14 @@ public class KenkokuPlugin extends JavaPlugin {
             krole.setExecutor(kroleCommand);
             krole.setTabCompleter(kroleCommand);
             migrateIfConfigured();
+            var exchange = new jp.tyokore.kenkoku.infrastructure.treasury.ExchangeRepository(
+                    store, currencySettings.name(), currencySettings.unit());
+            var fx = new jp.tyokore.kenkoku.presentation.currency.ExchangeCommand(
+                    exchange, castes, getLogger(), currencySettings.unit(), getDataFolder().toPath());
+            var kfx = Objects.requireNonNull(getCommand("kfx"));
+            kfx.setExecutor(fx);
+            kfx.setTabCompleter(fx);
+            getServer().getPluginManager().registerEvents(fx, this);
             var land = new TerritoryRepository(store);
             var guests = new GuestRepository(store);
             guests.clearPending();
