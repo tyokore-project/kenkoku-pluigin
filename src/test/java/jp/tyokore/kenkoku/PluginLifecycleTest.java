@@ -60,13 +60,24 @@ class PluginLifecycleTest {
         verify(plugin.getCommand("npcspawn")).setExecutor(any(jp.tyokore.kenkoku.presentation.npc.NpcSpawnCommand.class));
         verify(plugin.getCommand("krole")).setExecutor(any(jp.tyokore.kenkoku.presentation.role.RoleAdminCommand.class));
         verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.presentation.role.RolePermissionApplier.class), eq(plugin));
-        for (String name : java.util.List.of("ptp", "pts", "kbalance", "npcspawn", "npcupdate", "kupdate",
+        for (String name : java.util.List.of("ptp", "pts", "mypoint", "kbalance", "npcspawn", "npcupdate", "kupdate",
                 "kitem", "kembed", "kcountry", "korg", "treasury", "knationality", "ptlist",
                 "krecovery", "krole")) {
             verify(plugin.getCommand(name)).setTabCompleter(any(org.bukkit.command.TabCompleter.class));
         }
         verify(plugin.getServer().getPluginManager()).registerEvents(any(jp.tyokore.kenkoku.presentation.npc.NpcSpawnEggListener.class), eq(plugin));
         verify(plugin.getServer().getPluginManager(), never()).disablePlugin(plugin);
+        plugin.onDisable();
+    }
+
+    @Test void invalidPointLimitOnlyDisablesRegistration() {
+        var plugin = plugin();
+        plugin.getConfig().set("points.registration-limit", "invalid");
+        plugin.onEnable();
+        verify(plugin.getServer().getPluginManager(), never()).disablePlugin(plugin);
+        verify(plugin.getCommand("mypoint")).setExecutor(any());
+        verify(plugin.getServer().getPluginManager(), never()).registerEvents(
+                any(jp.tyokore.kenkoku.presentation.point.PointRegistrationMenu.class), eq(plugin));
         plugin.onDisable();
     }
 

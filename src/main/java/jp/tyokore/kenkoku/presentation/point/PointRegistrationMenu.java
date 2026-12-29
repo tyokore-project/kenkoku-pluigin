@@ -24,7 +24,6 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.EquipmentSlot;
-import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 
 public final class PointRegistrationMenu implements Listener {
@@ -117,7 +116,7 @@ public final class PointRegistrationMenu implements Listener {
         }
         if (result == PlayerPoints.Result.OK) {
             closePointViews.run();
-            player.sendMessage("§aポイント '" + name + "' を登録しました（料金 " + price + "）");
+            player.sendMessage("§aポイント '" + name + "' を登録しました（料金 " + price + " G）");
             return true;
         }
         inventory.setItem(slot, held);
@@ -128,7 +127,7 @@ public final class PointRegistrationMenu implements Listener {
     private static String reason(PlayerPoints.Result result) {
         if (result == null) return "ポイントの登録に失敗しました。";
         return switch (result) {
-            case DENIED -> "登録できませんでした。権限を確認してください。";
+            case DENIED -> "権限がありません。";
             case TOO_CLOSE -> "近くにポイントがあります。場所を変えて登録してください。";
             case DUPLICATE -> "同じ名前のポイントがあります。別の名前を指定してください。";
             case LIMIT -> "登録できるポイントの上限に達しています。";

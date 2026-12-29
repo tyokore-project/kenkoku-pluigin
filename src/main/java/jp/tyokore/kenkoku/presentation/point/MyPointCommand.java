@@ -51,12 +51,9 @@ public final class MyPointCommand implements TabExecutor {
             }
             var names = new ArrayList<String>();
             for (var stored : owned) {
-                var name = TeleportArguments.label(stored.point().name());
-                if (args[0].equals("fee") && args.length >= 3
-                        && name.equals(String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length - 1)))) {
-                    return CommandCompletions.filter(List.of("0", "100", "1000"), args[args.length - 1]);
-                }
-                names.add(name);
+                var name = stored.point().name();
+                names.add(args[0].equals("fee") || args[0].equals("rename")
+                        ? "「" + name + "」" : TeleportArguments.label(name));
             }
             return CommandCompletions.words(names, args, 1);
         } catch (SQLException e) {
@@ -80,7 +77,7 @@ public final class MyPointCommand implements TabExecutor {
                     var rows = points.owned(actor).stream().map(stored -> {
                         var point = stored.point();
                         return point.name() + ": §a(" + (int) point.x() + ", " + (int) point.y() + ", "
-                                + (int) point.z() + ") §7料金: §a" + point.fee();
+                                + (int) point.z() + ") §7料金: §a" + point.fee() + " G";
                     }).toList();
                     CommandList.page(player, "自分のポイント", rows, args.length == 2 ? args[1] : "1", "/mypoint list");
                 }
@@ -107,7 +104,7 @@ public final class MyPointCommand implements TabExecutor {
                     long fee = parseFee(resolved.rest());
                     writing = true;
                     apply(player, points.fee(actor, resolved.point(), fee),
-                            "§aポイント '" + resolved.point().point().name() + "' の料金を " + fee + " に変更しました");
+                            "§aポイント '" + resolved.point().point().name() + "' の料金を " + fee + " G に変更しました");
                 }
                 case "delete" -> {
                     var target = onlyPoint(points.owned(actor), args).point();
@@ -200,7 +197,7 @@ public final class MyPointCommand implements TabExecutor {
         player.sendMessage("§6ポイント " + point.name() + " の情報");
         player.sendMessage("§7- ワールド: §f" + point.world());
         player.sendMessage("§7- 座標: §f(" + (int) point.x() + ", " + (int) point.y() + ", " + (int) point.z() + ")");
-        player.sendMessage("§7- 料金: §f" + point.fee());
+        player.sendMessage("§7- 料金: §f" + point.fee() + " G");
     }
 
     private static TeleportPoint currentLocation(Player player, TeleportPoint existing) {
@@ -238,7 +235,7 @@ public final class MyPointCommand implements TabExecutor {
             return;
         }
         String reason = switch (result) {
-            case DENIED -> "操作する権限がありません。";
+            case DENIED -> "権限がありません。";
             case TOO_CLOSE -> "他のポイントと近すぎます。50ブロック以上離れた場所で実行してください。";
             case DUPLICATE -> "同じ名前または場所のポイントが既にあります。";
             case LIMIT -> "ポイントの上限に達しています。";

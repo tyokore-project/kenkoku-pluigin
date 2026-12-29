@@ -77,7 +77,7 @@ class PointRegistrationMenuTest {
         assertNull(point.countryId());
         assertEquals(0, point.fee());
         order.verify(closeViews).run();
-        order.verify(player).sendMessage("§aポイント '自宅' を登録しました（料金 500）");
+        order.verify(player).sendMessage("§aポイント '自宅' を登録しました（料金 500 G）");
         verify(bag, never()).setItem(0, held);
     }
 

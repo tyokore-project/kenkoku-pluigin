@@ -254,14 +254,24 @@ public class KenkokuPlugin extends JavaPlugin {
             var countryRepository = new CountryRepository(store);
             Runnable closePoints = () -> pointMerchants.closeViews(getServer().getOnlinePlayers());
             var ptsCommand = new PtsCommand(pointRepository, countryRepository, closePoints);
-            long price = Long.parseLong(getConfig().getString("points.registration-price", "1000"));
-            int limit = Integer.parseInt(getConfig().getString("points.registration-limit", "5"));
-            var personal = new PlayerPointRepository(store, pointRepository, price, limit);
+            long price = 0;
+            int limit = 0;
+            boolean registration = false;
+            try {
+                price = Long.parseLong(getConfig().getString("points.registration-price", "1000"));
+                limit = Integer.parseInt(getConfig().getString("points.registration-limit", "5"));
+                registration = price >= 0 && limit >= 0;
+            } catch (NumberFormatException invalid) {
+                // Keep management of existing points available.
+            }
+            if (!registration) getLogger().severe(
+                    "points.registration-price または points.registration-limit が不正なため新規登録を停止しました。");
+            var personal = new PlayerPointRepository(store, pointRepository, Math.max(0, price), registration ? limit : 0);
             var myPoints = new MyPointCommand(personal, closePoints);
             var myPoint = Objects.requireNonNull(getCommand("mypoint"));
             myPoint.setExecutor(myPoints);
             myPoint.setTabCompleter(myPoints);
-            getServer().getPluginManager().registerEvents(
+            if (registration) getServer().getPluginManager().registerEvents(
                     new PointRegistrationMenu(personal, price, closePoints, getLogger()), this);
             pts.setExecutor(ptsCommand);
             pts.setTabCompleter(ptsCommand);

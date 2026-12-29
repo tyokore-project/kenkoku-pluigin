@@ -54,7 +54,7 @@ class MyPointCommandTest {
         command.onCommand(player, null, "mypoint", new String[] {"list", "2"});
 
         verify(player).sendMessage(contains("自分のポイント (2/2)"));
-        verify(player).sendMessage("§7- §fp11: §a(11, 64, 0) §7料金: §a11");
+        verify(player).sendMessage("§7- §fp11: §a(11, 64, 0) §7料金: §a11 G");
         verify(player).sendMessage(contains("/mypoint list <1〜2>"));
 
         when(points.owned(ACTOR)).thenReturn(List.of());
@@ -109,7 +109,7 @@ class MyPointCommandTest {
 
         command.onCommand(player, null, "mypoint", new String[] {"move", "spawn"});
 
-        verify(player).sendMessage("§c[エラー] §f操作する権限がありません。操作をキャンセルしました。");
+        verify(player).sendMessage("§c[エラー] §f権限がありません。操作をキャンセルしました。");
         verify(closeViews, never()).run();
     }
 
@@ -198,7 +198,8 @@ class MyPointCommandTest {
         assertEquals(List.of("spawn", "「駅 2」"), command.onTabComplete(player, null, "mypoint", new String[] {"info", ""}));
         assertTrue(command.onTabComplete(player, null, "mypoint", new String[] {"info", "駅"}).contains("「駅 2」"));
         // After a complete point name the fee / new name positions are free text.
-        assertEquals(List.of("100", "1000"), command.onTabComplete(player, null, "mypoint", new String[] {"fee", "spawn", "1"}));
+        assertEquals(List.of("「spawn」", "「駅 2」"), command.onTabComplete(player, null, "mypoint", new String[] {"fee", ""}));
+        assertTrue(command.onTabComplete(player, null, "mypoint", new String[] {"fee", "「spawn」", "1"}).isEmpty());
         assertTrue(command.onTabComplete(player, null, "mypoint", new String[] {"rename", "spawn", ""}).isEmpty());
         assertEquals(List.of("1"), command.onTabComplete(player, null, "mypoint", new String[] {"list", ""}));
     }
