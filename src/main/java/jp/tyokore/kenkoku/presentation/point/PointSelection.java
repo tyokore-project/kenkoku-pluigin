@@ -21,7 +21,7 @@ public final class PointSelection {
         } catch (SQLException e) {
             player.sendMessage(GameError.format("ポイントの取得に失敗しました。"));
         } catch (IllegalArgumentException e) {
-            player.sendMessage(GameError.format(e.getMessage() == null ? "そのポイントは選べません。" : e.getMessage()));
+            player.sendMessage(GameError.format("そのポイントは選べません。一覧を開き直してください。"));
         }
     }
 }

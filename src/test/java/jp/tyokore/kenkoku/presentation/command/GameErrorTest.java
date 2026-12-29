@@ -25,6 +25,10 @@ class GameErrorTest {
         for (var name : java.util.List.of("country", "points", "trade")) {
             var script = Files.readString(Path.of("skript/kenkoku-" + name + ".sk"));
             assertTrue(script.contains("send \"&c[エラー] &f"));
+            if (name.equals("trade")) {
+                assertTrue(script.contains("&c[エラー] &fこの取引は表示できなくなりました。"));
+                assertTrue(script.contains("&e表示できる取引がありません。"));
+            }
             if (!name.equals("trade")) assertTrue(script.contains("send \"&e[使い方] &f/kenkoku-" + name));
             for (var line : script.lines().toList()) {
                 if (line.contains("send \"&c")) assertTrue(line.contains("send \"&c[エラー] &f"), line);

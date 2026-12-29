@@ -71,6 +71,14 @@ class OriginalItemGiveCommandTest {
         verify(items, never()).find(anyString());
     }
 
+    @Test void factoryFailureKeepsDetailsOutOfChat() throws Exception {
+        when(player.hasPermission(anyString())).thenReturn(true);
+        when(items.find("miner_potato")).thenReturn(Optional.of(potato));
+        when(factory.create(potato)).thenThrow(new IllegalArgumentException("Unknown material internal"));
+        command.onCommand(player, null, "kitem", new String[]{"@s", "miner_potato", "1"});
+        verify(player).sendMessage("§c[エラー] §fアイテムを作成できません。定義を確認してください。");
+    }
+
     @Test void givesTheRequestedAmount() throws Exception {
         when(player.hasPermission(anyString())).thenReturn(true);
         when(items.find("miner_potato")).thenReturn(Optional.of(potato));

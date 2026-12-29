@@ -38,6 +38,12 @@ public final class KUpdateCommand implements CommandExecutor, TabCompleter {
 
     private final jp.tyokore.kenkoku.presentation.command.CommandList.Report report = new jp.tyokore.kenkoku.presentation.command.CommandList.Report("NPC名", "/kupdate");
 
+    private static void reportFailure(CommandSender sender, String message, Exception failure) {
+        java.util.logging.Logger.getLogger(KUpdateCommand.class.getName())
+                .log(java.util.logging.Level.WARNING, message, failure);
+        sender.sendMessage(GameError.format(message));
+    }
+
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
         return List.of();
@@ -65,20 +71,20 @@ public final class KUpdateCommand implements CommandExecutor, TabCompleter {
                 jp.tyokore.kenkoku.infrastructure.item.SystemItems.load(systemItemDirectory);
                 sender.sendMessage("§7- システムアイテム: §a再読み込みしました");
             } catch (IOException | IllegalArgumentException e) {
-                sender.sendMessage(GameError.format("システムアイテムの再読み込みに失敗しました。"));
+                reportFailure(sender, "システムアイテムの再読み込みに失敗しました。", e);
             }
             try {
                 sender.sendMessage(roleReload.getAsBoolean()
                         ? "§7- 役職: §a再読み込みしました"
                         : GameError.format("役職の再読み込みに失敗しました。"));
             } catch (RuntimeException e) {
-                sender.sendMessage(GameError.format("役職の再読み込みに失敗しました。"));
+                reportFailure(sender, "役職の再読み込みに失敗しました。", e);
             }
             sender.sendMessage("§e## NPC");
             NpcUpdateCommand.showResult(sender, result);
             report.publish(sender, result.applied());
         } catch (IOException | SQLException e) {
-            sender.sendMessage(GameError.format("更新に失敗しました。"));
+            reportFailure(sender, "更新に失敗しました。", e);
         }
         return true;
     }

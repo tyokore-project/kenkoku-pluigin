@@ -103,6 +103,9 @@ public final class RoleAdminCommand implements CommandExecutor, TabCompleter {
                 }
                 case "assign", "remove" -> {
                     if (args.length != 3) throw new IllegalArgumentException();
+                    if (!jp.tyokore.kenkoku.domain.role.RoleDefinition.ID_PATTERN.matcher(args[2]).matches()) {
+                        throw new IllegalArgumentException("役職IDは半角英小文字・数字・ハイフン・下線で1〜255文字にしてください。");
+                    }
                     var targetId = PlayerTargets.uuid(sender, args[1]);
                     if (args[0].equals("assign")) service.assign(targetId, args[2]);
                     else service.remove(targetId, args[2]);

@@ -112,10 +112,12 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
                 return true;
             }
             if (args.length < 2) throw new IllegalArgumentException();
+            if (args[0].isBlank()) throw new IllegalArgumentException("ポイント名を指定してください。");
             var existing = points.find(args[0]);
             // "-" keeps the saved fee; an omitted country keeps the saved country.
             long fee = args[1].equals("-") ? existing.map(stored -> stored.point().fee()).orElse(0L)
                     : Long.parseLong(args[1]);
+            if (fee < 0) throw new IllegalArgumentException("料金は0以上の整数で指定してください。");
             Integer countryId;
             if (args.length == 3) {
                 countryId = args[2].equals("-") ? null : resolveCountryId(args[2]);

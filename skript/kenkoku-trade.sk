@@ -66,7 +66,7 @@ function openCountMenu(p: player, npc: number, trade: number, entity: text):
             set {_row} to loop-value
             exit loop
     if {_row} is "":
-        send "&eこの取引は表示できなくなりました。" to {_p}
+        send "&c[エラー] &fこの取引は表示できなくなりました。取引画面を開き直してください。" to {_p}
         openTradeMenu({_p}, {_npc}, {_entity})
         stop
     set {_parts::*} to {_row} split at "|"

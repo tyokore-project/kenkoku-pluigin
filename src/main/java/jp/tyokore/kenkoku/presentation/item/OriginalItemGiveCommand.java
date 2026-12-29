@@ -64,7 +64,15 @@ public final class OriginalItemGiveCommand implements CommandExecutor, TabComple
             var definition = items.find(args[1]).orElseThrow(
                     () -> new IllegalArgumentException("未登録のアイテム識別子です: " + args[1]));
             for (int i = 0; i < amount; i++) {
-                ItemStack item = factory.create(definition);
+                ItemStack item;
+                try {
+                    item = factory.create(definition);
+                } catch (IllegalArgumentException invalid) {
+                    java.util.logging.Logger.getLogger(OriginalItemGiveCommand.class.getName())
+                            .log(java.util.logging.Level.WARNING, "Cannot create custom item", invalid);
+                    sender.sendMessage(GameError.format("アイテムを作成できません。定義を確認してください。"));
+                    return true;
+                }
                 for (var entry : data.entrySet()) {
                     var meta = item.getItemMeta();
                     if (meta == null) throw new IllegalArgumentException("アイテムにデータを付与できません");
