@@ -31,7 +31,7 @@ class PtpCommandTest {
     private Fixture fixture() throws Exception {
         var points = mock(TeleportPointRepository.class);
         when(points.find("spawn")).thenReturn(Optional.of(new StoredPoint(1,
-                new TeleportPoint("spawn", "world", "minecraft:overworld", 0, 0, 0, 0, 0, null))));
+                new TeleportPoint("spawn", "world", "minecraft:overworld", 0, 0, 0, 0, 0, 1, 50))));
         var teleports = mock(TeleportService.class);
         when(teleports.teleport(any(), any(), any(), anyLong())).thenReturn(TeleportService.Result.TELEPORTED);
         var sender = mock(Player.class);

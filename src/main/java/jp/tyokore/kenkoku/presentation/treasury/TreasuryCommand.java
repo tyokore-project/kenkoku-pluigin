@@ -95,6 +95,7 @@ public final class TreasuryCommand implements TabExecutor {
                         String direction = switch (entry.action()) {
                             case DEPOSIT -> " 入金 ";
                             case CLAIM -> " 領土取得費 ";
+                            case FARE -> " 運賃 ";
                             default -> " 出金 ";
                         };
                         player.sendMessage("§7- " + TIME.format(Instant.ofEpochMilli(entry.timestamp()))

@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 public interface Treasury {
-    enum Action { BALANCE, DEPOSIT, WITHDRAW, HISTORY, CLAIM }
+    enum Action { BALANCE, DEPOSIT, WITHDRAW, HISTORY, CLAIM, FARE }
     record Entry(String org, String currency, UUID actor, long timestamp, long amount, Action action) {}
 
     long balance(UUID actor, String org) throws java.sql.SQLException;

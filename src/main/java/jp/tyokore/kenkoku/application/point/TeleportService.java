@@ -38,6 +38,12 @@ public final class TeleportService {
 
     public Result teleport(Player player, TeleportPoint point, Location destination, long fee)
             throws SQLException {
+        return teleport(player, point, destination, fee, 0);
+    }
+
+    public Result teleport(Player player, TeleportPoint point, Location destination, long fee, long share)
+            throws SQLException {
+        if (share < 0 || share > fee) return Result.INVALID_AMOUNT;
         Objects.requireNonNull(player);
         Objects.requireNonNull(destination);
         switch (validator.validate(point, fee, player.getUniqueId())) {
@@ -55,9 +61,13 @@ public final class TeleportService {
         }
         if (!moved) return Result.TELEPORT_REJECTED;
         try {
-            if (balances.withdraw(player.getUniqueId(), fee)) return Result.TELEPORTED;
+            if (share == 0 ? balances.withdraw(player.getUniqueId(), fee)
+                    : balances.settleFare(player.getUniqueId(), point, fee, share)) return Result.TELEPORTED;
             logger.warning("Teleport moved without charge: player=" + player.getUniqueId()
                     + " point=" + point.name() + " fee=" + fee);
+            return Result.UNCHARGED_MOVE;
+        } catch (IllegalArgumentException e) {
+            logger.log(Level.WARNING, "Teleport settlement rejected for " + player.getUniqueId(), e);
             return Result.UNCHARGED_MOVE;
         } catch (SQLException e) {
             logger.log(Level.SEVERE, "Teleport charge outcome is uncertain: player=" + player.getUniqueId()

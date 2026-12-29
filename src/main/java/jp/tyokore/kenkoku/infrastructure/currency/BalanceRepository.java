@@ -1,6 +1,9 @@
 package jp.tyokore.kenkoku.infrastructure.currency;
 
 import jp.tyokore.kenkoku.domain.currency.AmountValidator;
+import jp.tyokore.kenkoku.domain.point.TeleportPoint;
+import jp.tyokore.kenkoku.infrastructure.point.PointSchema;
+import jp.tyokore.kenkoku.infrastructure.treasury.TreasuryRepository;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -108,6 +111,34 @@ public final class BalanceRepository {
                 statement.setLong(3, amount);
                 return statement.executeUpdate() == 1;
             }
+        });
+    }
+
+    public boolean settleFare(UUID payer, TeleportPoint point, long total, long share) throws SQLException {
+        if (share <= 0 || share > total) throw new IllegalArgumentException("Invalid destination fee");
+        return store.transaction(connection -> {
+            PointSchema.lock(connection, store.dialect());
+            int country;
+            try (var sql = connection.prepareStatement("""
+                    SELECT country_id FROM teleport_points
+                    WHERE name = ? AND world = ? AND dimension = ? AND x = ? AND y = ? AND z = ?
+                    """)) {
+                sql.setString(1, point.name());
+                sql.setString(2, point.world());
+                sql.setString(3, point.dimension());
+                sql.setDouble(4, point.x());
+                sql.setDouble(5, point.y());
+                sql.setDouble(6, point.z());
+                try (var rows = sql.executeQuery()) {
+                    if (!rows.next()) return false;
+                    country = rows.getInt(1);
+                }
+            }
+            // Use the same lock order as treasury transfers: country, treasury, payer.
+            if (country > 0) new TreasuryRepository(store).receiveFare(connection, payer, country, share);
+            if (!settleOn(connection, store.dialect(), payer, total, 0))
+                throw new IllegalArgumentException("残高が不足しています。");
+            return true;
         });
     }
 
