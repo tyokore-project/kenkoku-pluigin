@@ -7,6 +7,8 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 | コマンド | 用途 | 権限（既定は OP） |
 |---|---|---|
 | `/ptp <ポイント名> [プレイヤー] [料金]` | ポイントへ移動します。料金・対象者は運営のみ指定できます | なし（料金・対象者指定は `kenkoku.point.admin`） |
+| `/mypoint list [ページ]`、`/mypoint info <名前>` | 自分が登録した地点を確認します | プレイヤー |
+| `/mypoint move <名前>`、`rename <名前> <新しい名前>`、`fee <名前> <金額>`、`delete <名前>` | 現在地へ移設、改名、料金変更、削除を行います | 登録者本人 |
 | `/pts <ポイント名> <料金\|-> [国名\|-]` / `/pts remove <ポイント名>` | ポイントを保存・更新・削除します。料金の `-` は既存値を維持、国名は省略で既存を維持、`-` で解除します | `kenkoku.point.admin` |
 | `/ptlist [半径] [ページ]` | 近隣ポイントを一覧します | なし |
 | `/kenkoku-points [raw [ページ]]` | 近隣ポイントのチェストを開きます。`raw` で式の戻り値を表示します | なし（下記スクリプト導入時のみ） |
@@ -26,7 +28,9 @@ Paper 26.3・Java 25 を対象に実装しています。P001〜P083 の初回�
 
 `/countryupdate`・`/kgive`・`/ksystemitem` は廃止しました。それぞれ `/kcountry import [ページ]|export`・`/kitem give` を使ってください（旧名のエイリアスはありません）。`/kcountry item` も廃止し、国王用の帳簿は `/kitem give <プレイヤー> country_management` で配布します。
 
-`/kitem give` の識別子 `wallet`・`banknote`・`spawn_egg`・`country_invitation`・`country_management`・`territory_claim`・`guest_invitation`・`trade_ticket` は予約されており、オリジナルアイテムには使えません。同名のオリジナルアイテム定義は読み込み時に不正として扱われます。
+`/kitem give` の識別子 `wallet`・`banknote`・`spawn_egg`・`country_invitation`・`country_management`・`territory_claim`・`point_register`・`guest_invitation`・`trade_ticket` は予約されており、オリジナルアイテムには使えません。同名のオリジナルアイテム定義は読み込み時に不正として扱われます。
+
+運営は `/kitem give <プレイヤー名> point_register` で登録券を配布できます。右クリックで名前を入力し、現在地を登録します。成功時に券1枚と `points.registration-price`（既定1,000 G）を消費します。1人の上限は `points.registration-limit`（既定5件）です。自国領か未領有地で、他の地点から50ブロック以上離してください。
 
 国名は補完から選択します。例は `/kcountry rename New Town -- West City` です。新しい国名に空白が含まれる場合は `--` で区切ります。区切りを含む国名や空白入りのポイント名は補完の括弧ごと使います（`/kcountry rename 「A -- B」 C`、`/pts 「駅 2」 -`、`/ptp 「駅 2」`）。数字の国名は `国:7` のように指定します。`/npcupdate 2`、`/kupdate 2`、`/kcountry import 2` は直近の更新結果の2ページ目を表示し、再実行しません。
 

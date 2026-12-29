@@ -36,6 +36,23 @@ class SystemItemsTest {
         assertEquals(Material.WANDERING_TRADER_SPAWN_EGG, SystemItems.tradeTicket().material());
         assertEquals("取引チケット", SystemItems.tradeTicket().name());
         assertEquals(List.of(), SystemItems.tradeTicket().lore());
+        assertEquals(Material.NAME_TAG, SystemItems.pointRegister().material());
+        assertEquals("ポイント登録券", SystemItems.pointRegister().name());
+        assertEquals(List.of("右クリック / タップで現在地を登録"), SystemItems.pointRegister().lore());
+    }
+
+    @Test void readsThePointRegisterDefinition() throws Exception {
+        Files.writeString(directory.resolve("point_register.conf"), """
+            material = "minecraft:paper"
+            name = "登録券"
+            lore = ["登録する"]
+            """);
+
+        SystemItems.load(directory);
+
+        assertEquals(Material.PAPER, SystemItems.pointRegister().material());
+        assertEquals("登録券", SystemItems.pointRegister().name());
+        assertEquals(List.of("登録する"), SystemItems.pointRegister().lore());
     }
 
     @Test void readsTheCountryManagementAndTradeTicketDefinitions() throws Exception {
