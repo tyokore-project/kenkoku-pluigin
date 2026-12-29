@@ -171,7 +171,7 @@ public class KenkokuPlugin extends JavaPlugin {
             var balanceCommand = new BalanceAdminCommand(balances, balanceService, currencySettings, getLogger());
             kbalance.setExecutor(balanceCommand);
             kbalance.setTabCompleter(balanceCommand);
-            var krecoveryCommand = new RecoveryAdminCommand(tradeRecovery, banknoteRecovery, getLogger());
+            var krecoveryCommand = new RecoveryAdminCommand(tradeRecovery, banknoteRecovery, getLogger(), currencySettings.name());
             krecovery.setExecutor(krecoveryCommand);
             krecovery.setTabCompleter(krecoveryCommand);
             var npcDefinitions = new NpcDefinitionRepository(store);

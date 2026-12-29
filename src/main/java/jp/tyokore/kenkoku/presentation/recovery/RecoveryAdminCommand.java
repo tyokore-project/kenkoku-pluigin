@@ -32,8 +32,10 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
     private final TradeRecovery trades;
     private final BanknoteRecovery notes;
     private final Logger logger;
+    private final String commonName;
 
-    public RecoveryAdminCommand(TradeRecovery trades, BanknoteRecovery notes, Logger logger) {
+    public RecoveryAdminCommand(TradeRecovery trades, BanknoteRecovery notes, Logger logger, String commonName) {
+        this.commonName = commonName;
         this.trades = trades;
         this.notes = notes;
         this.logger = logger;
@@ -131,7 +133,7 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
         }
         for (var pending : pendingNotes) {
             rows.add(PlayerTargets.displayName(pending.player()) + " §7紙幣 種別: §e" + pending.kind()
-                    + " §7金額: §e" + pending.value() + " §7通貨: §e" + pending.currencyName());
+                    + " §7金額: §e" + pending.value() + " §7通貨: §e" + ("G".equals(pending.currencyId()) ? commonName : pending.currencyName()));
         }
         rows.sort(String::compareTo);
         jp.tyokore.kenkoku.presentation.command.CommandList.page(sender, "取引・紙幣の復旧待ち", rows, page, "/krecovery list [ページ]");
@@ -168,7 +170,7 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
         }
         notes.complete(player);
         logger.info("Recovery resolved by " + sender.getName()
-                + ": banknote player=" + player + " kind=" + kind + " value=" + value + " at " + Instant.now() + " reason=" + reason);
+                + ": banknote player=" + player + " kind=" + kind + " value=" + value + " currency=" + pending.get().currencyId() + " at " + Instant.now() + " reason=" + reason);
         sender.sendMessage("§a保留を解除しました。紙幣: " + PlayerTargets.displayName(player) + " kind=" + kind + " value=" + value);
     }
 }
