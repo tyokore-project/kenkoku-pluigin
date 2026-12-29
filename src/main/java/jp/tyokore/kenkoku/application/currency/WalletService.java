@@ -1,6 +1,7 @@
 package jp.tyokore.kenkoku.application.currency;
 
 import java.sql.SQLException;
+import jp.tyokore.kenkoku.infrastructure.treasury.Exchange.Coin;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -29,16 +30,23 @@ public final class WalletService {
     }
 
     public WithdrawResult withdraw(Player player, long amount) {
+        return withdraw(player, amount, null);
+    }
+
+    public WithdrawResult withdraw(Player player, long amount, Coin coin) {
         if (amount <= 0) throw new IllegalArgumentException("Amount must be positive");
         UUID playerId = player.getUniqueId();
-        var note = notes.create(amount);
+        boolean common = coin == null || coin.org() == null;
+        var note = common ? notes.create(amount) : notes.create(amount, coin);
         try {
-            if (!recovery.begin(playerId, Kind.WITHDRAWAL, amount)) return WithdrawResult.PENDING_RECOVERY;
+            boolean started = common ? recovery.begin(playerId, Kind.WITHDRAWAL, amount)
+                    : recovery.begin(new BanknoteRecovery.Pending(playerId, Kind.WITHDRAWAL, amount, coin.id(), coin.name()));
+            if (!started) return WithdrawResult.PENDING_RECOVERY;
         } catch (SQLException e) {
             return WithdrawResult.SAVE_FAILED;
         }
         try {
-            if (!balances.withdraw(playerId, amount)) {
+            if (!(common ? balances.withdraw(playerId, amount) : balances.wallets().adjust(playerId, coin.id(), -amount))) {
                 complete(playerId);
                 return WithdrawResult.INSUFFICIENT_BALANCE;
             }
@@ -51,15 +59,15 @@ public final class WalletService {
         try {
             ItemDelivery.give(player, note);
         } catch (RuntimeException e) {
-            return refund(playerId, amount, e);
+            return refund(playerId, amount, common ? null : coin, e);
         }
         complete(playerId);
         return WithdrawResult.WITHDRAWN;
     }
 
-    private WithdrawResult refund(UUID playerId, long amount, RuntimeException deliveryFailure) {
+    private WithdrawResult refund(UUID playerId, long amount, Coin coin, RuntimeException deliveryFailure) {
         try {
-            if (!balances.deposit(playerId, amount)) {
+            if (!(coin == null ? balances.deposit(playerId, amount) : balances.wallets().adjust(playerId, coin.id(), amount))) {
                 throw new SQLException("Refund was rejected by the balance limit");
             }
             complete(playerId);

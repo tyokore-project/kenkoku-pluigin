@@ -181,7 +181,7 @@ class CommandTabCompletionTest {
         var notes = mock(BanknoteRecovery.class);
         when(notes.pending(ALICE_ID)).thenReturn(java.util.Optional.of(
                 new BanknoteRecovery.Pending(ALICE_ID, BanknoteRecovery.Kind.DEPOSIT, 100)));
-        var command = new RecoveryAdminCommand(trades, notes, mock(Logger.class));
+        var command = new RecoveryAdminCommand(trades, notes, mock(Logger.class), "建国貨");
         assertEquals(List.of("list", "trade", "banknote"),
                 command.onTabComplete(permitted(), null, "krecovery", new String[] {""}));
         var alice = online("Alice", ALICE_ID);

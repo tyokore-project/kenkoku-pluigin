@@ -19,7 +19,10 @@ public final class BanknoteService {
     public enum DepositResult { DEPOSITED, DUPLICATE, LIMIT_REACHED, SAVE_FAILED, PENDING_RECOVERY }
 
     /** {@code balance} is the post-deposit balance, or -1 when it could not be read. */
-    public record Use(DepositResult result, long value, long balance) {}
+    public record Use(DepositResult result, long value, long balance,
+                      jp.tyokore.kenkoku.infrastructure.treasury.Exchange.Coin coin) {
+        public Use(DepositResult result, long value, long balance) { this(result, value, balance, null); }
+    }
 
     private final BalanceRepository balances;
     private final BanknoteRecovery recovery;
@@ -43,16 +46,21 @@ public final class BanknoteService {
         int amount = note.getAmount();
         if (amount < 1) throw new IllegalArgumentException("Empty banknote stack");
         long value = BanknoteFactory.value(note);
+        String id = BanknoteFactory.currencyId(note);
+        jp.tyokore.kenkoku.infrastructure.treasury.Exchange.Coin coin;
         if (Objects.equals(lastUseTick.put(player, tick), tick)) return new Use(DepositResult.DUPLICATE, 0, -1);
         try {
-            if (!recovery.begin(player, Kind.DEPOSIT, value)) return new Use(DepositResult.PENDING_RECOVERY, 0, -1);
+            coin = id.equals("G") ? null : balances.wallets().coin(player, id);
+            boolean started = coin == null ? recovery.begin(player, Kind.DEPOSIT, value)
+                    : recovery.begin(new BanknoteRecovery.Pending(player, Kind.DEPOSIT, value, id, coin.name()));
+            if (!started) return new Use(DepositResult.PENDING_RECOVERY, 0, -1);
         } catch (SQLException e) {
             return new Use(DepositResult.SAVE_FAILED, 0, -1);
         }
         try {
             // Save the smaller stack before crediting. Only a definite rejection permits restoration.
             saveStack.accept(amount - 1);
-            if (!balances.deposit(player, value)) {
+            if (!(coin == null ? balances.deposit(player, value) : balances.wallets().adjust(player, id, value))) {
                 saveStack.accept(amount);
                 confirm(player);
                 return new Use(DepositResult.LIMIT_REACHED, 0, -1);
@@ -64,11 +72,11 @@ public final class BanknoteService {
         }
         long balance = -1;
         try {
-            balance = balances.get(player);
-        } catch (SQLException e) {
+            balance = coin == null ? balances.get(player) : balances.wallets().coin(player, id).balance();
+        } catch (SQLException | IllegalArgumentException e) {
             logger.log(Level.WARNING, "Could not read the balance after a banknote deposit for " + player, e);
         }
-        return new Use(DepositResult.DEPOSITED, value, balance);
+        return new Use(DepositResult.DEPOSITED, value, balance, coin);
     }
 
     /** Clears the pending entry after the stack and balance have both been updated. */

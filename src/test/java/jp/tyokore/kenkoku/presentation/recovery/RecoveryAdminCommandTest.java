@@ -27,7 +27,7 @@ class RecoveryAdminCommandTest {
         try (var store = JdbcStore.open(directory); var bukkit = mockStatic(Bukkit.class)) {
             var trades = new TradeRecovery(store);
             var notes = new BanknoteRecovery(store);
-            var command = new RecoveryAdminCommand(trades, notes, logger);
+            var command = new RecoveryAdminCommand(trades, notes, logger, "建国貨");
             when(sender.hasPermission(RecoveryAdminCommand.PERMISSION)).thenReturn(true);
 
             command.onCommand(sender, null, "krecovery", new String[] {"list"});
@@ -43,6 +43,7 @@ class RecoveryAdminCommandTest {
 
             verify(sender).sendMessage(contains("取引 ID"));
             verify(sender).sendMessage(contains("紙幣 種別"));
+            verify(sender).sendMessage(contains("通貨: §e建国貨"));
             verify(sender, atLeastOnce()).sendMessage(contains("Alice"));
             verify(sender, atLeastOnce()).sendMessage(contains("ID: §e7"));
             verify(sender, atLeastOnce()).sendMessage(contains("PROCESSING"));
@@ -54,7 +55,7 @@ class RecoveryAdminCommandTest {
     @Test void resolvesOnlyTheExactlyIdentifiedTrade() throws Exception {
         try (var store = JdbcStore.open(directory); var bukkit = mockStatic(Bukkit.class)) {
             var trades = new TradeRecovery(store);
-            var command = new RecoveryAdminCommand(trades, new BanknoteRecovery(store), logger);
+            var command = new RecoveryAdminCommand(trades, new BanknoteRecovery(store), logger, "建国貨");
             when(sender.hasPermission(RecoveryAdminCommand.PERMISSION)).thenReturn(true);
             when(sender.getName()).thenReturn("Admin");
             trades.markPending(player, 7, "PROCESSING");
@@ -82,7 +83,7 @@ class RecoveryAdminCommandTest {
     @Test void resolvesOnlyTheExactlyIdentifiedBanknote() throws Exception {
         try (var store = JdbcStore.open(directory); var bukkit = mockStatic(Bukkit.class)) {
             var notes = new BanknoteRecovery(store);
-            var command = new RecoveryAdminCommand(new TradeRecovery(store), notes, logger);
+            var command = new RecoveryAdminCommand(new TradeRecovery(store), notes, logger, "建国貨");
             when(sender.hasPermission(RecoveryAdminCommand.PERMISSION)).thenReturn(true);
             when(sender.getName()).thenReturn("Admin");
             assertTrue(notes.begin(player, BanknoteRecovery.Kind.WITHDRAWAL, 40));
@@ -98,7 +99,7 @@ class RecoveryAdminCommandTest {
                     new String[] {"banknote", player.toString(), "WITHDRAWAL", "40"});
             assertTrue(notes.pending(player).isEmpty());
             verify(logger).info(argThat((String message) -> message.contains("Admin")
-                    && message.contains(player.toString()) && message.contains("banknote")
+                    && message.contains(player.toString()) && message.contains("banknote") && message.contains("currency=G")
                     && message.contains("WITHDRAWAL") && message.contains("40") && message.contains("reason=未指定")));
         }
     }
@@ -107,7 +108,7 @@ class RecoveryAdminCommandTest {
         try (var store = JdbcStore.open(directory)) {
             var trades = new TradeRecovery(store);
             var notes = new BanknoteRecovery(store);
-            var command = new RecoveryAdminCommand(trades, notes, logger);
+            var command = new RecoveryAdminCommand(trades, notes, logger, "建国貨");
             trades.markPending(player, 7, "PROCESSING");
 
             when(sender.hasPermission(RecoveryAdminCommand.PERMISSION)).thenReturn(false);
@@ -134,7 +135,7 @@ class RecoveryAdminCommandTest {
     @Test void acceptsNameAndSingleSelectorButRejectsMultiple() throws Exception {
         try (var store = JdbcStore.open(directory)) {
             var trades = new TradeRecovery(store);
-            var command = new RecoveryAdminCommand(trades, new BanknoteRecovery(store), logger);
+            var command = new RecoveryAdminCommand(trades, new BanknoteRecovery(store), logger, "建国貨");
             when(sender.hasPermission(RecoveryAdminCommand.PERMISSION)).thenReturn(true);
             when(sender.getName()).thenReturn("Admin");
             Player alice = mock(Player.class);

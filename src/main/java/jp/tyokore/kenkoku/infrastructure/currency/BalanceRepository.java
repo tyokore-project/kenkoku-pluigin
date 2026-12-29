@@ -15,6 +15,10 @@ import jp.tyokore.kenkoku.infrastructure.storage.SqlDialect;
 public final class BalanceRepository {
     private final JdbcStore store;
 
+    public jp.tyokore.kenkoku.infrastructure.treasury.WalletAccounts wallets() {
+        return new jp.tyokore.kenkoku.infrastructure.treasury.WalletAccounts(store);
+    }
+
     public BalanceRepository(JdbcStore store) throws SQLException {
         this.store = Objects.requireNonNull(store);
         store.execute(connection -> {
