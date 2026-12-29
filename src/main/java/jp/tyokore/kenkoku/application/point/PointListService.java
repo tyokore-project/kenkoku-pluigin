@@ -33,7 +33,12 @@ public final class PointListService {
     /** The option of the last list shown to a player, so the charge matches what was displayed. */
     private final Map<UUID, NpcFileDefinition.Option> options = new ConcurrentHashMap<>();
     /** Fees shown by the last list, keyed by point, so a click charges exactly that fee. */
-    private record Quote(long total, long destination, String name) {}
+    private record Quote(long total, TeleportPoint listed) {
+        boolean matches(TeleportPoint current) {
+            return listed.name().equals(current.name()) && listed.in(current.world(), current.dimension())
+                    && listed.x() == current.x() && listed.y() == current.y() && listed.z() == current.z();
+        }
+    }
     private final Map<UUID, Map<Integer, Quote>> shownFees = new ConcurrentHashMap<>();
 
     public PointListService(NearbyPointQuery nearby, TeleportPointRepository points,
@@ -72,7 +77,7 @@ public final class PointListService {
             long fee = pricing.fee(location, new Location(location.getWorld(), point.x(), point.y(), point.z()),
                     index + 1, point.fee());
             entries.add(new Entry(stored.get(index).id(), point.name(), point.x(), point.y(), point.z(), fee));
-            fees.put(stored.get(index).id(), new Quote(fee, point.fee(), point.name()));
+            fees.put(stored.get(index).id(), new Quote(fee, point));
         }
         if (remember) shownFees.put(player.getUniqueId(), fees);
         return entries;
@@ -97,12 +102,12 @@ public final class PointListService {
         Location destination = new Location(world, point.x(), point.y(), point.z(), point.yaw(), point.pitch());
         // Charge the fee the player saw; only fall back to a fresh calculation without a shown list.
         Quote shown = fees == null ? null : fees.get(id);
-        if (shown != null && !shown.name().equals(point.name()))
+        if (shown != null && !shown.matches(point))
             throw new IllegalArgumentException("ポイントが変更されました。一覧を開き直してください。");
         long fee = shown != null ? shown.total()
                 : TeleportPricing.from(options.getOrDefault(player.getUniqueId(), NpcFileDefinition.Option.EMPTY))
                         .fee(player.getLocation(), destination, 1, point.fee());
-        long share = shown == null ? point.fee() : shown.destination();
+        long share = shown == null ? point.fee() : shown.listed().fee();
         var result = share == 0 ? teleports.teleport(player, point, destination, fee)
                 : teleports.teleport(player, point, destination, fee, share);
         // Keep the list after a failed attempt so a retry charges exactly what was displayed.

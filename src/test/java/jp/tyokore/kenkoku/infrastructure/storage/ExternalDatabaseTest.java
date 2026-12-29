@@ -196,7 +196,8 @@ class ExternalDatabaseTest {
         assertFalse(land.canBuild(guest, plot));
         assertThrows(IllegalArgumentException.class, () -> land.release(member, country, plot));
         balances.set(guest, 500);
-        assertFalse(balances.settleFare(guest, home, 501, 25));
+        assertThrows(IllegalArgumentException.class, () -> balances.settleFare(guest, home, 501, 25));
+        assertTrue(treasury.history(member, id).stream().noneMatch(e -> e.action() == FARE));
         assertEquals(50, treasury.balance(member, id));
         assertTrue(balances.settleFare(guest, home, 125, 25));
         assertEquals(375, balances.get(guest));

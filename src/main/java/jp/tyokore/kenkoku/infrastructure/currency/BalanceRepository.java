@@ -134,8 +134,10 @@ public final class BalanceRepository {
                     country = rows.getInt(1);
                 }
             }
-            if (!settleOn(connection, store.dialect(), payer, total, 0)) return false;
+            // Use the same lock order as treasury transfers: country, treasury, payer.
             if (country > 0) new TreasuryRepository(store).receiveFare(connection, payer, country, share);
+            if (!settleOn(connection, store.dialect(), payer, total, 0))
+                throw new IllegalArgumentException("残高が不足しています。");
             return true;
         });
     }
