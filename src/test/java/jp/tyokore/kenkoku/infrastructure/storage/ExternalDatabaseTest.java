@@ -1,6 +1,11 @@
 package jp.tyokore.kenkoku.infrastructure.storage;
 
+import jp.tyokore.kenkoku.domain.point.TeleportPoint;
+import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
 import jp.tyokore.kenkoku.infrastructure.treasury.TreasuryRepository;
+import jp.tyokore.kenkoku.infrastructure.territory.TerritoryRepository;
+import jp.tyokore.kenkoku.infrastructure.territory.GuestRepository;
+import jp.tyokore.kenkoku.infrastructure.territory.Territories.Plot;
 import static jp.tyokore.kenkoku.infrastructure.treasury.Treasury.Action.*;
 import java.util.List;
 import java.util.UUID;
@@ -64,7 +69,109 @@ class ExternalDatabaseTest {
             checkIndependentOrganizations(store);
             checkCastes(store);
             checkTreasury(store);
+            checkTerritories(store);
         }
+    }
+
+    @Test void legacyTreasurySurvivesUpgradeAndFailedPointUpdate(@org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) throws Exception {
+        try (var source = JdbcStore.open(folder.resolve("legacy"));
+             var target = JdbcStore.open(folder.resolve("upgraded"))) {
+            var king = UUID.randomUUID();
+            var countries = new CountryRepository(source);
+            new NationalityRepository(source);
+            countries.create(1, "Legacy");
+            countries.addKing(1, king, false);
+            new BalanceRepository(source).set(king, 20);
+            new TreasuryRepository(source).transfer(king, "1", 20, DEPOSIT);
+            source.execute(c -> {
+                try (var sql = c.createStatement()) {
+                    sql.executeUpdate("DROP TABLE territory_guests");
+                    sql.executeUpdate("DROP TABLE territories");
+                }
+                return null;
+            });
+            new CountryRepository(target);
+            new NationalityRepository(target);
+            new BalanceRepository(target);
+            assertTrue(DatabaseMigrator.copy(source, target).skippedTables().isEmpty());
+            var land = new TerritoryRepository(target);
+            var plot = new Plot("world", "minecraft:overworld", 0, 0);
+            // No point table yet. Failure after the debit must undo the entire claim.
+            assertThrows(java.sql.SQLException.class, () -> land.claim(king, 1, plot, 20));
+            assertTrue(land.owner(plot).isEmpty());
+            var treasury = new TreasuryRepository(target);
+            assertEquals(20, treasury.balance(king, "1"));
+            assertEquals(1, treasury.history(king, "1").size());
+            new TeleportPointRepository(target);
+            assertEquals(0, land.claim(king, 1, plot, 20));
+            new CountryRepository(target).delete(1);
+            assertTrue(land.owner(plot).isEmpty());
+        }
+    }
+
+    private static void checkTerritories(JdbcStore store) throws Exception {
+        UUID king = UUID.randomUUID(), member = UUID.randomUUID(), guest = UUID.randomUUID();
+        int country = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE);
+        String id = Integer.toString(country);
+        var countries = new CountryRepository(store);
+        var nationals = new NationalityRepository(store);
+        var balances = new BalanceRepository(store);
+        var treasury = new TreasuryRepository(store);
+        var land = new TerritoryRepository(store);
+        var guests = new GuestRepository(store);
+        var points = new TeleportPointRepository(store);
+        var plot = new Plot("land" + id, "minecraft:overworld", -1, 0);
+        var point = new TeleportPoint("pt" + id, plot.world(), plot.dimension(), -0.1, 64, 0, 0, 0, null, 10);
+        points.save(country, point);
+        countries.create(country, "Land " + id);
+        countries.addKing(country, king, false);
+        nationals.assign(member, country);
+        balances.set(member, 100);
+        treasury.transfer(member, id, 100, DEPOSIT);
+        assertEquals(country, land.kingdom(king).id());
+        assertThrows(IllegalArgumentException.class, () -> land.kingdom(member));
+        assertThrows(IllegalArgumentException.class, () -> land.claim(member, country, plot, 1));
+        assertThrows(IllegalArgumentException.class, () -> land.claim(king, country, plot, 101));
+        assertTrue(land.owner(plot).isEmpty());
+        assertEquals(50, land.claim(king, country, plot, 50));
+        assertEquals(country, points.find(country).orElseThrow().point().countryId());
+        assertThrows(IllegalArgumentException.class, () -> land.claim(king, country, plot, 50));
+        assertEquals(50, treasury.balance(member, id));
+        assertEquals(2, treasury.history(member, id).size());
+        assertTrue(treasury.history(member, id).stream().anyMatch(e -> e.action() == CLAIM && e.amount() == 50));
+        assertEquals(0, balances.get(king));
+        assertTrue(land.canBuild(member, plot));
+        assertFalse(land.canBuild(guest, plot));
+        assertTrue(land.canBuild(guest, new Plot(plot.world(), "minecraft:the_end", -1, 0)));
+        assertThrows(IllegalArgumentException.class, () -> guests.invite(country, member, king));
+        var old = guests.invite(country, guest, member);
+        nationals.leave(member);
+        nationals.assign(member, country);
+        var invite = guests.invite(country, guest, member);
+        assertThrows(IllegalArgumentException.class, () -> guests.accept(old));
+        guests.cancel(old);
+        assertFalse(land.canBuild(guest, plot));
+        guests.accept(invite);
+        assertThrows(IllegalArgumentException.class, () -> guests.accept(invite));
+        assertThrows(IllegalArgumentException.class, () -> guests.revoke(country, guest, guest));
+        assertTrue(land.canBuild(guest, plot));
+        guests.revoke(country, guest, king);
+        assertFalse(land.canBuild(guest, plot));
+        var revoked = guests.invite(country, guest, member);
+        guests.revoke(country, guest, member);
+        assertThrows(IllegalArgumentException.class, () -> guests.accept(revoked));
+        guests.accept(guests.invite(country, guest, member));
+        store.execute(c -> c.createStatement().executeUpdate(
+                "UPDATE territory_guests SET expires_at = 1 WHERE country_id = " + country));
+        assertFalse(land.canBuild(guest, plot));
+        assertThrows(IllegalArgumentException.class, () -> land.release(member, country, plot));
+        land.release(king, country, plot);
+        assertEquals(point, points.find(country).orElseThrow().point());
+        assertEquals(50, treasury.balance(member, id));
+        assertEquals(0, land.claim(king, country, plot, 50));
+        countries.deleteReleasingMembers(country, 1);
+        assertTrue(land.owner(plot).isEmpty());
+        assertEquals(point, points.find(country).orElseThrow().point());
     }
 
     private static void checkTreasury(JdbcStore store) throws Exception {
@@ -345,6 +452,7 @@ class ExternalDatabaseTest {
             checkIndependentOrganizations(store);
             checkCastes(store);
             checkTreasury(store);
+            checkTerritories(store);
             checkCounts(store);
             var balances = new BalanceRepository(store);
             var definitions = new NpcDefinitionRepository(store);

@@ -115,6 +115,7 @@ public final class NationalityRepository {
                 statement.setString(1, player.toString());
                 statement.executeUpdate();
             }
+            jp.tyokore.kenkoku.infrastructure.territory.GuestRepository.cancelPending(connection, player);
             return null;
         });
     }

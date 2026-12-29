@@ -23,6 +23,7 @@ final class CountrySchema {
                 )
                 """);
         }
+        jp.tyokore.kenkoku.infrastructure.territory.TerritoryRepository.createSchema(connection);
     }
 
     static void createInvitations(Connection connection) throws SQLException {

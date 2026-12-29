@@ -67,8 +67,13 @@ public final class TreasuryCommand implements TabExecutor {
                     if (entries.isEmpty()) player.sendMessage("§7国庫の入出金履歴はありません。");
                     else player.sendMessage("§6国庫 " + org + " の直近" + entries.size() + "件（日本時間）");
                     for (var entry : entries) {
+                        String direction = switch (entry.action()) {
+                            case DEPOSIT -> " 入金 ";
+                            case CLAIM -> " 領土取得費 ";
+                            default -> " 出金 ";
+                        };
                         player.sendMessage("§7" + TIME.format(Instant.ofEpochMilli(entry.timestamp()))
-                                + (entry.action() == Action.DEPOSIT ? " 入金 " : " 出金 ")
+                                + direction
                                 + entry.amount() + " " + entry.currency() + " " + entry.actor());
                     }
                 }
