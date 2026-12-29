@@ -3,6 +3,8 @@ package jp.tyokore.kenkoku.presentation.territory;
 import java.sql.SQLException;
 import java.util.UUID;
 import java.util.logging.Logger;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.title.Title;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.event.EventHandler;
@@ -84,9 +86,8 @@ public final class TerritoryGuard implements Listener {
         try {
             var owner = lands.owner(plotAt(to));
             if (!owner.equals(lands.owner(plotAt(from)))) {
-                event.getPlayer().showTitle(net.kyori.adventure.title.Title.title(
-                        net.kyori.adventure.text.Component.text(owner.map(Owner::name).orElse("未取得地")),
-                        net.kyori.adventure.text.Component.empty()));
+                event.getPlayer().showTitle(Title.title(
+                        Component.empty(), Component.text(owner.map(Owner::name).orElse("未取得地"))));
             }
         } catch (SQLException | IllegalArgumentException e) {
             logger.log(java.util.logging.Level.WARNING, "Cannot resolve territory title", e);

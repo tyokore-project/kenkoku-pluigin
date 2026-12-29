@@ -60,7 +60,7 @@ public final class TerritoryMenu implements Listener {
                     Component.text(kingdom.name() + " 領土管理 [" + plot.x() + ", " + plot.z() + "]"));
             menu.setItem(2, owner.isPresent() ? GuestMenu.button(Material.RED_WOOL, "放棄する（返金なし）")
                     : GuestMenu.button(Material.LIME_WOOL, "国庫から " + price + " G で取得"));
-            menu.setItem(6, GuestMenu.button(Material.BARRIER, "中止"));
+            menu.setItem(6, GuestMenu.button(Material.BARRIER, "キャンセル"));
             if (player.openInventory(menu) != null) choices.put(actor, new Choice(menu, kingdom.id(), plot, owner.isPresent()));
         } catch (IllegalArgumentException e) {
             player.sendMessage(e.getMessage());
