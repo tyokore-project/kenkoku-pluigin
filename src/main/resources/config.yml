@@ -1,0 +1,83 @@
+currency:
+  name: 共通通貨
+  unit: G
+
+master-data:
+  # 定義ファイルの形式: hocon / json / csv / yaml（形式に応じた拡張子のファイルだけを読みます）
+  # npcs / trades / items / countries の全フォルダに適用します。
+  format: hocon
+
+npc:
+  # 定義ファイルを置くディレクトリ（プラグインのデータフォルダ基準）
+  directory: npcs
+  # NPC の GUI 種別（サーバー単位）: normal / skript / original
+  #   normal   : バニラの画面（取引は村人の取引画面、テレポートは近隣ポイントを商人画面に表示）
+  #   skript   : Skript のチェスト GUI（下の *-display-command を実行）
+  #   original : プラグイン内の Dialog GUI（Java版。統合版はリソースパック側で対応）
+  gui: normal
+  # テレポート専用 NPC に話しかけたときに実行するコマンド（Skript 側の GUI スクリプトが定義）
+  # 空にすると一覧を表示しません
+  teleport-display-command: ""
+  # 取引 NPC に話しかけたときに実行するコマンド（Skript 側の GUI スクリプトが定義）
+  # NPC の文脈は一時的な引き渡し（trade context）でスクリプトへ渡されます
+  # 空にすると一覧を表示しません
+  trade-display-command: ""
+
+trades:
+  # 取引定義ファイルを置くディレクトリ（プラグインのデータフォルダ基準）
+  directory: trades
+
+items:
+  # オリジナルアイテム定義ファイルを置くディレクトリ（プラグインのデータフォルダ基準）
+  directory: items
+  # /kembed で埋め込んだコマンドのうち、実行を許可するコマンド名（先頭の / なし）
+  # ここにないコマンドは実行せず警告ログを出します。空にするとすべて拒否します。
+  # kenkoku.item.admin は実質的にコンソールコマンド実行権限になるため、付与先を限定してください。
+  embedded-command-allowlist:
+    - give
+    - tellraw
+    - say
+    - title
+    - playsound
+    - particle
+    - effect
+
+storage:
+  # 保存先: sqlite / mysql / postgresql
+  driver: sqlite
+  # sqlite のファイル名（プラグインのデータフォルダ内）
+  file: kenkoku.db
+  # mysql / postgresql を使う場合の接続先
+  # host: 127.0.0.1
+  # port: 3306
+  # database: kenkoku
+  # user: kenkoku
+  # パスワードは平文で書かず、環境変数を参照する（例: KENKOKU_DB_PASSWORD=... を起動環境に設定）
+  # password: ${KENKOKU_DB_PASSWORD}
+
+countries:
+  # 国データの import / export に使うディレクトリ（/kcountry import|export）
+  # 国籍は変動データなので DB で管理します。国王は kings を書いたファイルだけ置き換えます
+  directory: countries
+
+roles:
+  # 役職定義ディレクトリ（マスターデータ、プラグインのデータフォルダ基準、HOCON）
+  # 1ファイル=1役職。形式: id = "king", name = "国王", permissions = ["kenkoku.role.king"]
+  # '_' で始まるファイル（_example.conf）は読み込みません
+  directory: roles
+  # true の場合だけ、付与済み役職の権限を PermissionAttachment で適用します（LuckPerms 連携は将来対応）
+  apply-permissions: true
+
+migration:
+  # 既存 SQLite データを現在の保存先へ移行するときの移行元ファイル（プラグインのデータフォルダ基準）
+  # 起動時に一度だけ実行され、成功後はこの値が空に戻ります。プレイヤーが1人もいない状態で実行してください
+  source-file: ""
+
+
+
+territory:
+  claim-price: 10000
+
+points:
+  registration-price: 1000
+  registration-limit: 5

@@ -1,0 +1,123 @@
+name: KenkokuPlugin
+version: ${project.version}
+main: jp.tyokore.kenkoku.KenkokuPlugin
+api-version: '${paper.api-version}'
+description: Kenkoku 2026 winter event plugin
+softdepend: [Skript]
+
+commands:
+  ptp:
+    description: Teleport to a saved point
+    usage: §e[使い方] §f/ptp <point_name> [player|@selector|UUID] [fee]
+  kfx:
+    description: 通貨・両替・準備金を管理します
+    usage: §e[使い方] §f/kfx <list|quote|exchange|create|edit|delete|confirm-delete|propose|approve|reserve|deposit|withdraw|export> [引数...]
+  mypoint:
+    description: 自分が登録したテレポート先を管理します
+    usage: §e[使い方] §f/mypoint list [ページ]
+  pts:
+    description: Save, update or remove a teleport point (operators only)
+    usage: §e[使い方] §f/pts <point_name> <fee|-> [country_name|-] | /pts remove <point_name>
+    permission: kenkoku.point.admin
+    permission-message: §c[エラー] §f権限がありません。
+
+  ptlist:
+    description: List nearby teleport points
+    usage: §e[使い方] §f/ptlist [半径] [ページ]
+
+  kbalance:
+    description: Inspect or correct a common currency balance
+    usage: §e[使い方] §f/kbalance <get|set|add|take> <player|@selector|UUID> [amount]
+    permission: kenkoku.balance.admin
+    permission-message: §c[エラー] §f権限がありません。
+
+  npcspawn:
+    description: Give the NPC spawn egg or place an NPC
+    usage: §e[使い方] §f/npcspawn <egg|place> <NPC ID>
+    permission: kenkoku.npc.spawn
+    permission-message: §c[エラー] §f権限がありません。
+
+  npcupdate:
+    description: Reload NPC and trade definition files and replace all placed NPCs
+    usage: §e[使い方] §f/npcupdate [ページ]
+    permission: kenkoku.npc.spawn
+    permission-message: §c[エラー] §f権限がありません。
+
+  kupdate:
+    description: Reload every definition folder (items, trades, NPCs) and replace all placed NPCs
+    usage: §e[使い方] §f/kupdate [ページ]
+    permission: kenkoku.npc.spawn
+    permission-message: §c[エラー] §f権限がありません。
+
+  kitem:
+    description: Give an original item or the plugin's own items (wallet, banknote, NPC spawn egg, invitation, country management book, territory claim, guest invitation, trade ticket)
+    usage: §e[使い方] §f/kitem give <player|@selector|UUID> wallet | /kitem give <player|@selector|UUID> banknote <金額> | /kitem give <player|@selector|UUID> spawn_egg <NPC ID> | /kitem give <player|@selector|UUID> country_invitation | /kitem give <player|@selector|UUID> country_management | /kitem give <player|@selector|UUID> territory_claim | /kitem give <player|@selector|UUID> guest_invitation | /kitem give <player|@selector|UUID> point_register | /kitem give <player|@selector|UUID> trade_ticket | /kitem give <player|@selector|UUID> <識別子> [個数] [データ...]
+    permission: kenkoku.item.admin
+    permission-message: §c[エラー] §f権限がありません。
+
+  kembed:
+    description: Embed operator commands into the held item
+    usage: §e[使い方] §f/kembed <acquire|pickup|cursor|move|use|consume|drop>[,...] [--consume|--keep] <command...> | /kembed clear
+    permission: kenkoku.item.admin
+    permission-message: §c[エラー] §f権限がありません。
+
+  treasury:
+    description: Manage the common currency treasury of your country or organization
+    usage: §e[使い方] §f/treasury <balance|history> <国名または組織名> | /treasury <deposit|withdraw> <国名または組織名> <金額>
+  korg:
+    description: 独立組織の作成と所属管理
+    usage: §e[使い方] §f/korg create <組織名> | /korg list [ページ] | /korg <add|promote> <組織名> <オンラインプレイヤー> | /korg remove <組織名> <オンラインプレイヤー|UUID> | /korg <leave|resign> <組織名> | /korg disband <組織名> [confirm] | /korg caste <国名または組織名> <list [ページ]|show [対象]|define 番号 名称|set 対象 番号|clear 対象>
+  kguest:
+    description: ゲストの招待または資格を解除します
+    usage: §e[使い方] §f/kguest revoke <国名> <プレイヤー名|UUID>
+  kcountry:
+    description: Manage countries and their kings
+    usage: §e[使い方] §f/kcountry create <ID> <国名> | /kcountry rename <国名> [--] <新しい国名> | /kcountry delete <国名> | /kcountry king <add|remove> <country_name> <player|@selector|UUID> | /kcountry manage | /kcountry import [ページ]|export
+    permission: kenkoku.country.admin
+    permission-message: §c[エラー] §f権限がありません。
+
+  knationality:
+    description: Set or clear a player's country membership
+    usage: §e[使い方] §f/knationality <set|leave> <player|@selector|UUID> [country name]
+    permission: kenkoku.country.admin
+    permission-message: §c[エラー] §f権限がありません。
+
+  krecovery:
+    description: List or manually clear pending trade and banknote recoveries
+    usage: §e[使い方] §f/krecovery list [ページ] | /krecovery trade <player|@selector|UUID> <trade ID> [--reason text...] | /krecovery banknote <player|@selector|UUID> <DEPOSIT|WITHDRAWAL> <value> [--reason text...]
+    permission: kenkoku.recovery.admin
+    permission-message: §c[エラー] §f権限がありません。
+
+  krole:
+    description: List, assign, remove or reload player roles
+    usage: §e[使い方] §f/krole list [国名] [--page 番号] | /krole assign <player|@selector|UUID> <role> | /krole remove <player|@selector|UUID> <role> | /krole reload
+    permission: kenkoku.role.admin
+    permission-message: §c[エラー] §f権限がありません。
+
+permissions:
+  kenkoku.exchange.approve:
+    default: op
+  kenkoku.treasury.investigate:
+    description: Read treasury history across organizations with mandatory access logging
+    default: false
+  kenkoku.balance.admin:
+    description: Inspect and correct player balances
+    default: op
+  kenkoku.npc.spawn:
+    description: Place NPCs and use the NPC spawn egg
+    default: op
+  kenkoku.item.admin:
+    description: Give original items and edit their embedded commands
+    default: op
+  kenkoku.country.admin:
+    description: Manage countries, kings and nationalities
+    default: op
+  kenkoku.point.admin:
+    description: Manage teleport points
+    default: op
+  kenkoku.recovery.admin:
+    description: List and clear pending trade and banknote recoveries
+    default: op
+  kenkoku.role.admin:
+    description: Manage player roles
+    default: op
