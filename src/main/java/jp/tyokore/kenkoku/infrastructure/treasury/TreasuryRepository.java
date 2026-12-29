@@ -95,6 +95,22 @@ public final class TreasuryRepository implements Treasury {
         return balance - price;
     }
 
+    public void receiveFare(Connection connection, UUID payer, int country, long amount) throws SQLException {
+        if (country <= 0) throw new IllegalArgumentException("国IDが不正です。");
+        if (amount <= 0) throw new IllegalArgumentException("運賃は正の整数で指定してください。");
+        try (var query = connection.prepareStatement(
+                "SELECT 1 FROM countries WHERE id = ? AND deleted = 0" + store.dialect().forUpdate())) {
+            query.setInt(1, country);
+            try (var rows = query.executeQuery()) {
+                if (!rows.next()) throw new IllegalArgumentException("対象の国が存在しません。");
+            }
+        }
+        String id = Integer.toString(country);
+        long before = read(connection, id);
+        if (before > Long.MAX_VALUE - amount) throw new IllegalArgumentException("国庫の上限を超えます。");
+        save(connection, id, payer, amount, Action.FARE, before + amount);
+    }
+
     private void save(Connection connection, String id, UUID actor, long amount, Action action, long after)
             throws SQLException {
         try (var update = connection.prepareStatement(

@@ -67,7 +67,10 @@ public final class PtpCommand implements CommandExecutor, TabCompleter {
             long fee = parsed.fee() != null ? parsed.fee()
                     : jp.tyokore.kenkoku.application.point.TeleportPricing.DEFAULT
                             .fee(target.getLocation(), destination, 1, point.fee());
-            sender.sendMessage(message(teleports.teleport(target, point, destination, fee), fee));
+            var result = parsed.fee() != null || point.fee() == 0
+                    ? teleports.teleport(target, point, destination, fee)
+                    : teleports.teleport(target, point, destination, fee, point.fee());
+            sender.sendMessage(message(result, fee));
         } catch (NumberFormatException invalid) {
             sender.sendMessage(GameError.format("料金は整数で指定してください。"));
         } catch (IllegalArgumentException e) {
