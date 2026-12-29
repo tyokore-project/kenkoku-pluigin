@@ -31,7 +31,7 @@ public final class CommandList {
             try {
                 page(sender, title + "（直近の更新）", last, number, command);
             } catch (IllegalArgumentException invalid) {
-                sender.sendMessage("§c" + invalid.getMessage());
+                sender.sendMessage(GameError.format(invalid.getMessage()));
             }
         }
     }

@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.country.skript;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
@@ -8,7 +9,6 @@ import java.sql.SQLException;
 import jp.tyokore.kenkoku.application.country.CountryInvitationService;
 import jp.tyokore.kenkoku.infrastructure.country.CountryRepository;
 import jp.tyokore.kenkoku.presentation.country.CountryAdminCommand;
-import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 
@@ -33,18 +33,18 @@ public final class InvitePlayerEffect extends Effect {
         Number id = countryId.getSingle(event);
         Player by = inviter.getSingle(event);
         if (target == null || id == null || by == null) return;
-        by.sendMessage(Component.text(invite(CountrySkript.countries(), CountrySkript.invitations(),
-                target, id.intValue(), by, System.currentTimeMillis())));
+        by.sendMessage(invite(CountrySkript.countries(), CountrySkript.invitations(),
+                target, id.intValue(), by, System.currentTimeMillis()));
     }
 
     static String invite(CountryRepository countries, CountryInvitationService invitations,
             Player invitee, int countryId, Player inviter, long now) {
         try {
             var country = countries.find(countryId);
-            if (country.isEmpty()) return "国が見つかりません: " + countryId;
+            if (country.isEmpty()) return GameError.format("国が見つかりません。");
             if (!country.get().kings().contains(inviter.getUniqueId())
                     && !inviter.hasPermission(CountryAdminCommand.PERMISSION)) {
-                return "この国の国王ではありません: " + countryId;
+                return GameError.format("この国の国王ではありません。");
             }
             return switch (invitations.invite(countryId, invitee.getUniqueId(), inviter.getUniqueId(), now)) {
                 case INVITED -> {
@@ -52,13 +52,13 @@ public final class InvitePlayerEffect extends Effect {
                     invitee.performCommand("kenkoku-country approvals");
                     yield invitee.getName() + " を招待しました。";
                 }
-                case COUNTRY_NOT_FOUND -> "国が見つかりません: " + countryId;
-                case ALREADY_MEMBER -> invitee.getName() + " は既に国に所属しています。";
+                case COUNTRY_NOT_FOUND -> GameError.format("国が見つかりません。");
+                case ALREADY_MEMBER -> GameError.format(invitee.getName() + " は既に国に所属しています。");
             };
         } catch (SQLException e) {
             java.util.logging.Logger.getLogger(InvitePlayerEffect.class.getName()).log(
                     java.util.logging.Level.WARNING, "Skript database operation failed", e);
-            return "招待の保存に失敗しました。";
+            return GameError.format("招待の保存に失敗しました。");
         }
     }
 

@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.trade.skript;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
@@ -7,7 +8,6 @@ import ch.njol.util.Kleenean;
 import java.util.UUID;
 import jp.tyokore.kenkoku.application.trade.TradeRequest;
 import jp.tyokore.kenkoku.application.trade.TradeService;
-import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 
@@ -42,7 +42,7 @@ public final class ExecuteTradeEffect extends Effect {
             TradeSkript.recordResult(target.getUniqueId(), result.name());
         } catch (IllegalArgumentException e) {
             TradeSkript.recordResult(target.getUniqueId(), TradeService.Result.EXECUTION_ERROR.name());
-            target.sendMessage(Component.text("取引を実行できませんでした。"));
+            target.sendMessage(GameError.component("取引を実行できませんでした。"));
         }
     }
 

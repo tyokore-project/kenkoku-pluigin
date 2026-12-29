@@ -1,9 +1,9 @@
 package jp.tyokore.kenkoku.presentation.country;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import jp.tyokore.kenkoku.domain.npc.NpcGuiType;
 import jp.tyokore.kenkoku.infrastructure.country.CountryInvitationItem;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcGuiSettings;
-import net.kyori.adventure.text.Component;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.entity.Player;
@@ -48,11 +48,11 @@ public final class CountryInvitationListener implements Listener {
 
     private void openCountry(Player player) {
         if (settings.type() == NpcGuiType.ORIGINAL) {
-            player.sendMessage(Component.text("この UI はまだ対応していません。"));
+            player.sendMessage(GameError.component("この UI はまだ対応していません。"));
             return;
         }
         if (!skriptAvailable) {
-            player.sendMessage(Component.text("この UI には Skript が必要です。"));
+            player.sendMessage(GameError.component("この UI には Skript が必要です。"));
             return;
         }
         player.performCommand(APPROVALS_COMMAND);

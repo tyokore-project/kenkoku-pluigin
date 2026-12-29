@@ -94,7 +94,7 @@ class BanknoteUseListenerTest {
 
         new BanknoteUseListener(service, () -> 1, currency).onInteract(event.event());
 
-        assertEquals("前回の紙幣処理が未確定のため入金できません。運営に連絡してください。", sentMessage());
+        assertEquals("[エラー] 前回の紙幣処理が未確定のため入金できません。運営に連絡してください。", sentMessage());
     }
 
     @Test void acceptsTheBanknoteIdentifierOnAnotherMaterial() {

@@ -41,10 +41,10 @@ class PointListCommandTest {
         var console = mock(CommandSender.class);
 
         assertTrue(command.onCommand(console, null, "ptlist", new String[0]));
-        verify(console).sendMessage("§cプレイヤーのみ実行できます");
+        verify(console).sendMessage("§c[エラー] §fゲーム内で実行してください。");
 
         assertTrue(command.onCommand(player, null, "ptlist", new String[] {"abc"}));
-        verify(player).sendMessage("§c使い方: /ptlist [半径] [ページ]");
+        verify(player).sendMessage("§e[使い方] §f/ptlist [半径] [ページ]");
         verifyNoInteractions(service);
     }
 }

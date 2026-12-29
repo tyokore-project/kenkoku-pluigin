@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.country;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import java.util.Arrays;
 import java.util.List;
@@ -82,7 +83,7 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(PERMISSION)) {
-            sender.sendMessage("§c権限がありません。");
+            sender.sendMessage(GameError.format("権限がありません。"));
             return true;
         }
         try {
@@ -92,7 +93,9 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
                 case "create" -> {
                     if (args.length < 3) throw new IllegalArgumentException();
                     String created = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
-                    countries.create(Integer.parseInt(args[1]), created);
+                    int id = Integer.parseInt(args[1]);
+                    if (id < 1) throw new IllegalArgumentException("国IDは1以上の整数で指定してください。");
+                    countries.create(id, created);
                     sender.sendMessage("§a国「" + created + "」を作成しました。");
                     return true;
                 }
@@ -146,13 +149,12 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
                 default -> throw new IllegalArgumentException();
             }
         } catch (NumberFormatException e) {
-            sender.sendMessage("§cID は整数で指定してください。");
+            sender.sendMessage(GameError.format("ID は整数で指定してください。"));
         } catch (IllegalArgumentException e) {
-            sender.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /kcountry create <ID> <名前> | /kcountry rename <国名> <新しい国名> | /kcountry delete <国名> | /kcountry king <add|remove> <国名> <プレイヤー> | /kcountry manage | /kcountry import [ページ]|export"
-                    : e.getMessage()));
+            sender.sendMessage(e.getMessage() == null
+                    ? GameError.usage("/kcountry create <ID> <名前> | /kcountry rename <国名> <新しい国名> | /kcountry delete <国名> | /kcountry king <add|remove> <国名> <プレイヤー> | /kcountry manage | /kcountry import [ページ]|export") : GameError.format(e.getMessage()));
         } catch (SQLException e) {
-            sender.sendMessage("§c国の保存に失敗しました。");
+            sender.sendMessage(GameError.format("国の保存に失敗しました。"));
         }
         return true;
     }
@@ -162,10 +164,10 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
         if (online != null && !applier.apply(online)) {
             if (removing) {
                 applier.detach(online);
-                sender.sendMessage("§c" + PlayerTargets.displayName(king)
-                        + " の権限を再取得できなかったため、役職権限を一時解除しました。再参加してください。");
+                sender.sendMessage(GameError.format(PlayerTargets.displayName(king)
+                        + " の権限を再取得できなかったため、役職権限を一時解除しました。再参加してください。"));
             } else {
-                sender.sendMessage("§c" + PlayerTargets.displayName(king) + " の国王ロールの権限反映に失敗しました。");
+                sender.sendMessage(GameError.format(PlayerTargets.displayName(king) + " の国王ロールの権限反映に失敗しました。"));
             }
         }
     }

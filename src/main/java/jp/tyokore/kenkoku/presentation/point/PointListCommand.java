@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.point;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import jp.tyokore.kenkoku.application.point.PointListService;
 import java.util.List;
@@ -28,7 +29,7 @@ public final class PointListCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("§cプレイヤーのみ実行できます");
+            sender.sendMessage(GameError.format("ゲーム内で実行してください。"));
             return true;
         }
         try {
@@ -41,11 +42,11 @@ public final class PointListCommand implements CommandExecutor, TabCompleter {
             jp.tyokore.kenkoku.presentation.command.CommandList.page(player, "近くのポイント", rows,
                     args.length == 2 ? args[1] : "1", "/ptlist " + radius);
         } catch (NumberFormatException e) {
-            player.sendMessage("§c使い方: /ptlist [半径] [ページ]");
+            player.sendMessage(GameError.usage("/ptlist [半径] [ページ]"));
         } catch (IllegalArgumentException e) {
-            player.sendMessage("§c" + e.getMessage());
+            player.sendMessage(GameError.format(e.getMessage()));
         } catch (SQLException e) {
-            player.sendMessage("§cポイントの取得に失敗しました。");
+            player.sendMessage(GameError.format("ポイントの取得に失敗しました。"));
         }
         return true;
     }

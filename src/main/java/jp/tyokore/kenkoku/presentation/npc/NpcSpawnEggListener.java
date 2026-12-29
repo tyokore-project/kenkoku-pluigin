@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.npc;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import jp.tyokore.kenkoku.domain.npc.NpcDefinition;
 import jp.tyokore.kenkoku.infrastructure.item.ItemIdentity;
@@ -64,13 +65,13 @@ public final class NpcSpawnEggListener implements Listener {
     /** Shared by the egg and the command. Returns false when nothing was spawned. */
     public boolean place(Player player, int npcId, Location location) {
         if (!player.hasPermission(PERMISSION)) {
-            player.sendMessage("§c権限がありません。");
+            player.sendMessage(GameError.format("権限がありません。"));
             return false;
         }
         try {
             var stored = definitions.npc(npcId);
             if (stored.isEmpty()) {
-                player.sendMessage("§c未登録の NPC ID です: " + npcId);
+                player.sendMessage(GameError.format("未登録の NPC ID です: " + npcId));
                 return false;
             }
             var definition = stored.get();
@@ -78,7 +79,7 @@ public final class NpcSpawnEggListener implements Listener {
                     location);
             return true;
         } catch (SQLException e) {
-            player.sendMessage("§cNPC 定義の取得に失敗しました。");
+            player.sendMessage(GameError.format("NPC 定義の取得に失敗しました。"));
             return false;
         }
     }

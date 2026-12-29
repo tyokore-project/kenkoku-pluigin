@@ -1,12 +1,12 @@
 package jp.tyokore.kenkoku.presentation.country.skript;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
 import ch.njol.util.Kleenean;
 import java.sql.SQLException;
 import jp.tyokore.kenkoku.application.country.CountryInvitationService;
-import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 
@@ -28,18 +28,18 @@ public final class DenyInvitationEffect extends Effect {
         Player target = player.getSingle(event);
         Number id = countryId.getSingle(event);
         if (target == null || id == null) return;
-        target.sendMessage(Component.text(deny(CountrySkript.invitations(), target, id.intValue())));
+        target.sendMessage(deny(CountrySkript.invitations(), target, id.intValue()));
     }
 
     static String deny(CountryInvitationService invitations, Player player, int countryId) {
         try {
             return invitations.deny(player.getUniqueId(), countryId)
                     ? "招待を拒否しました。"
-                    : "招待が見つかりません。";
+                    : GameError.format("招待が見つかりません。");
         } catch (SQLException e) {
             java.util.logging.Logger.getLogger(DenyInvitationEffect.class.getName()).log(
                     java.util.logging.Level.WARNING, "Skript database operation failed", e);
-            return "拒否に失敗しました。";
+            return GameError.format("拒否に失敗しました。");
         }
     }
 

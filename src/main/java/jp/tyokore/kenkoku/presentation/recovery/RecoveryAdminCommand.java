@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.recovery;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -24,7 +25,7 @@ import org.bukkit.command.TabCompleter;
 public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter {
     public static final String PERMISSION = "kenkoku.recovery.admin";
 
-    private static final String USAGE = "使い方: /krecovery list [ページ]"
+    private static final String USAGE = "/krecovery list [ページ]"
             + " | /krecovery trade <プレイヤー> <取引ID> [--reason 理由...]"
             + " | /krecovery banknote <プレイヤー> <DEPOSIT|WITHDRAWAL> <金額> [--reason 理由...]";
 
@@ -76,7 +77,7 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(PERMISSION)) {
-            sender.sendMessage("§c権限がありません。");
+            sender.sendMessage(GameError.format("権限がありません。"));
             return true;
         }
         try {
@@ -92,7 +93,7 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
                     try {
                         player = PlayerTargets.uuid(sender, args[1]);
                     } catch (IllegalArgumentException e) {
-                        sender.sendMessage("§c" + e.getMessage());
+                        sender.sendMessage(GameError.format(e.getMessage()));
                         return true;
                     }
                     resolveTrade(sender, player, Integer.parseInt(args[2]), reason);
@@ -103,7 +104,7 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
                     try {
                         player = PlayerTargets.uuid(sender, args[1]);
                     } catch (IllegalArgumentException e) {
-                        sender.sendMessage("§c" + e.getMessage());
+                        sender.sendMessage(GameError.format(e.getMessage()));
                         return true;
                     }
                     resolveBanknote(sender, player,
@@ -112,10 +113,10 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
                 default -> throw new IllegalArgumentException();
             }
         } catch (IllegalArgumentException e) {
-            sender.sendMessage("§c" + USAGE);
+            sender.sendMessage(GameError.usage(USAGE));
         } catch (SQLException e) {
             logger.log(Level.SEVERE, "Recovery administration failed", e);
-            sender.sendMessage("§c保留の取得・解除に失敗しました。");
+            sender.sendMessage(GameError.format("保留の取得・解除に失敗しました。"));
         }
         return true;
     }
@@ -148,7 +149,7 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
 
     private void resolveTrade(CommandSender sender, UUID player, int tradeId, String reason) throws SQLException {
         if (!trades.isPending(player, tradeId)) {
-            sender.sendMessage("§c該当する保留はありません。取引: " + PlayerTargets.displayName(player) + " trade=" + tradeId);
+            sender.sendMessage(GameError.format("該当する保留はありません。取引: " + PlayerTargets.displayName(player) + " trade=" + tradeId));
             return;
         }
         trades.resolve(player, tradeId);
@@ -161,8 +162,8 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
             throws SQLException {
         var pending = notes.pending(player);
         if (pending.isEmpty() || pending.get().kind() != kind || pending.get().value() != value) {
-            sender.sendMessage("§c該当する保留はありません。紙幣: " + PlayerTargets.displayName(player)
-                    + " kind=" + kind + " value=" + value);
+            sender.sendMessage(GameError.format("該当する保留はありません。紙幣: " + PlayerTargets.displayName(player)
+                    + " kind=" + kind + " value=" + value));
             return;
         }
         notes.complete(player);

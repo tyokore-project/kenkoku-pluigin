@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.treasury;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -38,7 +39,7 @@ public final class TreasuryCommand implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("§cプレイヤー専用です。");
+            sender.sendMessage(GameError.format("ゲーム内で実行してください。"));
             return true;
         }
         if (args.length < 2 || !ACTIONS.contains(args[0])) return false;
@@ -61,7 +62,7 @@ public final class TreasuryCommand implements TabExecutor {
                 if (!matches.isEmpty()) {
                     options = ScopeNames.labels(matches);
                     if (options.stream().noneMatch(t -> t.name().equalsIgnoreCase(input))) {
-                        player.sendMessage("§e対象を選び直してください。");
+                        player.sendMessage(GameError.format("同名の候補があります。対象を選び直してください。"));
                         for (var option : options) player.sendMessage("§7- /treasury history " + option.name());
                         return true;
                     }
@@ -77,7 +78,7 @@ public final class TreasuryCommand implements TabExecutor {
                         amount = AmountValidator.parse(args[args.length - 1]);
                         if (amount == 0) throw new IllegalArgumentException();
                     } catch (IllegalArgumentException invalid) {
-                        player.sendMessage("§c金額は1〜" + Long.MAX_VALUE + "の整数で指定してください。");
+                        player.sendMessage(GameError.format("金額は1〜" + Long.MAX_VALUE + "の整数で指定してください。"));
                         return true;
                     }
                     boolean deposit = args[0].equals("deposit");
@@ -103,13 +104,13 @@ public final class TreasuryCommand implements TabExecutor {
                 }
             }
         } catch (IllegalArgumentException invalid) {
-            player.sendMessage("§c" + invalid.getMessage());
+            player.sendMessage(GameError.format(invalid.getMessage()));
         } catch (JdbcStore.UncertainTransactionException uncertain) {
             logger.log(Level.SEVERE, "Treasury outcome unknown for " + actor + " " + String.join(" ", args), uncertain);
-            player.sendMessage("§c処理結果が未確定です。再実行せず運営に確認してください。");
+            player.sendMessage(GameError.format("処理結果が未確定です。再実行せず運営に確認してください。"));
         } catch (SQLException failure) {
             logger.log(Level.SEVERE, "Treasury operation failed", failure);
-            player.sendMessage("§c国庫の処理に失敗しました。運営に連絡してください。");
+            player.sendMessage(GameError.format("国庫の処理に失敗しました。運営に連絡してください。"));
         }
         return true;
     }

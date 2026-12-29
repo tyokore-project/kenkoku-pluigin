@@ -33,6 +33,20 @@ class PtsCommandTest {
         verify(points).find("駅 2");
     }
 
+    @Test void rejectsNegativeFeeBeforeSaving() throws Exception {
+        when(player.hasPermission(anyString())).thenReturn(true);
+        command.onCommand(player, null, "pts", new String[]{"spawn", "-1"});
+        verify(player).sendMessage("§c[エラー] §f料金は0以上の整数で指定してください。");
+        verify(points, never()).save(anyInt(), any());
+    }
+
+    @Test void invalidSelectionDoesNotRevealInternalId() throws Exception {
+        var service = mock(jp.tyokore.kenkoku.application.point.PointListService.class);
+        when(service.select(player, 37)).thenThrow(new IllegalArgumentException("Unknown point 37"));
+        new PointSelection(service).select(player, 37);
+        verify(player).sendMessage("§c[エラー] §fそのポイントは選べません。一覧を開き直してください。");
+    }
+
     @Test void requiresPermission() throws Exception {
         when(player.hasPermission(anyString())).thenReturn(false);
 

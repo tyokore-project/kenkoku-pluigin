@@ -34,7 +34,7 @@ class PlayerBalanceListenerTest {
             store.close();
             new PlayerBalanceListener(balances, logger).onJoin(event);
             verify(logger).log(eq(Level.SEVERE), anyString(), any(Throwable.class));
-            verify(player).sendMessage("§c残高を読み込めませんでした。運営に連絡してください。");
+            verify(player).sendMessage("§c[エラー] §f残高を読み込めませんでした。運営に連絡してください。");
         }
     }
 }

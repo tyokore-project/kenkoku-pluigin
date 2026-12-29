@@ -66,6 +66,6 @@ class NpcUpdateCommandTest {
         command().onCommand(sender, null, "npcupdate", new String[0]);
 
         verifyNoInteractions(refresh);
-        verify(sender).sendMessage("§c権限がありません。");
+        verify(sender).sendMessage("§c[エラー] §f権限がありません。");
     }
 }

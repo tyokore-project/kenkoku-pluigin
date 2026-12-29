@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.point.skript;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import ch.njol.skript.lang.Effect;
 import ch.njol.skript.lang.Expression;
 import ch.njol.skript.lang.SkriptParser.ParseResult;
@@ -7,7 +8,6 @@ import ch.njol.util.Kleenean;
 import java.sql.SQLException;
 import jp.tyokore.kenkoku.application.point.PointListService;
 import jp.tyokore.kenkoku.application.point.TeleportService;
-import net.kyori.adventure.text.Component;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 
@@ -31,7 +31,8 @@ public final class TeleportPointEffect extends Effect {
         if (target == null || id == null) return;
         String outcome = teleport(KenkokuSkriptAddon.service(), target, id.intValue());
         if (!outcome.equals(TeleportService.Result.TELEPORTED.name())) {
-            target.sendMessage(Component.text("テレポートできませんでした: " + outcome));
+            target.sendMessage(outcome.equals("ERROR") ? GameError.format("移動できませんでした。")
+                    : jp.tyokore.kenkoku.presentation.point.PtpCommand.message(TeleportService.Result.valueOf(outcome), 0));
         }
     }
 
