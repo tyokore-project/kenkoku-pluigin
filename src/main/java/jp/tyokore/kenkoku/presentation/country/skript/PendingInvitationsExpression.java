@@ -48,7 +48,7 @@ public final class PendingInvitationsExpression extends SimpleExpression<String>
             String name = countries.findAny(invitation.countryId())
                     .map(CountryRepository.Country::name).orElse("?");
             String inviter = Optional.ofNullable(Bukkit.getOfflinePlayer(invitation.inviter()).getName())
-                    .orElse(invitation.inviter().toString());
+                    .orElse("名前不明");
             rows.add(invitation.countryId() + "|" + name + "|" + inviter + "|" + invitation.expiresAt());
         }
         return rows.toArray(String[]::new);

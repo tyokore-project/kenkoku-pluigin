@@ -22,7 +22,7 @@ class PointListCommandTest {
 
         assertTrue(command.onCommand(player, null, "ptlist", new String[0]));
 
-        verify(player).sendMessage("§a=== 近くのポイント ===");
+        verify(player).sendMessage("§e## 近くのポイント (1/1)");
         verify(player).sendMessage("§7- §fspawn: §a(3, 64, 4) §7料金: §a103");
         verify(player).sendMessage("§7- §fshop: §a(-7, 70, 8) §7料金: §a120");
     }
@@ -33,7 +33,7 @@ class PointListCommandTest {
         assertTrue(command.onCommand(player, null, "ptlist", new String[] {"10"}));
 
         verify(service).list(player, 10);
-        verify(player).sendMessage("§a=== 近くのポイント ===");
+        verify(player).sendMessage("§e## 近くのポイント (1/1)");
         verify(player).sendMessage("§7- なし");
     }
 
@@ -44,7 +44,7 @@ class PointListCommandTest {
         verify(console).sendMessage("§cプレイヤーのみ実行できます");
 
         assertTrue(command.onCommand(player, null, "ptlist", new String[] {"abc"}));
-        verify(player).sendMessage("§c使い方: /ptlist [半径]");
+        verify(player).sendMessage("§c使い方: /ptlist [半径] [ページ]");
         verifyNoInteractions(service);
     }
 }

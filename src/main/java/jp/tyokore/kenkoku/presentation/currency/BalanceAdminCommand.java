@@ -34,7 +34,7 @@ public final class BalanceAdminCommand implements CommandExecutor, TabCompleter 
         if (!sender.hasPermission("kenkoku.balance.admin")) return List.of();
         return switch (args.length) {
             case 1 -> CommandCompletions.filter(List.of("get", "set", "add", "take"), args[0]);
-            case 2 -> CommandCompletions.onlinePlayers(sender, args[1]);
+            case 2 -> List.of("get", "set", "add", "take").contains(args[0]) ? CommandCompletions.onlinePlayers(sender, args[1]) : List.of();
             default -> List.of();
         };
     }

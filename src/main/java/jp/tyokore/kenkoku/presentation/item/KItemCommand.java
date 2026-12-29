@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.item;
 
+import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -31,7 +32,14 @@ public final class KItemCommand implements CommandExecutor, TabCompleter {
     private final OriginalItemGiveCommand give;
     private final BanknoteFactory notes;
 
+    private final NpcDefinitionRepository definitions;
+
     public KItemCommand(OriginalItemGiveCommand give, BanknoteFactory notes) {
+        this(give, notes, null);
+    }
+
+    public KItemCommand(OriginalItemGiveCommand give, BanknoteFactory notes, NpcDefinitionRepository definitions) {
+        this.definitions = definitions;
         this.give = give;
         this.notes = notes;
     }
@@ -41,6 +49,13 @@ public final class KItemCommand implements CommandExecutor, TabCompleter {
         if (!sender.hasPermission(PERMISSION)) return List.of();
         if (args.length == 1) return CommandCompletions.filter(List.of("give"), args[0]);
         if (args.length < 2 || !args[0].equals("give")) return List.of();
+        if (args.length == 4 && args[2].equals("spawn_egg") && definitions != null) {
+            try {
+                return CommandCompletions.filter(definitions.npcIds().stream().map(String::valueOf).toList(), args[3]);
+            } catch (java.sql.SQLException unavailable) {
+                return List.of();
+            }
+        }
         var candidates = new ArrayList<>(give.onTabComplete(sender, command, label,
                 Arrays.copyOfRange(args, 1, args.length)));
         if (args.length == 3) candidates.addAll(CommandCompletions.filter(ReservedItemIdentifiers.ALL, args[2]));

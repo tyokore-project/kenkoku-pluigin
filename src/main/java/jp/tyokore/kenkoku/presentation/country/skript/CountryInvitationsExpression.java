@@ -58,7 +58,7 @@ public final class CountryInvitationsExpression extends SimpleExpression<String>
     }
 
     private static String name(UUID player) {
-        return Optional.ofNullable(Bukkit.getOfflinePlayer(player).getName()).orElse(player.toString());
+        return Optional.ofNullable(Bukkit.getOfflinePlayer(player).getName()).orElse("名前不明");
     }
 
     @Override

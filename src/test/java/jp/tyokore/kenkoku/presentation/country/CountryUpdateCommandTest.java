@@ -43,8 +43,8 @@ class CountryUpdateCommandTest {
         when(reload.reloadCountries(directory, "hocon"))
                 .thenReturn(new NpcReloadService.ReloadResult(List.of(3, 4), List.of()));
 
-        when(countries.findAny(3)).thenReturn(java.util.Optional.of(new Country(3, "東", List.of())));
-        when(countries.findAny(4)).thenReturn(java.util.Optional.of(new Country(4, "西", List.of())));
+        when(countries.activeNames()).thenReturn(List.of(new CountryRepository.CountryName(3, "東"),
+                new CountryRepository.CountryName(4, "西")));
         command.run(sender, "import");
 
         verify(sender).sendMessage("§a=== 国 更新 ===");

@@ -40,7 +40,7 @@ class CountryMembersExpressionTest {
         }
     }
 
-    @Test void fallsBackToTheUuidWhenTheNameIsUnknown() throws Exception {
+    @Test void keepsUuidOnlyInTheInternalField() throws Exception {
         OfflinePlayer unknown = mock(OfflinePlayer.class);
         when(nationalities.members(1)).thenReturn(List.of(offlineId));
         when(roles.rolesOf(offlineId)).thenReturn(List.of());
@@ -48,7 +48,7 @@ class CountryMembersExpressionTest {
         try (var bukkit = mockStatic(Bukkit.class)) {
             bukkit.when(() -> Bukkit.getOfflinePlayer(offlineId)).thenReturn(unknown);
 
-            assertArrayEquals(new String[] {offlineId + "|" + offlineId + "|false|なし"},
+            assertArrayEquals(new String[] {offlineId + "|名前不明|false|なし"},
                     CountryMembersExpression.entries(nationalities, roles, 1));
         }
     }

@@ -30,6 +30,12 @@ public final class CountryUpdateCommand {
         this.format = format;
     }
 
+    private final CommandList.Report report = new CommandList.Report("国名", "/kcountry import");
+
+    public void page(CommandSender sender, String number) {
+        if (sender.hasPermission(CountryAdminCommand.PERMISSION)) report.show(sender, number);
+    }
+
     public void run(CommandSender sender, String action) {
         if (!sender.hasPermission(CountryAdminCommand.PERMISSION)) {
             sender.sendMessage("§c権限がありません。");
@@ -42,13 +48,9 @@ public final class CountryUpdateCommand {
                     sender.sendMessage("§a=== 国 更新 ===");
                     sender.sendMessage("§7- 成功: §a" + result.applied().size() + "件");
                     sender.sendMessage("§7- 不正: §c" + result.failed().size() + "件");
-                    if (!result.applied().isEmpty()) {
-                        var names = new java.util.ArrayList<String>();
-                        for (int id : result.applied()) {
-                            names.add(countries.findAny(id).map(country -> country.name()).orElse(String.valueOf(id)));
-                        }
-                        CommandList.section(sender, "国名", names);
-                    }
+                    var names = new java.util.HashMap<Integer, String>();
+                    for (var country : countries.activeNames()) names.put(country.id(), country.name());
+                    report.publish(sender, result.applied().stream().map(id -> names.getOrDefault(id, "国名不明")).toList());
                 }
                 case "export" -> {
                     int written = 0;

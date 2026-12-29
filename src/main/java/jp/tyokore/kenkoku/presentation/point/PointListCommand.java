@@ -32,20 +32,18 @@ public final class PointListCommand implements CommandExecutor, TabCompleter {
             return true;
         }
         try {
-            double radius = args.length == 1 ? Double.parseDouble(args[0]) : DEFAULT_RADIUS;
-            var entries = service.list(player, radius);
-            player.sendMessage("§a=== 近くのポイント ===");
-            if (entries.isEmpty()) {
-                player.sendMessage("§7- なし");
-                return true;
-            }
-            for (var entry : entries) {
-                player.sendMessage("§7- §f" + entry.name() + ": §a("
-                        + (int) entry.x() + ", " + (int) entry.y() + ", " + (int) entry.z() + ") §7料金: §a"
-                        + entry.fee());
-            }
+            if (args.length > 2) throw new NumberFormatException();
+            double radius = args.length >= 1 ? Double.parseDouble(args[0]) : DEFAULT_RADIUS;
+            if (!Double.isFinite(radius)) throw new NumberFormatException();
+            var rows = service.list(player, radius).stream().map(entry -> entry.name() + ": §a("
+                    + (int) entry.x() + ", " + (int) entry.y() + ", " + (int) entry.z() + ") §7料金: §a"
+                    + entry.fee()).toList();
+            jp.tyokore.kenkoku.presentation.command.CommandList.page(player, "近くのポイント", rows,
+                    args.length == 2 ? args[1] : "1", "/ptlist " + radius);
         } catch (NumberFormatException e) {
-            player.sendMessage("§c使い方: /ptlist [半径]");
+            player.sendMessage("§c使い方: /ptlist [半径] [ページ]");
+        } catch (IllegalArgumentException e) {
+            player.sendMessage("§c" + e.getMessage());
         } catch (SQLException e) {
             player.sendMessage("§cポイントの取得に失敗しました。");
         }
