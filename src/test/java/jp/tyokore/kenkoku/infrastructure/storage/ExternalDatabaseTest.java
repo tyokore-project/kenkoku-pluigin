@@ -67,6 +67,8 @@ class ExternalDatabaseTest {
         fx.create(host, group.toString(), b, b);
         fx.propose(host, currency(fx, host, a), 1, 10);
         fx.propose(host, currency(fx, host, b), 1, 4);
+        assertTrue(fx.approvable(host).stream().noneMatch(c -> c.name().equals(a)));
+        assertTrue(fx.approvable(operator).stream().anyMatch(c -> c.name().equals(a)));
         fx.approve(operator, currency(fx, operator, a));
         fx.approve(operator, currency(fx, operator, b));
         balances.set(host, 100);

@@ -105,7 +105,7 @@ public final class ExchangeCommand implements TabExecutor, Listener {
                 case "edit" -> {
                     if (args.length < 4) return false;
                     var input = parseEdit(actor, args);
-                    requireManagerIfKnown(actor, input.coin());
+                    requireManager(actor, input.coin());
                     exchange.edit(actor, input.coin(), input.name(), args[1]);
                     player.sendMessage("§a通貨「" + input.name() + "」に変更しました。");
                 }
@@ -118,7 +118,7 @@ public final class ExchangeCommand implements TabExecutor, Listener {
                     long gold = parsePositive(args[1]);
                     long units = parsePositive(args[2]);
                     Coin coin = resolveCoin(coins(actor), ScopeNames.join(args, 3, args.length));
-                    requireManagerIfKnown(actor, coin);
+                    requireManager(actor, coin);
                     exchange.propose(actor, coin, gold, units);
                     player.sendMessage("§a通貨「" + coin.name() + "」のレート提案を登録しました。（"
                             + gold + " " + goldUnit + " = " + units + " " + unitLabel(coin) + "）");
@@ -204,38 +204,23 @@ public final class ExchangeCommand implements TabExecutor, Listener {
     }
 
     private void delete(Player player, UUID actor, String[] args) throws SQLException {
-        var all = coins(actor);
-        String full = ScopeNames.join(args, 1, args.length);
-        List<Coin> matches = matchesByName(all, full);
-        Coin coin;
-        boolean explicitConfirm = false;
-        if (matches.size() > 1) {
-            throw new IllegalArgumentException("同名の通貨があります。補完から選び直してください。");
-        } else if (matches.size() == 1) {
-            coin = matches.get(0);
-        } else if (args.length >= 3 && args[args.length - 1].equalsIgnoreCase("confirm")) {
-            explicitConfirm = true;
-            coin = resolveCoin(all, ScopeNames.join(args, 1, args.length - 1));
-        } else {
-            throw new IllegalArgumentException("通貨が見つかりません。補完から選び直してください。");
-        }
-        requireManagerIfKnown(actor, coin);
+        var managed = managerCoins(actor);
         long now = System.nanoTime();
-        PendingDelete pending = pendingDeletes.get(actor);
-        boolean pendingMatches = pending != null && now - pending.started() < CONFIRM_NANOS
-                && pending.coin().equals(coin);
-        if (pendingMatches) {
-            pendingDeletes.remove(actor);
-            exchange.delete(actor, coin);
-            player.sendMessage("§a通貨「" + coin.name() + "」を削除しました。");
-        } else if (explicitConfirm) {
-            pendingDeletes.remove(actor);
-            throw new IllegalArgumentException("先に /kfx delete <通貨名> で削除を確認してください。");
-        } else {
-            pendingDeletes.put(actor, new PendingDelete(coin, now));
-            player.sendMessage("§e通貨「" + coin.name() + "」を削除します。30秒以内に再確認してください。"
-                    + " /kfx delete " + coin.name() + " confirm");
+        var pending = pendingDeletes.remove(actor);
+        String full = ScopeNames.join(args, 1, args.length);
+        if (pending != null && now - pending.started() < CONFIRM_NANOS
+                && full.equalsIgnoreCase(pending.coin().name() + " confirm")) {
+            if (!managed.contains(pending.coin())) throw new IllegalArgumentException("権限または通貨が変更されました。");
+            exchange.delete(actor, pending.coin());
+            player.sendMessage("§a通貨「" + pending.coin().name() + "」を削除しました。");
+            return;
         }
+        if (matchesByName(managed, full).isEmpty() && args[args.length - 1].equalsIgnoreCase("confirm"))
+            throw new IllegalArgumentException("先に /kfx delete <通貨名> で削除を確認してください。");
+        Coin coin = resolveCoin(managed, full);
+        pendingDeletes.put(actor, new PendingDelete(coin, now));
+        player.sendMessage("§e通貨「" + coin.name() + "」を削除すると残高と紙幣が使えなくなります。30秒以内に再確認してください。"
+                + " /kfx delete " + coin.name() + " confirm");
     }
 
     private void exchangeCoin(Player player, UUID actor, String[] args) throws SQLException {
@@ -372,14 +357,9 @@ public final class ExchangeCommand implements TabExecutor, Listener {
         throw new IllegalArgumentException("組織が見つかりません。補完から選び直してください。");
     }
 
-    private void requireManagerIfKnown(UUID actor, Coin coin) throws SQLException {
-        if (coin.org() == null) return;
-        for (Target target : targets(actor)) {
-            if (target.id().equalsIgnoreCase(coin.org())) {
-                if (!target.manager()) throw new IllegalArgumentException("権限がありません。");
-                return;
-            }
-        }
+    private void requireManager(UUID actor, Coin coin) throws SQLException {
+        if (managerTargets(actor).stream().noneMatch(t -> t.id().equalsIgnoreCase(coin.org())))
+            throw new IllegalArgumentException("権限がありません。");
     }
 
     private static Coin resolveCoin(List<Coin> all, String name) {
@@ -529,7 +509,7 @@ public final class ExchangeCommand implements TabExecutor, Listener {
                 managerCoins(actor).stream().map(Coin::name).toList(), args, 1));
         PendingDelete pending = pendingDeletes.get(actor);
         if (pending != null && System.nanoTime() - pending.started() < CONFIRM_NANOS && args.length >= 3) {
-            String pendingName = coins(actor).stream()
+            String pendingName = managerCoins(actor).stream()
                     .filter(c -> c.equals(pending.coin())).map(Coin::name).findFirst().orElse(null);
             if (pendingName != null
                     && pendingName.equalsIgnoreCase(ScopeNames.join(args, 1, args.length - 1))) {
@@ -551,7 +531,7 @@ public final class ExchangeCommand implements TabExecutor, Listener {
         }
         long proposedGold = gold;
         long proposedUnits = units;
-        var names = coins(actor).stream()
+        var names = exchange.approvable(actor).stream()
                 .filter(c -> c.proposedGold() == proposedGold && c.proposedUnits() == proposedUnits)
                 .map(Coin::name).toList();
         return completeNames(names, args, 3);

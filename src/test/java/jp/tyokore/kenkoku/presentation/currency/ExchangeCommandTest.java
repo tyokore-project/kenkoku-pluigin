@@ -134,13 +134,21 @@ class ExchangeCommandTest {
         verify(exchange, never()).edit(any(), any(), any(), any());
     }
 
-    @Test void deleteNeedsConfirmationThenIdenticalRunDeletes() throws Exception {
+    @Test void deleteRequiresExplicitConfirmationAndCurrentAuthority() throws Exception {
         var coin = managedCoin();
         when(exchange.list(actor)).thenReturn(List.of(coin));
         assertTrue(run("delete", "My", "Coin"));
         verify(exchange, never()).delete(any(), any());
         verify(player).sendMessage(contains("/kfx delete My Coin confirm"));
         assertTrue(run("delete", "My", "Coin"));
+        verify(exchange, never()).delete(any(), any());
+        when(memberships.targets(actor)).thenReturn(List.of());
+        assertTrue(command.onTabComplete(player, null, "kfx", new String[]{"delete", "My", "Coin", ""}).isEmpty());
+        assertTrue(run("delete", "My", "Coin", "confirm"));
+        verify(exchange, never()).delete(any(), any());
+        when(memberships.targets(actor)).thenReturn(List.of(countryManager));
+        assertTrue(run("delete", "My", "Coin"));
+        assertTrue(run("delete", "My", "Coin", "confirm"));
         verify(exchange, times(1)).delete(actor, coin);
         verify(player).sendMessage(contains("通貨「My Coin」を削除しました"));
     }
@@ -316,6 +324,7 @@ class ExchangeCommandTest {
     @Test void completesSpacedCurrencyNamesFilteredByManagementAndProposal() throws Exception {
         var managed = managedCoin();
         var foreign = proposedCoin();
+        when(exchange.approvable(actor)).thenReturn(List.of(foreign));
         when(exchange.list(actor)).thenReturn(List.of(gCoin(), managed, foreign));
 
         assertTrue(command.onTabComplete(player, null, "kfx",
