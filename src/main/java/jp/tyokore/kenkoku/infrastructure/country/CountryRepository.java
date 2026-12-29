@@ -1,6 +1,7 @@
 package jp.tyokore.kenkoku.infrastructure.country;
 
 import jp.tyokore.kenkoku.infrastructure.treasury.TreasurySchema;
+import jp.tyokore.kenkoku.infrastructure.treasury.CoinRegistry;
 import jp.tyokore.kenkoku.infrastructure.territory.TerritoryRepository;
 import java.sql.Connection;
 import jp.tyokore.kenkoku.infrastructure.point.PointSchema;
@@ -161,6 +162,7 @@ public final class CountryRepository {
     }
 
     private void prepareDeletion(Connection connection, int id) throws SQLException {
+        CoinRegistry.lockCurrencies(connection);
         PointSchema.lock(connection, store.dialect());
         try (var statement = connection.prepareStatement(
                 "SELECT 1 FROM countries WHERE id = ? AND deleted = 0" + store.dialect().forUpdate())) {
@@ -170,6 +172,7 @@ public final class CountryRepository {
             }
         }
         TreasurySchema.requireEmpty(connection, Integer.toString(id));
+        CoinRegistry.retire(connection, Integer.toString(id));
         TerritoryRepository.releaseAll(connection, id);
     }
 

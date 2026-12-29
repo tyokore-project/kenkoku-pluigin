@@ -96,6 +96,8 @@ public final class TreasuryCommand implements TabExecutor {
                             case DEPOSIT -> " 入金 ";
                             case CLAIM -> " 領土取得費 ";
                             case FARE -> " 運賃 ";
+                            case RES_DEP -> " 準備金預入 ";
+                            case RES_WD -> " 準備金引出 ";
                             default -> " 出金 ";
                         };
                         player.sendMessage("§7- " + TIME.format(Instant.ofEpochMilli(entry.timestamp()))

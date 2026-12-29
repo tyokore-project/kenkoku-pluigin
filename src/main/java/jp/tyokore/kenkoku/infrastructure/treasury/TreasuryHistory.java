@@ -44,6 +44,8 @@ final class TreasuryHistory {
                         case "CLAIM" -> Action.CLAIM;
                         case "WITHDRAW" -> Action.WITHDRAW;
                         case "FARE" -> Action.FARE;
+                        case "RES_DEP" -> Action.RES_DEP;
+                        case "RES_WD" -> Action.RES_WD;
                         default -> throw new SQLException("Unknown treasury direction");
                     };
                     result.add(new Treasury.Entry(orgId, currency, actor, timestamp, amount, action));
