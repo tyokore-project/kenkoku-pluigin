@@ -15,6 +15,7 @@ public interface Exchange {
     void edit(UUID actor, Coin coin, String name, String unit) throws SQLException;
     void delete(UUID actor, Coin coin) throws SQLException;
     void propose(UUID actor, Coin coin, long gold, long units) throws SQLException;
+    List<Coin> approvable(UUID operator) throws SQLException;
     void approve(UUID operator, Coin coin) throws SQLException;
     Reserve reserve(UUID actor, String org) throws SQLException;
     Reserve transfer(UUID actor, String org, long amount, boolean deposit) throws SQLException;

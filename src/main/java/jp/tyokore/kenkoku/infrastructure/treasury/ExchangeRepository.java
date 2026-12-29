@@ -66,6 +66,20 @@ public final class ExchangeRepository implements Exchange {
     }
 
     @Override
+    public List<Coin> approvable(UUID operator) throws SQLException {
+        return store.execute(c -> {
+            var ids = new java.util.HashSet<String>();
+            try (var query = c.prepareStatement("SELECT id FROM currencies WHERE deleted=0 AND proposer<>?")) {
+                query.setString(1, operator.toString());
+                try (var rows = query.executeQuery()) {
+                    while (rows.next()) ids.add(rows.getString(1));
+                }
+            }
+            return coins(c, operator).stream().filter(coin -> ids.contains(coin.id())).toList();
+        });
+    }
+
+    @Override
     public Quote quote(Coin from, Coin to, long amount) {
         if (from.id().equals(to.id())) throw new IllegalArgumentException("異なる通貨を指定してください。");
         if (from.gold() <= 0 || from.units() <= 0 || to.gold() <= 0 || to.units() <= 0)
