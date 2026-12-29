@@ -288,3 +288,11 @@ NPC の文脈（定義 ID とエンティティ UUID）は、話しかけた直�
 - [JUnit 6.1.3](https://docs.junit.org/6.1.3/overview.html)
 - [SQLite JDBC](https://github.com/xerial/sqlite-jdbc)
 - [Paperの収納スロットとアイテム操作](https://jd.papermc.io/paper/26.3/org/bukkit/inventory/Inventory.html)
+
+## 複数通貨と両替
+
+- 全員が `/kfx list [ページ]` で自分の残高・レートを確認できます。通貨名は全体で一意です。単位が同じでも名前で区別します。
+- 国王・ホストは `/kfx create <単位> <通貨名> <組織名>` と `/kfx edit <新単位> <新通貨名> <通貨名>` を使えます。`/kfx delete <通貨名>` の確認後に削除すると残高は保存されますが使えなくなります。
+- 国王・ホストが `/kfx propose 1 10 青空貨` を実行し、別の運営者が `/kfx approve 1 10 青空貨` で承認すると、共通通貨1に対して青空貨10になります。承認と `/kfx export` には `kenkoku.exchange.approve`（既定OP）が必要です。出力時点の承認済みレートをデータフォルダーの `exchange-rates.yml` に保存します。
+- 所属者は `/kfx deposit 100 青空国` で国庫から準備金に移し、`/kfx reserve 青空国` で預入・拘束額を確認できます。国王・ホストのみ `/kfx withdraw 10 青空国` で未拘束分を国庫へ戻せます。
+- 所属にかかわらず `/kfx quote 10 共通通貨 青空貨` で見積もり、30秒以内に `/kfx exchange 10 共通通貨 青空貨` で確定します。組織通貨間は共通通貨経由で各段階で切り捨てます。受取額が0、残高や準備金が不足、見積もりが変化した場合は決済しません。
