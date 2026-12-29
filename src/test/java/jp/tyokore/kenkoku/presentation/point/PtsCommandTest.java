@@ -107,11 +107,10 @@ class PtsCommandTest {
         when(world.getKey()).thenReturn(NamespacedKey.minecraft("overworld"));
         when(player.getLocation()).thenReturn(new Location(world, 0, 64, 0));
         when(points.find("new")).thenReturn(Optional.empty());
-        when(points.nextId()).thenReturn(7);
 
         command.onCommand(player, null, "pts", new String[] {"new", "50"});
 
-        verify(points).save(eq(7), argThat(point -> point.countryId() == null && point.fee() == 50));
+        verify(points).create(argThat(point -> point.countryId() == null && point.fee() == 50));
     }
 
     @Test void dashKeepsTheFeeAndClearsTheCountry() throws Exception {

@@ -49,4 +49,33 @@ class TeleportPointRepositoryTest {
             assertThrows(IllegalArgumentException.class, () -> repository.save(0, spawn));
         }
     }
+
+    @Test void migratesLegacyPointsAndSerializesRegistration() throws Exception {
+        try (var first = JdbcStore.open(directory); var second = JdbcStore.open(directory)) {
+            new jp.tyokore.kenkoku.infrastructure.country.NationalityRepository(first);
+            var wallet = new jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository(first);
+            var actor = java.util.UUID.randomUUID();
+            wallet.set(actor, 2000);
+            var old = new TeleportPointRepository(first);
+            old.save(2, netherPortal);
+            first.execute(c -> c.createStatement().executeUpdate("ALTER TABLE teleport_points DROP COLUMN owner_uuid"));
+            var a = new PlayerPointRepository(first, new TeleportPointRepository(first), 1000, 5);
+            var b = new PlayerPointRepository(second, new TeleportPointRepository(second), 1000, 5);
+            assertEquals(netherPortal, old.find(2).orElseThrow().point());
+            assertEquals(PlayerPoints.Result.DENIED, a.delete(actor, old.find(2).orElseThrow()));
+            first.execute(c -> c.createStatement().executeUpdate(
+                    "CREATE TRIGGER reject_point BEFORE INSERT ON teleport_points BEGIN SELECT RAISE(ABORT,'test'); END"));
+            assertThrows(SQLException.class, () -> a.register(actor, spawn));
+            assertEquals(2000, wallet.get(actor));
+            first.execute(c -> c.createStatement().executeUpdate("DROP TRIGGER reject_point"));
+            try (var pool = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+                var x = pool.submit(() -> a.register(actor, spawn));
+                var y = pool.submit(() -> b.register(actor, spawn));
+                assertEquals(java.util.Set.of(PlayerPoints.Result.OK, PlayerPoints.Result.DUPLICATE),
+                        java.util.Set.of(x.get(), y.get()));
+            }
+            assertEquals(1, b.owned(actor).size());
+            assertEquals(1000, wallet.get(actor));
+        }
+    }
 }

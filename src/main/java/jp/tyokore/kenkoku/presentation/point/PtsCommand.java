@@ -128,8 +128,8 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
             var point = new TeleportPoint(args[0], location.getWorld().getName(),
                     location.getWorld().getKey().toString(), location.getX(), location.getY(), location.getZ(),
                     location.getYaw(), location.getPitch(), countryId, fee);
-            int id = existing.isPresent() ? existing.get().id() : points.nextId();
-            points.save(id, point);
+            if (existing.isPresent()) points.save(existing.get().id(), point);
+            else points.create(point);
             // The open merchant screens show the old list; they reopen for the new one.
             closePointViews.run();
             player.sendMessage("§aポイント '" + args[0] + "' を保存しました (料金 " + fee + ")");
