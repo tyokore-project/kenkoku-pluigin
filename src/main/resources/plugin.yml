@@ -11,7 +11,7 @@ commands:
     usage: §e[使い方] §f/ptp <point_name> [player|@selector|UUID] [fee]
   kfx:
     description: 通貨・両替・準備金を管理します
-    usage: §e[使い方] §f/kfx <list|quote|exchange|create|edit|delete|propose|approve|reserve|deposit|withdraw|export> [引数...]
+    usage: §e[使い方] §f/kfx <list|quote|exchange|create|edit|delete|confirm-delete|propose|approve|reserve|deposit|withdraw|export> [引数...]
   mypoint:
     description: 自分が登録したテレポート先を管理します
     usage: §e[使い方] §f/mypoint list [ページ]

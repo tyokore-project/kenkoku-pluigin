@@ -40,7 +40,7 @@ import org.bukkit.entity.Player;
 /** Currency administration, reserve transfers and player exchange for /kfx. */
 public final class ExchangeCommand implements TabExecutor, Listener {
     private static final List<String> ACTIONS = List.of(
-            "list", "create", "edit", "delete", "propose", "approve",
+            "list", "create", "edit", "delete", "confirm-delete", "propose", "approve",
             "reserve", "deposit", "withdraw", "quote", "exchange", "export");
     private static final String APPROVE_PERMISSION = "kenkoku.exchange.approve";
     private static final long CONFIRM_NANOS = 30_000_000_000L;
@@ -109,7 +109,7 @@ public final class ExchangeCommand implements TabExecutor, Listener {
                     exchange.edit(actor, input.coin(), input.name(), args[1]);
                     player.sendMessage("§a通貨「" + input.name() + "」に変更しました。");
                 }
-                case "delete" -> {
+                case "delete", "confirm-delete" -> {
                     if (args.length < 2) return false;
                     delete(player, actor, args);
                 }
@@ -208,19 +208,19 @@ public final class ExchangeCommand implements TabExecutor, Listener {
         long now = System.nanoTime();
         var pending = pendingDeletes.remove(actor);
         String full = ScopeNames.join(args, 1, args.length);
-        if (pending != null && now - pending.started() < CONFIRM_NANOS
-                && full.equalsIgnoreCase(pending.coin().name() + " confirm")) {
+        if (args[0].equals("confirm-delete")) {
+            if (pending == null || now - pending.started() >= CONFIRM_NANOS
+                    || !full.equalsIgnoreCase(pending.coin().name()))
+                throw new IllegalArgumentException("先に /kfx delete <通貨名> で削除を確認してください。");
             if (!managed.contains(pending.coin())) throw new IllegalArgumentException("権限または通貨が変更されました。");
             exchange.delete(actor, pending.coin());
             player.sendMessage("§a通貨「" + pending.coin().name() + "」を削除しました。");
             return;
         }
-        if (matchesByName(managed, full).isEmpty() && args[args.length - 1].equalsIgnoreCase("confirm"))
-            throw new IllegalArgumentException("先に /kfx delete <通貨名> で削除を確認してください。");
         Coin coin = resolveCoin(managed, full);
         pendingDeletes.put(actor, new PendingDelete(coin, now));
         player.sendMessage("§e通貨「" + coin.name() + "」を削除すると残高と紙幣が使えなくなります。30秒以内に再確認してください。"
-                + " /kfx delete " + coin.name() + " confirm");
+                + " /kfx confirm-delete " + coin.name());
     }
 
     private void exchangeCoin(Player player, UUID actor, String[] args) throws SQLException {
@@ -451,7 +451,8 @@ public final class ExchangeCommand implements TabExecutor, Listener {
                                 .mapToObj(Integer::toString).toList(), args[1]);
                 case "create" -> createCompletions(actor, args);
                 case "edit" -> editCompletions(actor, args);
-                case "delete" -> deleteCompletions(player, actor, args);
+                case "delete" -> completeNames(managerCoins(actor).stream().map(Coin::name).toList(), args, 1);
+                case "confirm-delete" -> completeNames(pendingNames(actor), args, 1);
                 case "propose" -> args.length < 4 ? List.of()
                         : completeNames(managerCoins(actor).stream().map(Coin::name).toList(), args, 3);
                 case "approve" -> approveCompletions(player, actor, args);
@@ -476,6 +477,7 @@ public final class ExchangeCommand implements TabExecutor, Listener {
         var candidates = new ArrayList<String>();
         candidates.add("list");
         if (manager) candidates.addAll(List.of("create", "edit", "delete", "propose"));
+        if (manager && !pendingNames(actor).isEmpty()) candidates.add("confirm-delete");
         if (player.hasPermission(APPROVE_PERMISSION)) candidates.addAll(List.of("approve", "export"));
         if (member) candidates.addAll(List.of("reserve", "deposit"));
         if (manager) candidates.add("withdraw");
@@ -504,19 +506,10 @@ public final class ExchangeCommand implements TabExecutor, Listener {
         return List.copyOf(result);
     }
 
-    private List<String> deleteCompletions(Player player, UUID actor, String[] args) throws SQLException {
-        var result = new LinkedHashSet<>(completeNames(
-                managerCoins(actor).stream().map(Coin::name).toList(), args, 1));
-        PendingDelete pending = pendingDeletes.get(actor);
-        if (pending != null && System.nanoTime() - pending.started() < CONFIRM_NANOS && args.length >= 3) {
-            String pendingName = managerCoins(actor).stream()
-                    .filter(c -> c.equals(pending.coin())).map(Coin::name).findFirst().orElse(null);
-            if (pendingName != null
-                    && pendingName.equalsIgnoreCase(ScopeNames.join(args, 1, args.length - 1))) {
-                result.addAll(CommandCompletions.filter(List.of("confirm"), args[args.length - 1]));
-            }
-        }
-        return List.copyOf(result);
+    private List<String> pendingNames(UUID actor) throws SQLException {
+        var pending = pendingDeletes.get(actor);
+        if (pending == null || System.nanoTime() - pending.started() >= CONFIRM_NANOS) return List.of();
+        return managerCoins(actor).stream().filter(pending.coin()::equals).map(Coin::name).toList();
     }
 
     private List<String> approveCompletions(Player player, UUID actor, String[] args) throws SQLException {

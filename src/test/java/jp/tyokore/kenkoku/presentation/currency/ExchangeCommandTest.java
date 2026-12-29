@@ -139,16 +139,20 @@ class ExchangeCommandTest {
         when(exchange.list(actor)).thenReturn(List.of(coin));
         assertTrue(run("delete", "My", "Coin"));
         verify(exchange, never()).delete(any(), any());
-        verify(player).sendMessage(contains("/kfx delete My Coin confirm"));
+        verify(player).sendMessage(contains("/kfx confirm-delete My Coin"));
+        var other = new Coin("two", "1", "My Coin confirm", "G", 1, 1, 0, 0, 0);
+        when(exchange.list(actor)).thenReturn(List.of(coin, other));
+        assertTrue(run("delete", "My", "Coin", "confirm"));
+        verify(exchange, never()).delete(any(), any());
         assertTrue(run("delete", "My", "Coin"));
         verify(exchange, never()).delete(any(), any());
         when(memberships.targets(actor)).thenReturn(List.of());
-        assertTrue(command.onTabComplete(player, null, "kfx", new String[]{"delete", "My", "Coin", ""}).isEmpty());
-        assertTrue(run("delete", "My", "Coin", "confirm"));
+        assertTrue(command.onTabComplete(player, null, "kfx", new String[]{"confirm-delete", ""}).isEmpty());
+        assertTrue(run("confirm-delete", "My", "Coin"));
         verify(exchange, never()).delete(any(), any());
         when(memberships.targets(actor)).thenReturn(List.of(countryManager));
         assertTrue(run("delete", "My", "Coin"));
-        assertTrue(run("delete", "My", "Coin", "confirm"));
+        assertTrue(run("confirm-delete", "My", "Coin"));
         verify(exchange, times(1)).delete(actor, coin);
         verify(player).sendMessage(contains("通貨「My Coin」を削除しました"));
     }
@@ -156,11 +160,11 @@ class ExchangeCommandTest {
     @Test void deleteWithConfirmTokenAfterPromptDeletesAndWithoutPromptFails() throws Exception {
         var coin = managedCoin();
         when(exchange.list(actor)).thenReturn(List.of(coin));
-        assertTrue(run("delete", "My", "Coin", "confirm"));
+        assertTrue(run("confirm-delete", "My", "Coin"));
         verify(player).sendMessage(contains("先に /kfx delete"));
         verify(exchange, never()).delete(any(), any());
         assertTrue(run("delete", "My", "Coin"));
-        assertTrue(run("delete", "My", "Coin", "confirm"));
+        assertTrue(run("confirm-delete", "My", "Coin"));
         verify(exchange, times(1)).delete(actor, coin);
     }
 
