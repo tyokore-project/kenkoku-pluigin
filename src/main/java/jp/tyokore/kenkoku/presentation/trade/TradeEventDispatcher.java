@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.trade;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -107,15 +108,15 @@ public final class TradeEventDispatcher implements Consumer<TradeRequest> {
     public static String message(Result result) {
         return switch (result) {
             case SUCCESS -> "§a取引が成立しました。";
-            case INSUFFICIENT_BALANCE -> "§c残高が不足しています。";
-            case INSUFFICIENT_ITEMS -> "§c必要なアイテムが不足しています。";
-            case BALANCE_REJECTED -> "§c残高の上限超過などで決済できませんでした。";
-            case INVENTORY_CHANGED -> "§cインベントリが変わったため取引を中止しました。画面を開き直してください。";
-            case QUEST_LIMIT_REACHED -> "§cこのクエストの回数上限に達しています。";
-            case EXECUTION_ERROR -> "§c取引の処理中にエラーが発生しました。運営に連絡してください。";
-            case PAYMENT_UNCERTAIN -> "§c決済の結果が不明です。取引を繰り返さず運営に連絡してください。";
-            case DELIVERY_UNCERTAIN -> "§c決済は完了しましたが、報酬の受け渡しが不明です。運営に連絡してください。";
-            case RECOVERY_PENDING -> "§cこの取引は前回の処理結果が未確定のため保留中です。運営に連絡してください。";
+            case INSUFFICIENT_BALANCE -> GameError.format("残高が不足しています。");
+            case INSUFFICIENT_ITEMS -> GameError.format("必要なアイテムが不足しています。");
+            case BALANCE_REJECTED -> GameError.format("残高の上限超過などで決済できませんでした。");
+            case INVENTORY_CHANGED -> GameError.format("インベントリが変わったため取引をキャンセルしました。画面を開き直してください。");
+            case QUEST_LIMIT_REACHED -> GameError.format("このクエストの回数上限に達しています。");
+            case EXECUTION_ERROR -> GameError.format("取引の処理中にエラーが発生しました。運営に連絡してください。");
+            case PAYMENT_UNCERTAIN -> GameError.format("決済の結果が不明です。取引を繰り返さず運営に連絡してください。");
+            case DELIVERY_UNCERTAIN -> GameError.format("決済は完了しましたが、報酬の受け渡しが不明です。運営に連絡してください。");
+            case RECOVERY_PENDING -> GameError.format("この取引は前回の処理結果が未確定のため保留中です。運営に連絡してください。");
         };
     }
 

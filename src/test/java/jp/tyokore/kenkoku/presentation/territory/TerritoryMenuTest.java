@@ -98,6 +98,8 @@ class TerritoryMenuTest {
             verify(guests).accept(invite);
             verifyNoMoreInteractions(guests);
             verify(plugin.getLogger()).severe(contains(invite.token().toString()));
+            verify(player).sendMessage("§c[エラー] §f招待券の処理結果が未確定です。再操作せず運営に連絡してください。");
+            verify(guest).sendMessage("§c[エラー] §f処理結果を確認できません。再操作せず運営に連絡してください。");
         }
     }
 }

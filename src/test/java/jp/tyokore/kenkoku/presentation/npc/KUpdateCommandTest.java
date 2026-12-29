@@ -72,6 +72,6 @@ class KUpdateCommandTest {
 
         command.onCommand(sender, null, "kupdate", new String[0]);
 
-        verify(sender).sendMessage("§7- §c役職: 再読み込みに失敗しました");
+        verify(sender).sendMessage("§c[エラー] §f役職の再読み込みに失敗しました。");
     }
 }

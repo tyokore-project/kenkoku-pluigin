@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.item;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import jp.tyokore.kenkoku.infrastructure.npc.NpcDefinitionRepository;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -65,7 +66,7 @@ public final class KItemCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(PERMISSION)) {
-            sender.sendMessage("§c権限がありません。");
+            sender.sendMessage(GameError.format("権限がありません。"));
             return true;
         }
         try {
@@ -116,10 +117,10 @@ public final class KItemCommand implements CommandExecutor, TabCompleter {
                 default -> give.onCommand(sender, command, label, Arrays.copyOfRange(args, 1, args.length));
             }
         } catch (NumberFormatException e) {
-            sender.sendMessage("§c数値を指定してください。");
+            sender.sendMessage(GameError.format("数値を指定してください。"));
         } catch (IllegalArgumentException e) {
-            sender.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /kitem give <プレイヤー> <識別子> [値] [データ...]" : e.getMessage()));
+            sender.sendMessage(e.getMessage() == null
+                    ? GameError.usage("/kitem give <プレイヤー> <識別子> [値] [データ...]") : GameError.format(e.getMessage()));
         }
         return true;
     }
@@ -132,7 +133,7 @@ public final class KItemCommand implements CommandExecutor, TabCompleter {
                     ? text.content() : kind;
             sender.sendMessage("§a" + target.getName() + " に " + name + " を渡しました。");
         } else {
-            sender.sendMessage("§cインベントリが満杯のため渡せませんでした: " + target.getName());
+            sender.sendMessage(GameError.format("インベントリが満杯のため渡せませんでした: " + target.getName()));
         }
     }
 }

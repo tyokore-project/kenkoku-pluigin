@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.currency;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.util.function.IntSupplier;
 import jp.tyokore.kenkoku.application.currency.BanknoteService;
 import jp.tyokore.kenkoku.application.currency.BanknoteService.DepositResult;
@@ -63,11 +64,11 @@ public final class BanknoteUseListener implements Listener {
             return;
         }
         if (use.result() == DepositResult.PENDING_RECOVERY) {
-            event.getPlayer().sendMessage(Component.text("前回の紙幣処理が未確定のため入金できません。運営に連絡してください。"));
+            event.getPlayer().sendMessage(GameError.component("前回の紙幣処理が未確定のため入金できません。運営に連絡してください。"));
             return;
         }
         if (use.result() == DepositResult.SAVE_FAILED) {
-            event.getPlayer().sendMessage(Component.text("紙幣処理の結果が不明です。操作を繰り返さず運営に連絡してください。"));
+            event.getPlayer().sendMessage(GameError.component("紙幣処理の結果が不明です。操作を繰り返さず運営に連絡してください。"));
             return;
         }
         if (use.result() != DepositResult.DEPOSITED) return;

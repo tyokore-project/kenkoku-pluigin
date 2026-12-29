@@ -17,6 +17,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.TabExecutor;
 import java.util.List;
 import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import jp.tyokore.kenkoku.presentation.command.ScopeNames;
 import jp.tyokore.kenkoku.infrastructure.organization.CasteRepository.Target;
 import org.bukkit.command.CommandSender;
@@ -54,7 +55,7 @@ public final class GuestMenu implements Listener, TabExecutor {
 
     private void failure(CommandSender player, SQLException error) {
         plugin.getLogger().log(Level.SEVERE, "Guest operation failed", error);
-        player.sendMessage("処理結果を確認できません。再操作せず運営に連絡してください。");
+        player.sendMessage(GameError.format("処理結果を確認できません。再操作せず運営に連絡してください。"));
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -79,7 +80,7 @@ public final class GuestMenu implements Listener, TabExecutor {
             if (canPrompt(guest)) guest.openInventory(menu);
             sender.sendMessage("取り消しは /kguest revoke " + ScopeNames.labels(List.of(new Target(String.valueOf(country), name, true))).getFirst().name() + " " + guest.getName());
         } catch (IllegalArgumentException e) {
-            sender.sendMessage(e.getMessage());
+            sender.sendMessage(GameError.format(e.getMessage()));
         } catch (SQLException e) {
             failure(sender, e);
         }
@@ -104,7 +105,7 @@ public final class GuestMenu implements Listener, TabExecutor {
             if (r.sender() == event.getPlayer() || r.invite().guest().equals(event.getPlayer().getUniqueId())) {
                 var guest = plugin.getServer().getPlayer(r.invite().guest());
                 if (guest != null && guest != event.getPlayer()) {
-                    guest.sendMessage("招待者が退出しました。再招待が必要です。");
+                    guest.sendMessage(GameError.format("招待者が退出しました。再招待が必要です。"));
                     if (guest.getOpenInventory().getTopInventory().equals(r.menu())) guest.closeInventory();
                 }
                 cancel(r);
@@ -117,7 +118,7 @@ public final class GuestMenu implements Listener, TabExecutor {
         if (r == null || guests.isPending(r.invite())) return r;
         if (r.menu().equals(guest.getOpenInventory().getTopInventory())) guest.closeInventory();
         requests.remove(guest.getUniqueId(), r);
-        guest.sendMessage("ゲスト招待は無効になりました。再招待が必要です。");
+        guest.sendMessage(GameError.format("ゲスト招待は無効になりました。再招待が必要です。"));
         return null;
     }
 
@@ -129,7 +130,7 @@ public final class GuestMenu implements Listener, TabExecutor {
             r.menu().setItem(4, button(Material.PAPER, "入国招待を見る"));
             requests.put(guest.getUniqueId(), new Request(r.sender(), r.invite(), r.menu(), openCountry));
             guest.sendMessage(r.sender().getName() + " さんからのゲスト招待です。");
-            if (guest.openInventory(r.menu()) == null) guest.sendMessage("画面を閉じてから招待状を使ってください。");
+            if (guest.openInventory(r.menu()) == null) guest.sendMessage(GameError.format("招待画面を開けません。画面を閉じてから招待状を使ってください。"));
             return true;
         } catch (SQLException e) {
             failure(guest, e);
@@ -180,7 +181,7 @@ public final class GuestMenu implements Listener, TabExecutor {
                         guests.accept(invite);
                     } catch (UncertainTransactionException e) {
                         plugin.getLogger().severe("Guest ticket held for reconciliation: " + invite.token());
-                        sender.sendMessage("招待券の処理を運営に確認してください。招待ID " + invite.token());
+                        sender.sendMessage(GameError.format("招待券の処理結果が未確定です。再操作せず運営に連絡してください。"));
                         failure(guest, e);
                         return;
                     } catch (SQLException | RuntimeException e) {
@@ -196,7 +197,7 @@ public final class GuestMenu implements Listener, TabExecutor {
         } catch (SQLException e) {
             failure(guest, e);
         } catch (IllegalArgumentException e) {
-            guest.sendMessage(e.getMessage() + "再招待が必要です。");
+            guest.sendMessage(GameError.format(e.getMessage() + "再招待が必要です。"));
         }
         try {
             guests.cancel(invite);
@@ -208,7 +209,7 @@ public final class GuestMenu implements Listener, TabExecutor {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!(sender instanceof Player actor)) {
-            sender.sendMessage("ゲーム内で実行してください。");
+            sender.sendMessage(GameError.format("ゲーム内で実行してください。"));
             return true;
         }
         if (args.length < 3 || !"revoke".equalsIgnoreCase(args[0])) return false;
@@ -225,9 +226,9 @@ public final class GuestMenu implements Listener, TabExecutor {
             }
             sender.sendMessage("ゲスト招待または資格を解除しました。");
         } catch (NumberFormatException e) {
-            sender.sendMessage("国名を確認してください。");
+            sender.sendMessage(GameError.format("国名を確認してください。"));
         } catch (IllegalArgumentException e) {
-            sender.sendMessage(e.getMessage());
+            sender.sendMessage(GameError.format(e.getMessage()));
         } catch (SQLException e) {
             failure(sender, e);
         }

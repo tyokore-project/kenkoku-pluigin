@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.point;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import java.util.Objects;
 import jp.tyokore.kenkoku.application.point.PointListService;
@@ -18,9 +19,9 @@ public final class PointSelection {
             var selection = points.select(player, pointId);
             player.sendMessage(PtpCommand.message(selection.result(), selection.fee()));
         } catch (SQLException e) {
-            player.sendMessage("§cポイントの取得に失敗しました。");
+            player.sendMessage(GameError.format("ポイントの取得に失敗しました。"));
         } catch (IllegalArgumentException e) {
-            player.sendMessage("§c" + (e.getMessage() == null ? "そのポイントは選べません。" : e.getMessage()));
+            player.sendMessage(GameError.format(e.getMessage() == null ? "そのポイントは選べません。" : e.getMessage()));
         }
     }
 }

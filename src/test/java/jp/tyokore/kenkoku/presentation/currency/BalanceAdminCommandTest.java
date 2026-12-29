@@ -28,7 +28,7 @@ class BalanceAdminCommandTest {
             String id = UUID.randomUUID().toString();
             command.onCommand(sender, null, "kbalance", new String[]{"set", id, "100"});
             assertEquals(0, repo.get(UUID.fromString(id)));
-            verify(sender).sendMessage("§c権限がありません。");
+            verify(sender).sendMessage("§c[エラー] §f権限がありません。");
             when(sender.hasPermission("kenkoku.balance.admin")).thenReturn(true);
             try (var bukkit = mockStatic(Bukkit.class)) {
                 for (String[] args : new String[][]{{}, {"set", id}, {"add", id, "-1"}, {"set", id, "9223372036854775808"}, {"get", "bad"}, {"reset", id, "0"}, {"get", id, "0"}}) {
@@ -56,7 +56,7 @@ class BalanceAdminCommandTest {
             verify(sender).sendMessage("§7名前不明: §a90 円");
             store.close();
             command.onCommand(sender, null, "kbalance", new String[]{"set", id, "1"});
-            verify(sender).sendMessage("§c残高の保存・取得に失敗しました。");
+            verify(sender).sendMessage("§c[エラー] §f残高の保存・取得に失敗しました。");
         }
     }
 

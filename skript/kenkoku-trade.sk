@@ -9,7 +9,7 @@ command /kenkoku-trade:
         # NPC とのやり取りの直後にだけ渡される使い捨ての文脈。
         set {_context::*} to trade context of player split at "|"
         if size of {_context::*} < 2:
-            send "&c取引の対象がありません。NPC から開いてください。" to player
+            send "&c[エラー] &f取引の対象がありません。NPC から開いてください。" to player
             stop
         openTradeMenu(player, {_context::1} parsed as integer, {_context::2})
 

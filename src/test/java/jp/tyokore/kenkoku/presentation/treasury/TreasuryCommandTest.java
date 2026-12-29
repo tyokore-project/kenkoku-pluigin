@@ -71,7 +71,7 @@ class TreasuryCommandTest {
     @Test void reportsDenialAndNeverRetriesAnUncertainTransfer() throws Exception {
         when(treasury.balance(actor, "1")).thenThrow(new IllegalArgumentException("権限がありません。"));
         assertTrue(run("balance", "1"));
-        verify(player).sendMessage("§c権限がありません。");
+        verify(player).sendMessage("§c[エラー] §f権限がありません。");
         when(treasury.transfer(actor, "1", 5, Action.DEPOSIT)).thenThrow(JdbcStore.UncertainTransactionException.class);
         assertTrue(run("deposit", "1", "5"));
         verify(treasury, times(1)).transfer(actor, "1", 5, Action.DEPOSIT);

@@ -76,6 +76,6 @@ public final class PlayerTargets {
     }
 
     private static IllegalArgumentException notFound(String arg) {
-        return new IllegalArgumentException("プレイヤーが見つかりません: " + arg);
+        return new IllegalArgumentException(parseUuid(arg) == null ? "プレイヤーが見つかりません: " + arg : "プレイヤーが見つかりません。");
     }
 }

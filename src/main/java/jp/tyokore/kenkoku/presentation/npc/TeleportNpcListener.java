@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.npc;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -92,7 +93,7 @@ public final class TeleportNpcListener implements Listener {
 
     private static void command(Player player, String command) {
         if (command == null || command.isBlank()) {
-            player.sendMessage("§c" + UNAVAILABLE);
+            player.sendMessage(GameError.format(UNAVAILABLE));
         } else {
             player.performCommand(command);
         }
@@ -149,7 +150,7 @@ public final class TeleportNpcListener implements Listener {
         try {
             return points.list(player, option.effectivePointRadius(), option);
         } catch (SQLException e) {
-            player.sendMessage("§cポイントの取得に失敗しました。");
+            player.sendMessage(GameError.format("ポイントの取得に失敗しました。"));
             return null;
         }
     }

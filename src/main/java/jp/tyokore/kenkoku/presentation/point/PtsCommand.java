@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.point;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
@@ -91,11 +92,11 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] input) {
         if (!sender.hasPermission(PERMISSION)) {
-            sender.sendMessage("§c権限がありません。");
+            sender.sendMessage(GameError.format("権限がありません。"));
             return true;
         }
         if (!(sender instanceof Player player)) {
-            sender.sendMessage("§cプレイヤーのみ実行できます");
+            sender.sendMessage(GameError.format("ゲーム内で実行してください。"));
             return true;
         }
         try {
@@ -131,12 +132,12 @@ public final class PtsCommand implements CommandExecutor, TabCompleter {
             closePointViews.run();
             player.sendMessage("§aポイント '" + args[0] + "' を保存しました (料金 " + fee + ")");
         } catch (NumberFormatException e) {
-            player.sendMessage("§c料金と国は数値または名前で指定してください。");
+            player.sendMessage(GameError.format("料金と国は数値または名前で指定してください。"));
         } catch (IllegalArgumentException e) {
-            player.sendMessage("§c" + (e.getMessage() == null
-                    ? "使い方: /pts <ポイント名> <料金|-> [国名|-] | /pts remove <ポイント名>" : e.getMessage()));
+            player.sendMessage(e.getMessage() == null
+                    ? GameError.usage("/pts <ポイント名> <料金|-> [国名|-] | /pts remove <ポイント名>") : GameError.format(e.getMessage()));
         } catch (SQLException e) {
-            player.sendMessage("§cポイントの保存に失敗しました。");
+            player.sendMessage(GameError.format("ポイントの保存に失敗しました。"));
         }
         return true;
     }

@@ -1,5 +1,6 @@
 package jp.tyokore.kenkoku.presentation.npc;
 
+import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.sql.SQLException;
@@ -45,7 +46,7 @@ public final class KUpdateCommand implements CommandExecutor, TabCompleter {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (!sender.hasPermission(NpcSpawnEggListener.PERMISSION)) {
-            sender.sendMessage("§c権限がありません。");
+            sender.sendMessage(GameError.format("権限がありません。"));
             return true;
         }
         if (args.length > 0) {
@@ -64,20 +65,20 @@ public final class KUpdateCommand implements CommandExecutor, TabCompleter {
                 jp.tyokore.kenkoku.infrastructure.item.SystemItems.load(systemItemDirectory);
                 sender.sendMessage("§7- システムアイテム: §a再読み込みしました");
             } catch (IOException | IllegalArgumentException e) {
-                sender.sendMessage("§7- §cシステムアイテム: 再読み込みに失敗しました（" + e.getMessage() + "）");
+                sender.sendMessage(GameError.format("システムアイテムの再読み込みに失敗しました。"));
             }
             try {
                 sender.sendMessage(roleReload.getAsBoolean()
                         ? "§7- 役職: §a再読み込みしました"
-                        : "§7- §c役職: 再読み込みに失敗しました");
+                        : GameError.format("役職の再読み込みに失敗しました。"));
             } catch (RuntimeException e) {
-                sender.sendMessage("§7- §c役職: 再読み込みに失敗しました（" + e.getMessage() + "）");
+                sender.sendMessage(GameError.format("役職の再読み込みに失敗しました。"));
             }
             sender.sendMessage("§e## NPC");
             NpcUpdateCommand.showResult(sender, result);
             report.publish(sender, result.applied());
         } catch (IOException | SQLException e) {
-            sender.sendMessage("§c更新に失敗しました。");
+            sender.sendMessage(GameError.format("更新に失敗しました。"));
         }
         return true;
     }
