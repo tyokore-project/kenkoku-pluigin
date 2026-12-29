@@ -35,28 +35,25 @@ class WalletBalanceDisplayTest {
 
     @Test void readsBalanceOnlyWhenDisplayingIt() throws Exception {
         var display = new WalletBalanceDisplay();
-        var balances = mock(jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository.class);
-        var currency = new jp.tyokore.kenkoku.infrastructure.currency.CurrencySettings("通貨", "G");
+        var accounts = mock(jp.tyokore.kenkoku.infrastructure.treasury.WalletAccounts.class);
+
         var player = mock(org.bukkit.entity.Player.class);
         var inventory = mock(org.bukkit.inventory.PlayerInventory.class);
         var id = java.util.UUID.randomUUID();
         when(player.getUniqueId()).thenReturn(id);
         when(player.isOnline()).thenReturn(true);
         when(player.getInventory()).thenReturn(inventory);
-        display.tick(player, balances, currency, 10);
-        var wallet = wallet();
-        when(inventory.getItemInMainHand()).thenReturn(wallet);
-        when(player.isSneaking()).thenReturn(true);
-        display.tick(player, balances, currency, 10);
-        verifyNoInteractions(balances);
-        when(player.isSneaking()).thenReturn(false);
-        display.tick(player, balances, currency, 10);
-        verify(balances).get(id);
-    }
-
-    @Test void prefersTheWithdrawAmountWhileSneaking() {
-        assertEquals("100 G", WalletBalanceDisplay.text(false, "100 G", 1_000));
-        assertEquals("引き出し額: 1000", WalletBalanceDisplay.text(true, "100 G", 1_000));
+        display.tick(player, accounts);
+        verifyNoInteractions(accounts);
+        var held = wallet();
+        when(inventory.getItemInMainHand()).thenReturn(held);
+        var coin = new jp.tyokore.kenkoku.infrastructure.treasury.Exchange.Coin("G", null, "通貨", "G", 1, 1, 0, 0, 100);
+        when(accounts.selected(id)).thenReturn(new jp.tyokore.kenkoku.infrastructure.treasury.WalletAccounts.Selection(coin, 10));
+        when(player.isSneaking()).thenReturn(true, false);
+        display.tick(player, accounts);
+        display.tick(player, accounts);
+        verify(player).sendActionBar(net.kyori.adventure.text.Component.text("通貨　引き出し額: 10 G"));
+        verify(player).sendActionBar(net.kyori.adventure.text.Component.text("通貨　所持金: 100 G"));
     }
 
     private static ItemStack wallet() {

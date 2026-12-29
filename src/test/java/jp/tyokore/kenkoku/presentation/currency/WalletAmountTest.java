@@ -1,7 +1,7 @@
 package jp.tyokore.kenkoku.presentation.currency;
 
-import java.util.OptionalLong;
-import java.util.UUID;
+import jp.tyokore.kenkoku.infrastructure.treasury.WalletAccounts;
+import jp.tyokore.kenkoku.infrastructure.treasury.Exchange.Coin;
 import jp.tyokore.kenkoku.application.currency.WalletService;
 import jp.tyokore.kenkoku.application.currency.WalletService.WithdrawResult;
 import jp.tyokore.kenkoku.infrastructure.item.ItemIdentity;
@@ -20,45 +20,28 @@ import static org.mockito.Mockito.*;
 
 class WalletAmountTest {
     private final WalletService wallets = mock(WalletService.class);
-    private final WalletUseListener listener = new WalletUseListener(wallets);
-    private final UUID player = UUID.randomUUID();
+    private final WalletAccounts accounts = mock(WalletAccounts.class);
+    private final WalletMenu menu = mock(WalletMenu.class);
+    private final WalletUseListener listener = new WalletUseListener(wallets, accounts, menu);
+    private final Coin coin = new Coin("G", null, "共通通貨", "G", 1, 1, 0, 0, 12);
 
-    @Test void resetsTheSelectedAmountOnQuit() {
-        listener.use(player, wallet(), true);
-        listener.use(player, wallet(), true);
-        assertEquals(10, listener.amount(player));
-        var quit = mock(org.bukkit.event.player.PlayerQuitEvent.class);
-        var viewer = mock(Player.class);
-        when(quit.getPlayer()).thenReturn(viewer);
-        when(viewer.getUniqueId()).thenReturn(player);
-        listener.onQuit(quit);
-        assertEquals(1, listener.amount(player));
+    @org.junit.jupiter.api.BeforeEach void setup() throws Exception {
+        when(accounts.selected(any())).thenReturn(new WalletAccounts.Selection(coin, 1));
     }
 
-    @Test void cyclesAllStagesAndWraps() {
-        ItemStack wallet = wallet();
-        for (long expected : WalletUseListener.AMOUNTS) {
-            assertEquals(OptionalLong.of(expected), listener.use(player, wallet, true));
-        }
-        assertEquals(OptionalLong.of(1), listener.use(player, wallet, true));
-        assertEquals(OptionalLong.of(1), listener.use(UUID.randomUUID(), wallet, true));
+    @Test void ignoresOtherItems() {
+        listener.onInteract(interact(mock(Player.class), mock(ItemStack.class), EquipmentSlot.HAND));
+        verifyNoInteractions(wallets, menu);
     }
 
-    @Test void ignoresOtherItemsAndNormalUse() {
-        ItemStack wallet = wallet();
-        listener.use(player, wallet, true);
-
-        assertTrue(listener.use(player, wallet, false).isEmpty());
-        assertTrue(listener.use(player, mock(ItemStack.class), true).isEmpty());
-        assertEquals(1, listener.amount(player));
-    }
-
-    @Test void sneakingWalletUseSwingsTheMainHand() {
+    @Test void sneakingWalletUseSwingsTheMainHand() throws Exception {
         var viewer = mock(Player.class);
         when(viewer.isSneaking()).thenReturn(true);
 
         listener.onInteract(interact(viewer, wallet(), EquipmentSlot.HAND));
 
+        verify(menu).open(viewer);
+        verifyNoInteractions(wallets);
         verify(viewer).swingMainHand();
         verify(viewer, never()).swingOffHand();
     }
@@ -73,9 +56,9 @@ class WalletAmountTest {
         verify(viewer, never()).swingMainHand();
     }
 
-    @Test void withdrawingSwingsTheMainHand() {
+    @Test void withdrawingSwingsTheMainHand() throws Exception {
         var viewer = mock(Player.class);
-        when(wallets.withdraw(viewer, 1L)).thenReturn(WithdrawResult.WITHDRAWN);
+        when(wallets.withdraw(viewer, 1L, coin)).thenReturn(WithdrawResult.WITHDRAWN);
 
         listener.onInteract(interact(viewer, wallet(), EquipmentSlot.HAND));
 
@@ -88,7 +71,7 @@ class WalletAmountTest {
             if (result == WithdrawResult.WITHDRAWN) continue;
             for (var hand : java.util.List.of(EquipmentSlot.HAND, EquipmentSlot.OFF_HAND)) {
                 var viewer = mock(Player.class);
-                when(wallets.withdraw(viewer, 1L)).thenReturn(result);
+                when(wallets.withdraw(viewer, 1L, coin)).thenReturn(result);
 
                 listener.onInteract(interact(viewer, wallet(), hand));
 
@@ -100,7 +83,7 @@ class WalletAmountTest {
 
     @Test void exceptionalWithdrawalSwingsNeitherHand() {
         var viewer = mock(Player.class);
-        when(wallets.withdraw(viewer, 1L)).thenThrow(new IllegalArgumentException());
+        when(wallets.withdraw(viewer, 1L, coin)).thenThrow(new IllegalArgumentException());
 
         listener.onInteract(interact(viewer, wallet(), EquipmentSlot.HAND));
 

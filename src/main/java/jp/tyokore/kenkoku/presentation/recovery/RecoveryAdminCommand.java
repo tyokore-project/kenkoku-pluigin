@@ -131,7 +131,7 @@ public final class RecoveryAdminCommand implements CommandExecutor, TabCompleter
         }
         for (var pending : pendingNotes) {
             rows.add(PlayerTargets.displayName(pending.player()) + " §7紙幣 種別: §e" + pending.kind()
-                    + " §7金額: §e" + pending.value());
+                    + " §7金額: §e" + pending.value() + " §7通貨: §e" + pending.currencyName());
         }
         rows.sort(String::compareTo);
         jp.tyokore.kenkoku.presentation.command.CommandList.page(sender, "取引・紙幣の復旧待ち", rows, page, "/krecovery list [ページ]");

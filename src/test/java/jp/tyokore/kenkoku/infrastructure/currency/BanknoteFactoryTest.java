@@ -56,6 +56,20 @@ class BanknoteFactoryTest {
         assertThrows(IllegalArgumentException.class, () -> BanknoteFactory.value(mock(ItemStack.class)));
     }
 
+    @Test void sameUnitAndAmountStillKeepTheIssuingCurrency() {
+        var note = note();
+        var data = note.getItemMeta().getPersistentDataContainer();
+        String id = java.util.UUID.randomUUID().toString();
+        var coin = new jp.tyokore.kenkoku.infrastructure.treasury.Exchange.Coin(id, "1", "青空貨", "G", 1, 2, 0, 0, 30);
+        notes.apply(note, 10, coin);
+        verify(data).set(BanknoteFactory.COIN_KEY, PersistentDataType.STRING, id);
+        verify(note.getItemMeta()).displayName(Component.text("青空貨:10 G"));
+        when(data.has(BanknoteFactory.COIN_KEY)).thenReturn(true);
+        when(data.get(BanknoteFactory.COIN_KEY, PersistentDataType.STRING)).thenReturn(id, "G");
+        assertEquals(id, BanknoteFactory.currencyId(note));
+        assertThrows(IllegalArgumentException.class, () -> BanknoteFactory.currencyId(note));
+    }
+
     private static ItemStack note() {
         ItemStack note = mock(ItemStack.class);
         ItemMeta meta = mock(ItemMeta.class);

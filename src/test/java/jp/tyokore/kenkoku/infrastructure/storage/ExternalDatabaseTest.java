@@ -94,11 +94,35 @@ class ExternalDatabaseTest {
         assertThrows(IllegalArgumentException.class, () -> fx.transfer(host, country, 1, false));
         fx.exchange(buyer, fx.quote(currency(fx, buyer, "共通通貨"), currency(fx, buyer, a), 10));
         assertEquals(new Exchange.Reserve(10, 0), fx.reserve(host, country));
+        var accounts = balances.wallets();
+        var issued = currency(fx, buyer, a);
+        assertEquals("G", accounts.selected(buyer).coin().id());
+        assertTrue(accounts.choices(buyer).stream().noneMatch(c -> c.id().equals(issued.id())));
+        assertThrows(IllegalArgumentException.class, () -> accounts.select(buyer, issued.id(), 10));
+        assertFalse(accounts.adjust(buyer, issued.id(), -10));
+        assertThrows(IllegalArgumentException.class, () -> accounts.select(host, issued.id(), 3));
+        accounts.select(host, issued.id(), 10);
+        assertEquals(10, accounts.selected(host).amount());
+        assertEquals(0, accounts.selected(host).coin().balance());
+        assertTrue(accounts.adjust(host, issued.id(), 10));
+        assertFalse(accounts.adjust(host, issued.id(), Long.MAX_VALUE));
+        assertTrue(accounts.adjust(host, issued.id(), -10));
+        assertFalse(accounts.adjust(host, issued.id(), -1));
+        assertEquals(100, accounts.coin(buyer, issued.id()).balance());
+        var recovery = new jp.tyokore.kenkoku.infrastructure.currency.BanknoteRecovery(store);
+        var pending = new jp.tyokore.kenkoku.infrastructure.currency.BanknoteRecovery.Pending(host,
+                jp.tyokore.kenkoku.infrastructure.currency.BanknoteRecovery.Kind.DEPOSIT, 10, issued.id(), a);
+        assertTrue(recovery.begin(pending));
+        assertEquals(pending, recovery.pending(host).orElseThrow());
+        recovery.complete(host);
         treasury.transfer(host, country, 90, WITHDRAW);
         assertThrows(IllegalArgumentException.class, () -> countries.delete(number));
         fx.transfer(host, country, 10, false);
         treasury.transfer(host, country, 10, WITHDRAW);
         countries.deleteReleasingMembers(number, 1);
+        assertThrows(IllegalArgumentException.class, () -> accounts.selected(host));
+        assertFalse(accounts.adjust(host, issued.id(), 10));
+        accounts.select(host, "G", 1);
         orgs.disband(group, host, true);
         assertTrue(fx.list(buyer).stream().noneMatch(c -> c.name().equals(a) || c.name().equals(b)));
         long retained = store.execute(c -> {
@@ -151,7 +175,28 @@ class ExternalDatabaseTest {
             new NationalityRepository(source);
             countries.create(1, "Legacy");
             countries.addKing(1, king, false);
-            new BalanceRepository(source).set(king, 20);
+            var funds = new BalanceRepository(source);
+            funds.set(king, 25);
+            var fx = new ExchangeRepository(source, "共通通貨", "G");
+            fx.create(king, "1", "移行貨", "G");
+            fx.propose(king, currency(fx, king, "移行貨"), 1, 2);
+            fx.approve(UUID.randomUUID(), currency(fx, king, "移行貨"));
+            var quote = fx.quote(currency(fx, king, "共通通貨"), currency(fx, king, "移行貨"), 5);
+            source.execute(c -> {
+                try (var sql = c.createStatement()) {
+                    sql.executeUpdate("CREATE TRIGGER fx_fail BEFORE INSERT ON exchange_history BEGIN SELECT RAISE(ABORT, 'abort'); END");
+                }
+                return null;
+            });
+            assertThrows(java.sql.SQLException.class, () -> fx.exchange(king, quote));
+            assertEquals(25, funds.get(king));
+            assertEquals(0, currency(fx, king, "移行貨").balance());
+            source.execute(c -> {
+                try (var sql = c.createStatement()) { sql.executeUpdate("DROP TRIGGER fx_fail"); }
+                return null;
+            });
+            fx.exchange(king, quote);
+            funds.wallets().select(king, quote.to().id(), 100);
             new TreasuryRepository(source).transfer(king, "1", 20, DEPOSIT);
             source.execute(c -> {
                 try (var sql = c.createStatement()) {
@@ -164,6 +209,10 @@ class ExternalDatabaseTest {
             new NationalityRepository(target);
             new BalanceRepository(target);
             assertTrue(DatabaseMigrator.copy(source, target).skippedTables().isEmpty());
+            var copied = new BalanceRepository(target).wallets().selected(king);
+            assertEquals(quote.to().id(), copied.coin().id());
+            assertEquals(10, copied.coin().balance());
+            assertEquals(100, copied.amount());
             var land = new TerritoryRepository(target);
             var plot = new Plot("world", "minecraft:overworld", 0, 0);
             // No point table yet. Failure after the debit must undo the entire claim.
