@@ -74,3 +74,6 @@ migration:
   source-file: ""
 
 
+
+territory:
+  claim-price: 10000

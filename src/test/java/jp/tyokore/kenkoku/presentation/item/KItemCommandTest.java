@@ -218,7 +218,7 @@ class KItemCommandTest {
         assertEquals(List.of("give"),
                 command.onTabComplete(sender, null, "kitem", new String[] {""}));
         assertEquals(List.of("miner_potato", "wallet", "banknote", "spawn_egg", "country_invitation",
-                        "country_management", "trade_ticket"),
+                        "country_management", "trade_ticket", "territory_claim", "guest_invitation"),
                 command.onTabComplete(sender, null, "kitem", new String[] {"give", "Alice", ""}));
         assertEquals(List.of("miner_potato"),
                 command.onTabComplete(sender, null, "kitem", new String[] {"give", "Alice", "miner_potato", ""}));

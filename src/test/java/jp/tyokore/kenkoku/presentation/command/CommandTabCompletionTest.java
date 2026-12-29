@@ -256,7 +256,7 @@ class CommandTabCompletionTest {
             assertEquals(List.of("Alice", "@p", "@s"),
                     command.onTabComplete(permitted(), null, "kitem", new String[] {"give", ""}));
             assertEquals(List.of("apple_item", "wallet", "banknote", "spawn_egg", "country_invitation",
-                            "country_management", "trade_ticket"),
+                            "country_management", "trade_ticket", "territory_claim", "guest_invitation"),
                     command.onTabComplete(permitted(), null, "kitem", new String[] {"give", "Alice", ""}));
             assertTrue(command.onTabComplete(denied(), null, "kitem", new String[] {""}).isEmpty());
         }
