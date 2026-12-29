@@ -7,6 +7,9 @@ public final class TreasurySchema {
     private TreasurySchema() {}
 
     public static void create(Connection connection) throws SQLException {
+        CoinRegistry.createSchema(connection);
+        ReserveRepository.create(connection);
+        ExchangeRepository.createSchema(connection);
         try (var sql = connection.createStatement()) {
             sql.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS treasury_balances (
@@ -42,6 +45,13 @@ public final class TreasurySchema {
 
     // The caller holds the organization's lock until deletion commits.
     public static void requireEmpty(Connection connection, String org) throws SQLException {
+        try (var query = connection.prepareStatement(
+                "SELECT 1 FROM exchange_reserves WHERE org_id = ? AND (deposited <> 0 OR locked <> 0)")) {
+            query.setString(1, org);
+            try (var rows = query.executeQuery()) {
+                if (rows.next()) throw new IllegalArgumentException("準備金が残っています。");
+            }
+        }
         try (var query = connection.prepareStatement(
                 "SELECT 1 FROM treasury_balances WHERE org_id = ? AND amount <> 0")) {
             query.setString(1, org);
