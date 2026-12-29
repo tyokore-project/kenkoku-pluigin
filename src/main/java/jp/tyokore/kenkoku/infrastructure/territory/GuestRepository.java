@@ -93,6 +93,45 @@ public final class GuestRepository {
         });
     }
 
+    public String countryName(int country) throws SQLException {
+        return store.execute(connection -> {
+            try (var sql = connection.prepareStatement("SELECT name FROM countries WHERE id = ? AND deleted = 0")) {
+                sql.setInt(1, country);
+                try (var rows = sql.executeQuery()) {
+                    if (!rows.next()) throw new IllegalArgumentException("国が見つかりません。");
+                    return rows.getString(1);
+                }
+            }
+        });
+    }
+
+    public record Revocable(int country, String name, UUID guest) {}
+
+    public java.util.List<Revocable> revocable(UUID actor) throws SQLException {
+        return store.execute(connection -> {
+            var result = new java.util.ArrayList<Revocable>();
+            try (var sql = connection.prepareStatement("""
+                    SELECT g.country_id, c.name, g.guest_uuid FROM territory_guests g
+                    JOIN countries c ON c.id = g.country_id AND c.deleted = 0
+                    WHERE (g.expires_at = 0 OR g.expires_at > ?)
+                    AND (g.inviter_uuid = ? OR EXISTS (
+                        SELECT 1 FROM country_kings k JOIN nationalities n
+                        ON n.country_id = k.country_id AND n.player_uuid = k.player_uuid
+                        WHERE k.country_id = g.country_id AND k.player_uuid = ?))
+                    ORDER BY c.name, g.guest_uuid
+                    """)) {
+                sql.setLong(1, System.currentTimeMillis());
+                sql.setString(2, actor.toString());
+                sql.setString(3, actor.toString());
+                try (var rows = sql.executeQuery()) {
+                    while (rows.next()) result.add(new Revocable(rows.getInt(1), rows.getString(2),
+                            UUID.fromString(rows.getString(3))));
+                }
+            }
+            return result;
+        });
+    }
+
     public void revoke(int country, UUID guest, UUID actor) throws SQLException {
         store.transaction(connection -> {
             try (var sql = connection.prepareStatement(

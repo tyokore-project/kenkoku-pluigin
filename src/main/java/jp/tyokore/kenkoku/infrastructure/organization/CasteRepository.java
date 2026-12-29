@@ -65,20 +65,70 @@ public final class CasteRepository {
         });
     }
 
-    public List<String> scopes(UUID actor) throws SQLException {
+    public record Target(String id, String name, boolean manager) {
+        public boolean country() { return id.length() != 36; }
+    }
+
+    public List<Target> targets(UUID actor) throws SQLException {
         return store.execute(connection -> {
-            var ids = new ArrayList<String>();
-            for (String sql : List.of("SELECT country_id FROM country_organization_members WHERE player_uuid = ?",
-                    "SELECT org_id FROM independent_roster WHERE player_uuid = ? ORDER BY org_id")) {
+            var result = new ArrayList<Target>();
+            for (String sql : List.of("""
+                    SELECT c.id, c.name, CASE WHEN m.member_role = 'host' THEN 1 ELSE 0 END
+                    FROM country_organization_members m JOIN countries c ON c.id = m.country_id
+                    WHERE m.player_uuid = ? AND c.deleted = 0
+                    """, """
+                    SELECT o.org_id, o.name, r.is_host FROM independent_roster r
+                    JOIN independent_organizations o ON o.org_id = r.org_id
+                    WHERE r.player_uuid = ? ORDER BY o.name, o.org_id
+                    """)) {
                 try (var query = connection.prepareStatement(sql)) {
                     query.setString(1, actor.toString());
                     try (var rows = query.executeQuery()) {
-                        while (rows.next()) ids.add(rows.getString(1));
+                        while (rows.next()) result.add(new Target(rows.getString(1), rows.getString(2), rows.getInt(3) == 1));
                     }
                 }
             }
-            return ids;
+            return result;
         });
+    }
+
+    /** For authorized history investigation only. Do not enumerate unrelated memberships on Tab. */
+    public List<Target> namedForInvestigation(String name) throws SQLException {
+        return store.execute(connection -> {
+            var result = new ArrayList<Target>();
+            for (String sql : List.of("SELECT id, name FROM countries WHERE name = ?",
+                    "SELECT org_id, name FROM independent_organizations WHERE name = ?")) {
+                try (var query = connection.prepareStatement(sql)) {
+                    query.setString(1, name);
+                    try (var rows = query.executeQuery()) {
+                        while (rows.next()) result.add(new Target(rows.getString(1), rows.getString(2), false));
+                    }
+                }
+            }
+            return result;
+        });
+    }
+
+    public java.util.Map<UUID, Boolean> roster(String id, UUID actor) throws SQLException {
+        Scope scope = Scope.parse(id);
+        return store.execute(connection -> {
+            authorize(connection, scope, actor, false);
+            var members = new java.util.HashMap<UUID, Boolean>();
+            String sql = scope.country == null
+                    ? "SELECT player_uuid, is_host FROM independent_roster WHERE org_id = ?"
+                    : "SELECT player_uuid, 0 FROM nationalities WHERE country_id = ?";
+            try (var query = connection.prepareStatement(sql)) {
+                scope.bind(query, 1);
+                try (var rows = query.executeQuery()) {
+                    while (rows.next()) members.put(UUID.fromString(rows.getString(1)), rows.getInt(2) == 1);
+                }
+            }
+            return members;
+        });
+    }
+
+    public List<String> scopes(UUID actor) throws SQLException {
+        return targets(actor).stream().map(Target::id).toList();
     }
 
     private void authorize(Connection connection, Scope scope, UUID actor, boolean edit) throws SQLException {
