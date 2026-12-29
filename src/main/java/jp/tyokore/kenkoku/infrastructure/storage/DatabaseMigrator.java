@@ -55,6 +55,12 @@ public final class DatabaseMigrator {
                 if (!name.startsWith("sqlite_")) tables.add(name);
             }
         }
+        // A currency references its issuer and a balance references its currency.
+        tables.sort(java.util.Comparator.comparingInt(name -> switch (name) {
+            case "currency_issuers" -> -2;
+            case "currencies" -> -1;
+            default -> 0;
+        }));
         return tables;
     }
 

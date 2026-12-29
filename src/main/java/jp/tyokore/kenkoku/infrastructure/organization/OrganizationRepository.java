@@ -1,6 +1,7 @@
 package jp.tyokore.kenkoku.infrastructure.organization;
 
 import jp.tyokore.kenkoku.infrastructure.treasury.TreasurySchema;
+import jp.tyokore.kenkoku.infrastructure.treasury.CoinRegistry;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -102,6 +103,7 @@ public final class OrganizationRepository {
 
     public String disband(UUID id, UUID actor, boolean confirmed) throws SQLException {
         return store.transaction(connection -> {
+            CoinRegistry.lockCurrencies(connection);
             String name = lockOrganization(connection, id);
             try (var query = connection.prepareStatement(
                     "SELECT player_uuid, is_host FROM independent_roster WHERE org_id = ?")) {
@@ -114,6 +116,7 @@ public final class OrganizationRepository {
             }
             TreasurySchema.requireEmpty(connection, id.toString());
             if (!confirmed) return name;
+            CoinRegistry.retire(connection, id.toString());
             try (var retire = connection.prepareStatement("INSERT INTO independent_retirements (org_id) VALUES (?)");
                     var leave = connection.prepareStatement("DELETE FROM independent_roster WHERE org_id = ? AND player_uuid = ?")) {
                 retire.setString(1, id.toString());

@@ -5,6 +5,9 @@ import jp.tyokore.kenkoku.infrastructure.point.PlayerPointRepository;
 import jp.tyokore.kenkoku.infrastructure.point.PlayerPoints.Result;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
 import jp.tyokore.kenkoku.infrastructure.treasury.TreasuryRepository;
+import jp.tyokore.kenkoku.infrastructure.treasury.ExchangeRepository;
+import jp.tyokore.kenkoku.infrastructure.treasury.Exchange;
+import jp.tyokore.kenkoku.infrastructure.treasury.Exchange.Coin;
 import jp.tyokore.kenkoku.infrastructure.territory.TerritoryRepository;
 import jp.tyokore.kenkoku.infrastructure.territory.GuestRepository;
 import jp.tyokore.kenkoku.infrastructure.territory.Territories.Plot;
@@ -43,6 +46,68 @@ class ExternalDatabaseTest {
         }
     }
 
+    private static Coin currency(Exchange fx, UUID player, String name) throws Exception {
+        return fx.list(player).stream().filter(c -> c.name().equals(name)).findFirst().orElseThrow();
+    }
+
+    private static void checkExchange(JdbcStore store) throws Exception {
+        UUID host = UUID.randomUUID(), operator = UUID.randomUUID(), buyer = UUID.randomUUID();
+        var countries = new CountryRepository(store);
+        var orgs = new OrganizationRepository(store);
+        var balances = new BalanceRepository(store);
+        var treasury = new TreasuryRepository(store);
+        int number = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE);
+        String country = Integer.toString(number);
+        countries.create(number, "FX " + country);
+        countries.addKing(number, host, false);
+        var group = orgs.create(host, "Club " + country);
+        var fx = new ExchangeRepository(store, "共通通貨", "G");
+        String a = "A" + country, b = "B" + country;
+        fx.create(host, country, a, a);
+        fx.create(host, group.toString(), b, b);
+        fx.propose(host, currency(fx, host, a), 1, 10);
+        fx.propose(host, currency(fx, host, b), 1, 4);
+        fx.approve(operator, currency(fx, operator, a));
+        fx.approve(operator, currency(fx, operator, b));
+        balances.set(host, 100);
+        treasury.transfer(host, country, 100, DEPOSIT);
+        assertThrows(IllegalArgumentException.class, () -> fx.transfer(buyer, country, 1, true));
+        fx.transfer(host, country, 9, true);
+        assertEquals(91, treasury.balance(host, country));
+        balances.set(buyer, 20);
+        var buy = fx.quote(currency(fx, buyer, "共通通貨"), currency(fx, buyer, a), 10);
+        fx.exchange(buyer, buy);
+        assertThrows(IllegalArgumentException.class, () -> fx.exchange(buyer, buy));
+        assertEquals(10, balances.get(buyer));
+        var swap = fx.quote(currency(fx, buyer, a), currency(fx, buyer, b), 100);
+        assertThrows(IllegalArgumentException.class, () -> fx.exchange(buyer, swap));
+        assertEquals(100, currency(fx, buyer, a).balance());
+        assertEquals(0, fx.reserve(host, country).locked());
+        fx.transfer(host, country, 1, true);
+        fx.exchange(buyer, swap);
+        assertEquals(0, currency(fx, buyer, a).balance());
+        assertEquals(40, currency(fx, buyer, b).balance());
+        assertEquals(10, balances.get(buyer));
+        assertEquals(new Exchange.Reserve(10, 10), fx.reserve(host, country));
+        assertThrows(IllegalArgumentException.class, () -> fx.transfer(host, country, 1, false));
+        fx.exchange(buyer, fx.quote(currency(fx, buyer, "共通通貨"), currency(fx, buyer, a), 10));
+        assertEquals(new Exchange.Reserve(10, 0), fx.reserve(host, country));
+        treasury.transfer(host, country, 90, WITHDRAW);
+        assertThrows(IllegalArgumentException.class, () -> countries.delete(number));
+        fx.transfer(host, country, 10, false);
+        treasury.transfer(host, country, 10, WITHDRAW);
+        countries.deleteReleasingMembers(number, 1);
+        orgs.disband(group, host, true);
+        assertTrue(fx.list(buyer).stream().noneMatch(c -> c.name().equals(a) || c.name().equals(b)));
+        long retained = store.execute(c -> {
+            try (var sql = c.prepareStatement("SELECT SUM(amount) FROM currency_balances WHERE player_uuid=?")) {
+                sql.setString(1, buyer.toString());
+                try (var rows = sql.executeQuery()) { rows.next(); return rows.getLong(1); }
+            }
+        });
+        assertEquals(140, retained);
+    }
+
     private static void checkCounts(JdbcStore store) throws Exception {
         int id = java.util.concurrent.ThreadLocalRandom.current().nextInt(1, Integer.MAX_VALUE);
         var counts = new TradeExecutionCounts(store);
@@ -72,6 +137,7 @@ class ExternalDatabaseTest {
             checkCastes(store);
             checkTreasury(store);
             checkTerritories(store);
+            checkExchange(store);
         }
     }
 
@@ -500,6 +566,7 @@ class ExternalDatabaseTest {
             checkCastes(store);
             checkTreasury(store);
             checkTerritories(store);
+            checkExchange(store);
             checkCounts(store);
             var balances = new BalanceRepository(store);
             var definitions = new NpcDefinitionRepository(store);

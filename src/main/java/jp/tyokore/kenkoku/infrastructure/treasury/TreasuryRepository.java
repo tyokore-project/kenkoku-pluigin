@@ -51,7 +51,7 @@ public final class TreasuryRepository implements Treasury {
         });
     }
 
-    private long read(Connection connection, String id) throws SQLException {
+    long read(Connection connection, String id) throws SQLException {
         try (var query = connection.prepareStatement(
                 "SELECT amount FROM treasury_balances WHERE org_id = ? AND currency = 'G'" + store.dialect().forUpdate())) {
             query.setString(1, id);
@@ -111,7 +111,7 @@ public final class TreasuryRepository implements Treasury {
         save(connection, id, payer, amount, Action.FARE, before + amount);
     }
 
-    private void save(Connection connection, String id, UUID actor, long amount, Action action, long after)
+    void save(Connection connection, String id, UUID actor, long amount, Action action, long after)
             throws SQLException {
         try (var update = connection.prepareStatement(
                 "INSERT INTO treasury_balances (org_id, currency, amount) VALUES (?, 'G', ?)"
