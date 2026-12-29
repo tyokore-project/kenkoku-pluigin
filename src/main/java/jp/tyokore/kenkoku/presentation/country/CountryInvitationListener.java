@@ -6,7 +6,10 @@ import jp.tyokore.kenkoku.infrastructure.npc.NpcGuiSettings;
 import net.kyori.adventure.text.Component;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
+import org.bukkit.entity.Player;
 import org.bukkit.event.player.PlayerInteractEvent;
+
+import java.util.function.BiPredicate;
 
 /**
  * Opens the invitation approval UI from the invitation item. NORMAL and
@@ -18,10 +21,17 @@ public final class CountryInvitationListener implements Listener {
 
     private final NpcGuiSettings settings;
     private final boolean skriptAvailable;
+    private final BiPredicate<Player, Runnable> reopenGuest;
 
     public CountryInvitationListener(NpcGuiSettings settings, boolean skriptAvailable) {
+        this(settings, skriptAvailable, (player, reopen) -> false);
+    }
+
+    public CountryInvitationListener(NpcGuiSettings settings, boolean skriptAvailable,
+                                     BiPredicate<Player, Runnable> reopenGuest) {
         this.settings = settings;
         this.skriptAvailable = skriptAvailable;
+        this.reopenGuest = reopenGuest;
     }
 
     @EventHandler
@@ -31,6 +41,12 @@ public final class CountryInvitationListener implements Listener {
         if (!CountryInvitationItem.isInvitationItem(event.getItem())) return;
         event.setCancelled(true);
         var player = event.getPlayer();
+        if (!reopenGuest.test(player, () -> openCountry(player))) {
+            openCountry(player);
+        }
+    }
+
+    private void openCountry(Player player) {
         if (settings.type() == NpcGuiType.ORIGINAL) {
             player.sendMessage(Component.text("この UI はまだ対応していません。"));
             return;

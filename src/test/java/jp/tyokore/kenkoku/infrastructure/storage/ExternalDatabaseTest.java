@@ -149,9 +149,12 @@ class ExternalDatabaseTest {
         nationals.assign(member, country);
         var invite = guests.invite(country, guest, member);
         assertThrows(IllegalArgumentException.class, () -> guests.accept(old));
+        assertFalse(guests.isPending(old));
+        assertTrue(guests.isPending(invite));
         guests.cancel(old);
         assertFalse(land.canBuild(guest, plot));
         guests.accept(invite);
+        assertFalse(guests.isPending(invite));
         assertThrows(IllegalArgumentException.class, () -> guests.accept(invite));
         assertThrows(IllegalArgumentException.class, () -> guests.revoke(country, guest, guest));
         assertTrue(land.canBuild(guest, plot));
@@ -159,6 +162,7 @@ class ExternalDatabaseTest {
         assertFalse(land.canBuild(guest, plot));
         var revoked = guests.invite(country, guest, member);
         guests.revoke(country, guest, member);
+        assertFalse(guests.isPending(revoked));
         assertThrows(IllegalArgumentException.class, () -> guests.accept(revoked));
         guests.accept(guests.invite(country, guest, member));
         store.execute(c -> c.createStatement().executeUpdate(
