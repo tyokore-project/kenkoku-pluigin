@@ -171,7 +171,7 @@ public class KenkokuPlugin extends JavaPlugin {
             var balanceCommand = new BalanceAdminCommand(balances, balanceService, currencySettings, getLogger());
             kbalance.setExecutor(balanceCommand);
             kbalance.setTabCompleter(balanceCommand);
-            var krecoveryCommand = new RecoveryAdminCommand(tradeRecovery, banknoteRecovery, getLogger());
+            var krecoveryCommand = new RecoveryAdminCommand(tradeRecovery, banknoteRecovery, getLogger(), currencySettings.name());
             krecovery.setExecutor(krecoveryCommand);
             krecovery.setTabCompleter(krecoveryCommand);
             var npcDefinitions = new NpcDefinitionRepository(store);
@@ -211,21 +211,6 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(merchantTrades, this);
             getServer().getPluginManager().registerEvents(new NpcInteractionListener(TradeTicket::create), this);
             getServer().getPluginManager().registerEvents(new TradeTicketListener(), this);
-            var walletUse = new WalletUseListener(new WalletService(balances, banknoteFactory, banknoteRecovery, getLogger()));
-            getServer().getPluginManager().registerEvents(walletUse, this);
-            getServer().getPluginManager().registerEvents(
-                    new BanknoteUseListener(new BanknoteService(balances, banknoteRecovery, getLogger()), currencySettings), this);
-            var walletDisplay = new WalletBalanceDisplay();
-            getServer().getScheduler().runTaskTimer(this, () -> {
-                for (Player online : getServer().getOnlinePlayers()) {
-                    try {
-                        walletDisplay.tick(online, balances, currencySettings,
-                                walletUse.amount(online.getUniqueId()));
-                    } catch (SQLException e) {
-                        getLogger().log(Level.WARNING, "Failed to read a balance", e);
-                    }
-                }
-            }, 20L, 20L);
             getServer().getPluginManager().registerEvents(new NpcTradeListener(npcDefinitions, itemRepository,
                     itemFactory, merchantTrades, TradeTicket::create, currencySettings,
                     guiSettings, tradeDispatcher, NpcDialog::show), this);
@@ -355,6 +340,23 @@ public class KenkokuPlugin extends JavaPlugin {
             kfx.setExecutor(fx);
             kfx.setTabCompleter(fx);
             getServer().getPluginManager().registerEvents(fx, this);
+            var accounts = balances.wallets();
+            var walletMenu = new jp.tyokore.kenkoku.presentation.currency.WalletMenu(this, accounts);
+            getServer().getPluginManager().registerEvents(walletMenu, this);
+            var walletUse = new WalletUseListener(new WalletService(balances, banknoteFactory, banknoteRecovery, getLogger()), accounts, walletMenu);
+            getServer().getPluginManager().registerEvents(walletUse, this);
+            getServer().getPluginManager().registerEvents(
+                    new BanknoteUseListener(new BanknoteService(balances, banknoteRecovery, getLogger()), currencySettings), this);
+            var walletDisplay = new WalletBalanceDisplay();
+            getServer().getScheduler().runTaskTimer(this, () -> {
+                for (Player online : getServer().getOnlinePlayers()) {
+                    try {
+                        walletDisplay.tick(online, accounts);
+                    } catch (SQLException e) {
+                        getLogger().log(Level.WARNING, "Failed to read a balance", e);
+                    }
+                }
+            }, 20L, 20L);
             var land = new TerritoryRepository(store);
             var guests = new GuestRepository(store);
             guests.clearPending();
@@ -474,7 +476,7 @@ public class KenkokuPlugin extends JavaPlugin {
         }
         for (var pending : notes) {
             getLogger().info("保留（紙幣）: player=" + pending.player()
-                    + " kind=" + pending.kind() + " value=" + pending.value());
+                    + " kind=" + pending.kind() + " value=" + pending.value() + " currency=" + pending.currencyId());
         }
     }
 

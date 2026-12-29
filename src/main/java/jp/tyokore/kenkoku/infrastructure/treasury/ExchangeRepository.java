@@ -45,7 +45,11 @@ public final class ExchangeRepository implements Exchange {
     }
 
     // Existing G balances stay authoritative for all legacy payment paths.
-    private static List<Coin> coins(Connection c, UUID actor) throws SQLException {
+    static List<Coin> coins(Connection c, UUID actor) throws SQLException {
+        return coins(c, actor, null);
+    }
+
+    static List<Coin> coins(Connection c, UUID actor, String id) throws SQLException {
         var result = new ArrayList<Coin>();
         try (var sql = c.prepareStatement("""
                 SELECT c.id,c.org_id,c.name,c.unit,c.gold,c.units,c.proposed_gold,c.proposed_units,
@@ -53,10 +57,11 @@ public final class ExchangeRepository implements Exchange {
                 FROM currencies c
                 LEFT JOIN currency_balances a ON a.currency_id=c.id AND a.player_uuid=?
                 LEFT JOIN balances b ON b.player_uuid=?
-                WHERE c.deleted=0 ORDER BY c.name,c.id
-                """)) {
+                WHERE c.deleted=0
+                """ + (id == null ? " ORDER BY c.name,c.id" : " AND c.id=?"))) {
             sql.setString(1, actor.toString());
             sql.setString(2, actor.toString());
+            if (id != null) sql.setString(3, id);
             try (var rows = sql.executeQuery()) {
                 while (rows.next()) result.add(new Coin(rows.getString(1), rows.getString(2), rows.getString(3),
                         rows.getString(4), rows.getLong(5), rows.getLong(6), rows.getLong(7), rows.getLong(8), rows.getLong(9)));
@@ -103,8 +108,8 @@ public final class ExchangeRepository implements Exchange {
                 throw new IllegalArgumentException("通貨・レート・残高が変わりました。再度見積もってください。");
             if (from.org() != null) ReserveRepository.adjust(c, store.dialect(), from.org(), request.gold(), true);
             if (to.org() != null) ReserveRepository.adjust(c, store.dialect(), to.org(), request.gold(), false);
-            change(c, actor, from, -request.amount());
-            change(c, actor, to, request.received());
+            change(store, c, actor, from, -request.amount());
+            change(store, c, actor, to, request.received());
             try (var sql = c.prepareStatement("""
                     INSERT INTO exchange_history(event_id,player_uuid,occurred_at,source_id,target_id,paid,gold,received)
                     VALUES (?,?,?,?,?,?,?,?)
@@ -123,7 +128,7 @@ public final class ExchangeRepository implements Exchange {
         });
     }
 
-    private void change(Connection c, UUID actor, Coin coin, long delta) throws SQLException {
+    static void change(JdbcStore store, Connection c, UUID actor, Coin coin, long delta) throws SQLException {
         if (coin.org() == null) {
             if (!BalanceRepository.settleOn(c, store.dialect(), actor, Math.max(0, -delta), Math.max(0, delta)))
                 throw new IllegalArgumentException("共通通貨の残高が不足しているか上限を超えます。");

@@ -10,6 +10,7 @@ public final class TreasurySchema {
         CoinRegistry.createSchema(connection);
         ReserveRepository.create(connection);
         ExchangeRepository.createSchema(connection);
+        WalletAccounts.create(connection);
         try (var sql = connection.createStatement()) {
             sql.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS treasury_balances (

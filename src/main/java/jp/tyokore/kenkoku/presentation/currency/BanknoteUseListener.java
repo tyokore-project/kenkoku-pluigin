@@ -61,6 +61,7 @@ public final class BanknoteUseListener implements Listener {
                 player.saveData();
             });
         } catch (IllegalArgumentException notANote) {
+            player.sendMessage(GameError.component("この紙幣は現在利用できません。"));
             return;
         }
         if (use.result() == DepositResult.PENDING_RECOVERY) {
@@ -74,9 +75,11 @@ public final class BanknoteUseListener implements Listener {
         if (use.result() != DepositResult.DEPOSITED) return;
         service.confirm(player.getUniqueId());
         swing(event);
-        event.getPlayer().sendActionBar(Component.text(use.balance() >= 0
+        var currency = use.coin() == null ? this.currency : new CurrencySettings(use.coin().name(), use.coin().unit());
+        String prefix = use.coin() == null ? "" : currency.name() + " ";
+        event.getPlayer().sendActionBar(Component.text(prefix + (use.balance() >= 0
                 ? currency.balance(use.balance())
-                : "入金: " + currency.display(use.value())));
+                : "入金: " + currency.display(use.value()))));
     }
 
     private static void swing(PlayerInteractEvent event) {

@@ -30,6 +30,48 @@ class WalletServiceTest {
     private final Logger logger = mock(Logger.class);
     private final UUID id = UUID.randomUUID();
 
+    @Test void issuedNoteDepositsToItsOwnCurrencyEvenForNonMembers() throws Exception {
+        when(player.getUniqueId()).thenReturn(id);
+        var inventory = mock(PlayerInventory.class);
+        when(player.getInventory()).thenReturn(inventory);
+        when(note.clone()).thenReturn(note);
+        try (var store = JdbcStore.open(directory)) {
+            var balances = new BalanceRepository(store);
+            new jp.tyokore.kenkoku.infrastructure.country.NationalityRepository(store);
+            var countries = new jp.tyokore.kenkoku.infrastructure.country.CountryRepository(store);
+            new jp.tyokore.kenkoku.infrastructure.organization.OrganizationRepository(store);
+            countries.create(1, "青空");
+            countries.addKing(1, id, false);
+            var exchange = new jp.tyokore.kenkoku.infrastructure.treasury.ExchangeRepository(store, "共通", "G");
+            exchange.create(id, "1", "空貨", "G");
+            var accounts = balances.wallets();
+            var coin = accounts.choices(id).stream().filter(c -> c.org() != null).findFirst().orElseThrow();
+            accounts.adjust(id, coin.id(), 20);
+            when(notes.create(10, coin)).thenReturn(note);
+            var recovery = new BanknoteRecovery(store);
+            var wallet = new WalletService(balances, notes, recovery, logger);
+            assertEquals(WithdrawResult.WITHDRAWN, wallet.withdraw(player, 10, coin));
+            verify(inventory).addItem(note);
+            assertEquals(10, accounts.coin(id, coin.id()).balance());
+            var recipient = UUID.randomUUID();
+            var deposit = new BanknoteService(balances, recovery, logger);
+            try (var factory = mockStatic(BanknoteFactory.class)) {
+                when(note.getAmount()).thenReturn(2);
+                factory.when(() -> BanknoteFactory.value(note)).thenReturn(10L);
+                factory.when(() -> BanknoteFactory.currencyId(note)).thenReturn(coin.id());
+                var result = deposit.use(recipient, note, 1, count -> assertEquals(1, count));
+                assertEquals(BanknoteService.DepositResult.DEPOSITED, result.result());
+                assertEquals(coin.id(), recovery.pending(recipient).orElseThrow().currencyId());
+                deposit.confirm(recipient);
+                assertEquals(10, accounts.coin(recipient, coin.id()).balance());
+                assertEquals(0, balances.get(recipient));
+                exchange.delete(id, coin);
+                assertThrows(IllegalArgumentException.class, () -> deposit.use(recipient, note, 2, count -> fail()));
+                assertTrue(recovery.pending(recipient).isEmpty());
+            }
+        }
+    }
+
     @Test void withdrawsTheAmountAndGivesOneBanknote() throws Exception {
         when(player.getUniqueId()).thenReturn(id);
         when(notes.create(10)).thenReturn(note);
