@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_call:
   pull_request:
     branches: [dev, main, next]
   push:
@@ -43,6 +44,17 @@ jobs:
             -DgroupId=org.skriptlang -DartifactId=skript -Dversion="$SKRIPT_VERSION" -Dpackaging=jar
       - name: Run Maven verify
         run: mvn -B clean verify
+      - name: Test release packaging with the verified JAR
+        run: bash .github/scripts/package-release.sh
+      - name: Transfer release files
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-files
+          path: target/release/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v7

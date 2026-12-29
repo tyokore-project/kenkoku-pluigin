@@ -1,0 +1,60 @@
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Publish verified files for an existing tag on main
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=$GITHUB_REF_NAME
+          if [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a vX.Y.Z tag"
+            exit 1
+          fi
+          version=${tag#v}
+          jar="kenkoku-plugin-$version.jar"
+          scripts="kenkoku-skript-$version.zip"
+
+          gh run download "$GITHUB_RUN_ID" --name release-files
+          if [[ ! -f $jar || ! -f $scripts ]]; then
+            echo "::error::Missing release files for $tag"
+            exit 1
+          fi
+          sha256sum -c SHA256SUMS
+
+          # Refuse moved tags and commits outside the release branch.
+          commit=$(gh api "repos/$GH_REPO/commits/tags/$tag" --jq .sha)
+          if [[ $commit != "$GITHUB_SHA" ]]; then
+            echo "::error::The tag has changed since this build started"
+            exit 1
+          fi
+          base=$(gh api "repos/$GH_REPO/compare/$commit...main" --jq .merge_base_commit.sha)
+          if [[ $base != "$commit" ]]; then
+            echo "::error::The tagged commit is not on main"
+            exit 1
+          fi
+          gh release create "$tag" --verify-tag --generate-notes \
+            --title "KenkokuPlugin $tag" "$jar" "$scripts" SHA256SUMS
