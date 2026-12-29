@@ -1,6 +1,8 @@
 package jp.tyokore.kenkoku.infrastructure.storage;
 
 import jp.tyokore.kenkoku.domain.point.TeleportPoint;
+import jp.tyokore.kenkoku.infrastructure.point.PlayerPointRepository;
+import jp.tyokore.kenkoku.infrastructure.point.PlayerPoints.Result;
 import jp.tyokore.kenkoku.infrastructure.point.TeleportPointRepository;
 import jp.tyokore.kenkoku.infrastructure.treasury.TreasuryRepository;
 import jp.tyokore.kenkoku.infrastructure.territory.TerritoryRepository;
@@ -133,7 +135,23 @@ class ExternalDatabaseTest {
         assertThrows(IllegalArgumentException.class, () -> land.claim(member, country, plot, 1));
         assertThrows(IllegalArgumentException.class, () -> land.claim(king, country, plot, 101));
         assertTrue(land.owner(plot).isEmpty());
+        var personal = new PlayerPointRepository(store, points, 1000, 1);
+        var home = new TeleportPoint("home" + id, plot.world(), plot.dimension(), -1, 114, 0, 0, 0, null);
+        assertEquals(Result.INSUFFICIENT, personal.register(member, home));
+        balances.set(member, 1000);
+        assertEquals(Result.OK, personal.register(member, home));
+        assertEquals(0, balances.get(member));
+        assertEquals(Result.DUPLICATE, personal.register(member, home));
         assertEquals(50, land.claim(king, country, plot, 50));
+        var mine = personal.owned(member).getFirst();
+        assertEquals(country, mine.point().countryId());
+        assertEquals(Result.DENIED, personal.delete(guest, mine));
+        assertEquals(Result.TOO_CLOSE, personal.move(member, mine, point));
+        assertEquals(Result.OK, personal.move(member, mine, home));
+        assertEquals(Result.OK, personal.fee(member, mine, 25));
+        assertEquals(Result.DENIED, personal.delete(member, mine));
+        var high = new TeleportPoint("high" + id, plot.world(), plot.dimension(), -1, 164, 0, 0, 0, null);
+        assertEquals(Result.LIMIT, personal.register(member, high));
         assertEquals(country, points.find(country).orElseThrow().point().countryId());
         assertThrows(IllegalArgumentException.class, () -> land.claim(king, country, plot, 50));
         assertEquals(50, treasury.balance(member, id));
@@ -169,15 +187,21 @@ class ExternalDatabaseTest {
         assertFalse(guests.isPending(revoked));
         assertThrows(IllegalArgumentException.class, () -> guests.accept(revoked));
         guests.accept(guests.invite(country, guest, member));
+        assertEquals(Result.DENIED, personal.register(guest, high));
         store.execute(c -> c.createStatement().executeUpdate(
                 "UPDATE territory_guests SET expires_at = 1 WHERE country_id = " + country));
         assertFalse(land.canBuild(guest, plot));
         assertThrows(IllegalArgumentException.class, () -> land.release(member, country, plot));
         land.release(king, country, plot);
+        assertNull(personal.owned(member).getFirst().point().countryId());
         assertEquals(point, points.find(country).orElseThrow().point());
         assertEquals(50, treasury.balance(member, id));
         assertEquals(0, land.claim(king, country, plot, 50));
         countries.deleteReleasingMembers(country, 1);
+        var released = personal.owned(member).getFirst();
+        assertNull(released.point().countryId());
+        assertEquals(Result.OK, personal.rename(member, released, "new" + id));
+        assertEquals(Result.OK, personal.delete(member, personal.owned(member).getFirst()));
         assertTrue(land.owner(plot).isEmpty());
         assertEquals(point, points.find(country).orElseThrow().point());
     }

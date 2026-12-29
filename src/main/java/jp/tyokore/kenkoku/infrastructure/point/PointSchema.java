@@ -3,10 +3,10 @@ package jp.tyokore.kenkoku.infrastructure.point;
 import java.sql.Connection;
 import java.sql.SQLException;
 
-final class PointSchema {
+public final class PointSchema {
     private PointSchema() {}
 
-    static void create(Connection connection) throws SQLException {
+    public static void create(Connection connection) throws SQLException {
         try (var statement = connection.createStatement()) {
             statement.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS teleport_points (
@@ -23,11 +23,31 @@ final class PointSchema {
                     fee BIGINT NOT NULL DEFAULT 0
                 )
                 """);
+            createLock(connection);
+            try {
+                statement.executeUpdate("ALTER TABLE teleport_points ADD COLUMN owner_uuid VARCHAR(36)");
+            } catch (SQLException e) {
+                if (!jp.tyokore.kenkoku.infrastructure.storage.SqlErrors.isDuplicateColumn(e)) throw e;
+            }
             try {
                 statement.executeUpdate("ALTER TABLE teleport_points ADD COLUMN fee BIGINT NOT NULL DEFAULT 0");
             } catch (SQLException e) {
                 if (!jp.tyokore.kenkoku.infrastructure.storage.SqlErrors.isDuplicateColumn(e)) throw e;
             }
+        }
+    }
+
+    public static void createLock(Connection connection) throws SQLException {
+        try (var sql = connection.createStatement()) {
+            sql.executeUpdate("CREATE TABLE IF NOT EXISTS point_lock (id INTEGER PRIMARY KEY)");
+        }
+    }
+
+    // Serialize placement even on empty plots where there is no territory row to lock.
+    public static void lock(Connection connection, jp.tyokore.kenkoku.infrastructure.storage.SqlDialect dialect)
+            throws SQLException {
+        try (var sql = connection.createStatement()) {
+            sql.executeUpdate("INSERT INTO point_lock (id) VALUES (1)" + dialect.upsert("id", "id = excluded.id"));
         }
     }
 }
