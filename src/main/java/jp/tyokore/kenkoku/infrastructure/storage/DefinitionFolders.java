@@ -29,7 +29,8 @@ public final class DefinitionFolders {
             new Template("items/system-items", "country_management.conf"),
             new Template("items/system-items", "trade_ticket.conf"),
             new Template("items/system-items", "territory_claim.conf"),
-            new Template("items/system-items", "guest_invitation.conf"));
+            new Template("items/system-items", "guest_invitation.conf"),
+            new Template("items/system-items", "point_register.conf"));
 
     private DefinitionFolders() {}
 

@@ -29,6 +29,9 @@ import jp.tyokore.kenkoku.presentation.territory.*;
 import jp.tyokore.kenkoku.presentation.point.PtpCommand;
 import jp.tyokore.kenkoku.presentation.currency.BalanceAdminCommand;
 import jp.tyokore.kenkoku.presentation.point.PtsCommand;
+import jp.tyokore.kenkoku.presentation.point.MyPointCommand;
+import jp.tyokore.kenkoku.presentation.point.PointRegistrationMenu;
+import jp.tyokore.kenkoku.infrastructure.point.PlayerPointRepository;
 import jp.tyokore.kenkoku.presentation.point.PointListCommand;
 import jp.tyokore.kenkoku.application.point.NearbyPointQuery;
 import jp.tyokore.kenkoku.application.point.PointListService;
@@ -249,8 +252,17 @@ public class KenkokuPlugin extends JavaPlugin {
             roleService = new RoleService(new RoleRepository(store), Map.of(), getLogger());
             roleService.reloadFrom(roleReader.load(roleSettings.directory(), roleSettings.legacyFile()));
             var countryRepository = new CountryRepository(store);
-            var ptsCommand = new PtsCommand(pointRepository, countryRepository,
-                    () -> pointMerchants.closeViews(getServer().getOnlinePlayers()));
+            Runnable closePoints = () -> pointMerchants.closeViews(getServer().getOnlinePlayers());
+            var ptsCommand = new PtsCommand(pointRepository, countryRepository, closePoints);
+            long price = Long.parseLong(getConfig().getString("points.registration-price", "1000"));
+            int limit = Integer.parseInt(getConfig().getString("points.registration-limit", "5"));
+            var personal = new PlayerPointRepository(store, pointRepository, price, limit);
+            var myPoints = new MyPointCommand(personal, closePoints);
+            var myPoint = Objects.requireNonNull(getCommand("mypoint"));
+            myPoint.setExecutor(myPoints);
+            myPoint.setTabCompleter(myPoints);
+            getServer().getPluginManager().registerEvents(
+                    new PointRegistrationMenu(personal, price, closePoints, getLogger()), this);
             pts.setExecutor(ptsCommand);
             pts.setTabCompleter(ptsCommand);
             var nationalityRepository = new NationalityRepository(store);

@@ -8,7 +8,7 @@ import java.util.List;
  */
 public final class ReservedItemIdentifiers {
     public static final List<String> ALL = List.of("wallet", "banknote", "spawn_egg", "country_invitation",
-            "country_management", "trade_ticket", "territory_claim", "guest_invitation");
+            "country_management", "trade_ticket", "territory_claim", "guest_invitation", "point_register");
 
     private ReservedItemIdentifiers() {}
 }

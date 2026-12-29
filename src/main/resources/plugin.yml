@@ -9,6 +9,9 @@ commands:
   ptp:
     description: Teleport to a saved point
     usage: §e[使い方] §f/ptp <point_name> [player|@selector|UUID] [fee]
+  mypoint:
+    description: 自分が登録したテレポート先を管理します
+    usage: §e[使い方] §f/mypoint list [ページ]
   pts:
     description: Save, update or remove a teleport point (operators only)
     usage: §e[使い方] §f/pts <point_name> <fee|-> [country_name|-] | /pts remove <point_name>
@@ -45,7 +48,7 @@ commands:
 
   kitem:
     description: Give an original item or the plugin's own items (wallet, banknote, NPC spawn egg, invitation, country management book, territory claim, guest invitation, trade ticket)
-    usage: §e[使い方] §f/kitem give <player|@selector|UUID> wallet | /kitem give <player|@selector|UUID> banknote <金額> | /kitem give <player|@selector|UUID> spawn_egg <NPC ID> | /kitem give <player|@selector|UUID> country_invitation | /kitem give <player|@selector|UUID> country_management | /kitem give <player|@selector|UUID> territory_claim | /kitem give <player|@selector|UUID> guest_invitation | /kitem give <player|@selector|UUID> trade_ticket | /kitem give <player|@selector|UUID> <識別子> [個数] [データ...]
+    usage: §e[使い方] §f/kitem give <player|@selector|UUID> wallet | /kitem give <player|@selector|UUID> banknote <金額> | /kitem give <player|@selector|UUID> spawn_egg <NPC ID> | /kitem give <player|@selector|UUID> country_invitation | /kitem give <player|@selector|UUID> country_management | /kitem give <player|@selector|UUID> territory_claim | /kitem give <player|@selector|UUID> guest_invitation | /kitem give <player|@selector|UUID> point_register | /kitem give <player|@selector|UUID> trade_ticket | /kitem give <player|@selector|UUID> <識別子> [個数] [データ...]
     permission: kenkoku.item.admin
     permission-message: §c[エラー] §f権限がありません。
 

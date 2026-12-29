@@ -12,6 +12,7 @@ import jp.tyokore.kenkoku.infrastructure.country.GuestInvitationItem;
 import jp.tyokore.kenkoku.infrastructure.country.TerritoryClaimItem;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
 import jp.tyokore.kenkoku.infrastructure.currency.WalletFactory;
+import jp.tyokore.kenkoku.infrastructure.point.PointRegistrationItem;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
 import jp.tyokore.kenkoku.presentation.command.CommandCompletions;
 import jp.tyokore.kenkoku.presentation.command.PlayerTargets;
@@ -99,6 +100,11 @@ public final class KItemCommand implements CommandExecutor, TabCompleter {
                 case "trade_ticket" -> {
                     if (args.length > 3) throw new IllegalArgumentException("trade_ticket には値を指定できません。");
                     deliver(sender, PlayerTargets.online(sender, args[1]), "trade_ticket", TradeTicket.create());
+                }
+                case "point_register" -> {
+                    if (args.length > 3) throw new IllegalArgumentException("point_register には値を指定できません。");
+                    deliver(sender, PlayerTargets.online(sender, args[1]), "point_register",
+                            PointRegistrationItem.create());
                 }
                 case "banknote" -> {
                     if (args.length != 4) throw new IllegalArgumentException("金額を指定してください。");
