@@ -1,6 +1,7 @@
 package jp.tyokore.kenkoku.infrastructure.territory;
 
 import java.sql.Connection;
+import jp.tyokore.kenkoku.infrastructure.point.PointSchema;
 import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.util.ArrayList;
@@ -20,6 +21,7 @@ public final class TerritoryRepository implements Territories {
     }
 
     public static void createSchema(Connection connection) throws SQLException {
+        PointSchema.createLock(connection);
         try (var sql = connection.createStatement()) {
             sql.executeUpdate("""
                     CREATE TABLE IF NOT EXISTS territories (
@@ -101,6 +103,7 @@ public final class TerritoryRepository implements Territories {
     @Override
     public long claim(UUID actor, int country, Plot plot, long price) throws SQLException {
         return store.transaction(connection -> {
+            PointSchema.lock(connection, store.dialect());
             long after = treasury.payForPlot(connection, actor, country, price);
             try (var sql = connection.prepareStatement(store.dialect().insertIgnoringDuplicates(
                     "INSERT INTO territories (world, dimension, chunk_x, chunk_z, country_id) VALUES (?, ?, ?, ?, ?)"))) {
@@ -116,6 +119,7 @@ public final class TerritoryRepository implements Territories {
     @Override
     public void release(UUID actor, int country, Plot plot) throws SQLException {
         store.transaction(connection -> {
+            PointSchema.lock(connection, store.dialect());
             treasury.requireKing(connection, actor, country);
             try (var sql = connection.prepareStatement("DELETE FROM territories WHERE " + AT + " AND country_id = ?")) {
                 bind(sql, plot);
@@ -155,11 +159,21 @@ public final class TerritoryRepository implements Territories {
             }
         }
         for (var plot : plots) updatePoints(connection, plot, null);
+        try (var tables = connection.getMetaData().getTables(connection.getCatalog(), null, "teleport_points", null)) {
+            if (tables.next()) clearCountry(connection, country);
+        }
         for (String table : java.util.List.of("territories", "territory_guests")) {
             try (var sql = connection.prepareStatement("DELETE FROM " + table + " WHERE country_id = ?")) {
                 sql.setInt(1, country);
                 sql.executeUpdate();
             }
+        }
+    }
+
+    private static void clearCountry(Connection connection, int country) throws SQLException {
+        try (var sql = connection.prepareStatement("UPDATE teleport_points SET country_id = NULL WHERE country_id = ?")) {
+            sql.setInt(1, country);
+            sql.executeUpdate();
         }
     }
 }

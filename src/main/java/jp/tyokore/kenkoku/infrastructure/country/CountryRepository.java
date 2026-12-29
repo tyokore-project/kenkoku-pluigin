@@ -3,6 +3,7 @@ package jp.tyokore.kenkoku.infrastructure.country;
 import jp.tyokore.kenkoku.infrastructure.treasury.TreasurySchema;
 import jp.tyokore.kenkoku.infrastructure.territory.TerritoryRepository;
 import java.sql.Connection;
+import jp.tyokore.kenkoku.infrastructure.point.PointSchema;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -160,6 +161,7 @@ public final class CountryRepository {
     }
 
     private void prepareDeletion(Connection connection, int id) throws SQLException {
+        PointSchema.lock(connection, store.dialect());
         try (var statement = connection.prepareStatement(
                 "SELECT 1 FROM countries WHERE id = ? AND deleted = 0" + store.dialect().forUpdate())) {
             statement.setInt(1, id);
