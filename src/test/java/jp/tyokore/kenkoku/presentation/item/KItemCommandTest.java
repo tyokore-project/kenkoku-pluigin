@@ -4,6 +4,7 @@ import java.util.HashMap;
 import java.util.List;
 import jp.tyokore.kenkoku.infrastructure.country.CountryInvitationItem;
 import jp.tyokore.kenkoku.infrastructure.country.CountryManagementItem;
+import jp.tyokore.kenkoku.infrastructure.point.PointRegistrationItem;
 import jp.tyokore.kenkoku.infrastructure.currency.BanknoteFactory;
 import jp.tyokore.kenkoku.infrastructure.currency.WalletFactory;
 import jp.tyokore.kenkoku.infrastructure.trade.TradeTicket;
@@ -132,6 +133,30 @@ class KItemCommandTest {
         verify(sender, times(2)).sendMessage(contains("値"));
     }
 
+    @Test void givesAPointRegistrationItem() {
+        permittedTarget();
+        ItemStack ticket = mock(ItemStack.class);
+        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class);
+                MockedStatic<PointRegistrationItem> items = mockStatic(PointRegistrationItem.class)) {
+            bukkit.when(() -> Bukkit.getPlayerExact("Alice")).thenReturn(target);
+            items.when(PointRegistrationItem::create).thenReturn(ticket);
+
+            command.onCommand(sender, null, "kitem", new String[] {"give", "Alice", "point_register"});
+
+            verify(inventory).addItem(ticket);
+            verify(sender).sendMessage(contains("point_register"));
+        }
+    }
+
+    @Test void pointRegisterRejectsAValue() {
+        permittedTarget();
+
+        command.onCommand(sender, null, "kitem", new String[] {"give", "Alice", "point_register", "5"});
+
+        verify(inventory, never()).addItem(any());
+        verify(sender).sendMessage(contains("値"));
+    }
+
     @Test void givesABanknoteWithItsValue() {
         permittedTarget();
         ItemStack note = mock(ItemStack.class);
@@ -218,7 +243,8 @@ class KItemCommandTest {
         assertEquals(List.of("give"),
                 command.onTabComplete(sender, null, "kitem", new String[] {""}));
         assertEquals(List.of("miner_potato", "wallet", "banknote", "spawn_egg", "country_invitation",
-                        "country_management", "trade_ticket", "territory_claim", "guest_invitation"),
+                        "country_management", "trade_ticket", "territory_claim", "guest_invitation",
+                        "point_register"),
                 command.onTabComplete(sender, null, "kitem", new String[] {"give", "Alice", ""}));
         assertEquals(List.of("miner_potato"),
                 command.onTabComplete(sender, null, "kitem", new String[] {"give", "Alice", "miner_potato", ""}));

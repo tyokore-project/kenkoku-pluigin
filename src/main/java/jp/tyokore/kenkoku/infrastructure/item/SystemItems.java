@@ -49,6 +49,8 @@ public final class SystemItems {
             new Definition(Material.OAK_SIGN, "領土管理証", List.of("右クリック / タップで取得・放棄"));
     private static final Definition DEFAULT_GUEST_INVITATION =
             new Definition(Material.COMPASS, "ゲスト招待券", List.of("プレイヤーを右クリック / タップして招待"));
+    private static final Definition DEFAULT_POINT_REGISTER =
+            new Definition(Material.NAME_TAG, "ポイント登録券", List.of("右クリック / タップで現在地を登録"));
     private static Definition wallet = DEFAULT_WALLET;
     private static Definition banknote = DEFAULT_BANKNOTE;
     private static Definition spawnEgg = DEFAULT_SPAWN_EGG;
@@ -57,6 +59,7 @@ public final class SystemItems {
     private static Definition tradeTicket = DEFAULT_TRADE_TICKET;
     private static Definition territoryClaim = DEFAULT_TERRITORY_CLAIM;
     private static Definition guestInvitation = DEFAULT_GUEST_INVITATION;
+    private static Definition pointRegister = DEFAULT_POINT_REGISTER;
 
     private SystemItems() {}
 
@@ -71,6 +74,7 @@ public final class SystemItems {
         Definition tradeTicketDefinition = read(directory.resolve("trade_ticket.conf"), DEFAULT_TRADE_TICKET);
         Definition territoryClaimDefinition = read(directory.resolve("territory_claim.conf"), DEFAULT_TERRITORY_CLAIM);
         Definition guestInvitationDefinition = read(directory.resolve("guest_invitation.conf"), DEFAULT_GUEST_INVITATION);
+        Definition pointRegisterDefinition = read(directory.resolve("point_register.conf"), DEFAULT_POINT_REGISTER);
         wallet = walletDefinition;
         banknote = banknoteDefinition;
         territoryClaim = territoryClaimDefinition;
@@ -79,6 +83,7 @@ public final class SystemItems {
         invitation = invitationDefinition;
         countryManagement = countryManagementDefinition;
         tradeTicket = tradeTicketDefinition;
+        pointRegister = pointRegisterDefinition;
     }
 
     static Definition read(Path file, Definition fallback) throws IOException {
@@ -126,6 +131,10 @@ public final class SystemItems {
         return guestInvitation;
     }
 
+    public static Definition pointRegister() {
+        return pointRegister;
+    }
+
     /** Restores the defaults. Tests call this because the holder is static. */
     static void reset() {
         wallet = DEFAULT_WALLET;
@@ -136,6 +145,7 @@ public final class SystemItems {
         tradeTicket = DEFAULT_TRADE_TICKET;
         territoryClaim = DEFAULT_TERRITORY_CLAIM;
         guestInvitation = DEFAULT_GUEST_INVITATION;
+        pointRegister = DEFAULT_POINT_REGISTER;
     }
 
     private static String render(String text, Map<String, String> values) {
