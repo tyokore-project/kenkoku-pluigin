@@ -195,11 +195,23 @@ class ExternalDatabaseTest {
                 "UPDATE territory_guests SET expires_at = 1 WHERE country_id = " + country));
         assertFalse(land.canBuild(guest, plot));
         assertThrows(IllegalArgumentException.class, () -> land.release(member, country, plot));
+        balances.set(guest, 500);
+        assertThrows(IllegalArgumentException.class, () -> balances.settleFare(guest, home, 501, 25));
+        assertTrue(treasury.history(member, id).stream().noneMatch(e -> e.action() == FARE));
+        assertEquals(50, treasury.balance(member, id));
+        assertTrue(balances.settleFare(guest, home, 125, 25));
+        assertEquals(375, balances.get(guest));
+        assertEquals(75, treasury.balance(member, id));
+        assertTrue(treasury.history(member, id).stream().anyMatch(e ->
+                e.action() == FARE && e.actor().equals(guest) && e.amount() == 25));
         land.release(king, country, plot);
+        assertTrue(balances.settleFare(guest, home, 125, 25));
+        assertEquals(250, balances.get(guest));
+        assertEquals(75, treasury.balance(member, id));
         assertNull(personal.owned(member).getFirst().point().countryId());
         assertEquals(point, points.find(country).orElseThrow().point());
-        assertEquals(50, treasury.balance(member, id));
-        assertEquals(0, land.claim(king, country, plot, 50));
+        assertEquals(75, treasury.balance(member, id));
+        assertEquals(0, land.claim(king, country, plot, 75));
         countries.deleteReleasingMembers(country, 1);
         var released = personal.owned(member).getFirst();
         assertNull(released.point().countryId());

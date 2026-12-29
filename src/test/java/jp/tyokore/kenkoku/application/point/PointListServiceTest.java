@@ -157,4 +157,22 @@ class PointListServiceTest {
             assertNotEquals(farShown, farCharged);
         }
     }
+
+    @Test void keepsBothPartsOfTheQuoteWhenTheDestinationFeeChanges() throws Exception {
+        when(player.getLocation()).thenReturn(new Location(world, 0, 64, 0));
+        when(world.getName()).thenReturn("world");
+        when(world.getKey()).thenReturn(NamespacedKey.minecraft("overworld"));
+        try (var store = JdbcStore.open(directory)) {
+            var points = new TeleportPointRepository(store);
+            points.save(1, new TeleportPoint("near", "world", "minecraft:overworld", 0, 64, 0, 0, 0, null, 50));
+            var service = new PointListService(new NearbyPointQuery(points), points, teleports, name -> world);
+            service.list(player, 10, NpcFileDefinition.Option.EMPTY);
+            points.save(1, new TeleportPoint("near", "world", "minecraft:overworld", 1, 64, 0, 0, 0, 2, 900));
+            assertThrows(IllegalArgumentException.class, () -> service.select(player, 1));
+            verifyNoInteractions(teleports);
+            points.save(1, new TeleportPoint("near", "world", "minecraft:overworld", 0, 64, 0, 0, 0, 2, 900));
+            service.select(player, 1);
+            verify(teleports).teleport(eq(player), any(), any(), eq(150L), eq(50L));
+        }
+    }
 }
