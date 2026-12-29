@@ -125,6 +125,9 @@ class ExternalDatabaseTest {
         var plot = new Plot("land" + id, "minecraft:overworld", -1, 0);
         var point = new TeleportPoint("pt" + id, plot.world(), plot.dimension(), -0.1, 64, 0, 0, 0, null, 10);
         points.save(country, point);
+        var boundary = new TeleportPoint("edge" + id, plot.world(), plot.dimension(), 15.9999999, 250, 0, 0, 0, null);
+        points.create(boundary);
+        assertEquals(boundary, points.find(boundary.name()).orElseThrow().point());
         countries.create(country, "Land " + id);
         countries.addKing(country, king, false);
         nationals.assign(member, country);

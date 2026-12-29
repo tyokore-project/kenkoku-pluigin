@@ -70,7 +70,7 @@ public final class PlayerPointRepository implements PlayerPoints {
     private Result change(UUID actor, StoredPoint target, TeleportPoint location, String name, long fee)
             throws SQLException {
         if (name != null && (name.isBlank() || name.length() > 255 || !name.equals(name.strip())
-                || name.contains("§") || name.codePoints().anyMatch(Character::isISOControl))) return Result.INVALID;
+                || name.contains("§") || name.contains("」") || name.codePoints().anyMatch(Character::isISOControl))) return Result.INVALID;
         return store.transaction(connection -> {
             PointSchema.lock(connection, store.dialect());
             int max = 0;
@@ -115,7 +115,7 @@ public final class PlayerPointRepository implements PlayerPoints {
                     at.yaw(), at.pitch(), country, fee);
             if (target == null && !BalanceRepository.settleOn(connection, store.dialect(), actor, price, 0))
                 return Result.INSUFFICIENT;
-            points.write(connection, id, updated, target == null ? actor : null);
+            points.write(connection, id, updated, target == null ? actor : null, target != null);
             return Result.OK;
         });
     }

@@ -24,7 +24,7 @@ public final class TeleportPointRepository {
     public TeleportPointRepository(JdbcStore store) throws SQLException {
         this.store = Objects.requireNonNull(store);
         store.execute(connection -> {
-            PointSchema.create(connection);
+            PointSchema.create(connection, store.dialect());
             return null;
         });
     }
@@ -34,15 +34,15 @@ public final class TeleportPointRepository {
         Objects.requireNonNull(point);
         store.transaction(connection -> {
             PointSchema.lock(connection, store.dialect());
-            write(connection, id, point, null);
+            write(connection, id, point, null, true);
             return null;
         });
     }
 
-    void write(java.sql.Connection connection, int id, TeleportPoint point, java.util.UUID owner) throws SQLException {
+    void write(java.sql.Connection connection, int id, TeleportPoint point, java.util.UUID owner, boolean update) throws SQLException {
         try (var statement = connection.prepareStatement(
                 "INSERT INTO teleport_points (" + COLUMNS + ", owner_uuid) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
-                        + (owner == null ? store.dialect().upsert("id", "name = excluded.name, world = excluded.world, "
+                        + (update ? store.dialect().upsert("id", "name = excluded.name, world = excluded.world, "
                         + "dimension = excluded.dimension, x = excluded.x, y = excluded.y, z = excluded.z, "
                         + "yaw = excluded.yaw, pitch = excluded.pitch, country_id = excluded.country_id, "
                         + "fee = excluded.fee") : ""))) {
@@ -103,6 +103,14 @@ public final class TeleportPointRepository {
                 statement.setInt(1, id);
                 statement.executeUpdate();
             }
+            return null;
+        });
+    }
+
+    public void create(TeleportPoint point) throws SQLException {
+        store.transaction(connection -> {
+            PointSchema.lock(connection, store.dialect());
+            write(connection, nextId(), point, null, false);
             return null;
         });
     }
