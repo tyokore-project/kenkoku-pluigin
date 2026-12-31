@@ -61,14 +61,4 @@ with ZipFile(out/'java.zip') as java, ZipFile(out/'bedrock.mcpack') as bed:
     assert java.read('assets/kenkoku/textures/item/seal.png') == bed.read(texture + '.png')
 
     ui = json.loads(bed.read('ui/server_form.json'))
-    gate = ui['kk_root']['bindings'][-1]['source_property_name']
-    vanilla = ui['long_form']['modifications'][0]['value'][-1]
-    assert vanilla == bedrock.visible(f'(not {gate})')
-    assert all(bedrock.marker(i) in gate for i in range(12))
-    canvas = ui['kk_root']['controls'][0]['canvas']
-    controls = {key.split('@')[0]: value for child in canvas['controls'] for key, value in child.items()}
-    assert len(controls) == len(canvas['controls'])
-    assert [row[f'entry{i}']['collection_index'] for i, row in enumerate(controls['products']['controls'])] == list(range(24))
-    for i, action in enumerate(ui['kk_actions']['controls'], 1):
-        button = next(iter(action.values()))
-        assert bedrock.marker(i) in button['bindings'][-1]['source_property_name']
+    bedrock.check_definition(ui)

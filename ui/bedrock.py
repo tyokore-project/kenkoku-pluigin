@@ -158,6 +158,43 @@ def definition(names):
     }
 
 
+def check_definition(ui):
+    def walk(node):
+        if isinstance(node, dict):
+            if isinstance(node.get('controls'), list):
+                keys = [next(iter(c)) for c in node['controls']]
+                assert len(keys) == len({k.split('@')[0] for k in keys})
+            for v in node.values(): walk(v)
+        elif isinstance(node, list):
+            for v in node: walk(v)
+    walk(ui)
+    gate = screens(*range(12))
+    assert ui['kk_root']['bindings'] == gate
+    assert all(marker(i) in gate[1]['source_property_name'] for i in range(12))
+    gate[1] = visible(f"(not {gate[1]['source_property_name']})")
+    assert ui['long_form']['modifications'][0]['value'] == gate
+    canvas = ui['kk_root']['controls'][0]['canvas']['controls']
+    blocks = {k.split('@')[0]: v for c in canvas for k, v in c.items()}
+    counts = {'products': 24, 'destinations': 5, 'counts': 5, 'countries': 3,
+              'list': 5, 'answer': 2, 'amounts': 7}
+    for name, count in counts.items():
+        rows = blocks[name]['controls']
+        assert [r[f'entry{i}']['collection_index'] for i, r in enumerate(rows)] == list(range(count))
+    actions = ui['kk_actions']['controls']
+    assert len(actions) == 11
+    for key in ('kk_button@common.button', 'kk_product@common.button'):
+        assert ui[key]['$pressed_button_name'] == 'button.form_button_click'
+    for i, action in enumerate(actions, 1):
+        key, button = next(iter(action.items()))
+        assert key.split('@', 1)[1] == 'server_form.kk_button'
+        assert button['bindings'][0] == dict(binding_type='collection_details', binding_collection_name=COLLECTION)
+        assert button['bindings'][-1] == visible(contains(LABEL, marker(i)))
+
+
+if __name__ == '__main__':
+    check_definition(definition('sales trade quest count warp countries manage inbox answer wallet'.split()))
+
+
 def write(bed, page, names):
     bed.writestr('ui/server_form.json', json.dumps(definition(names), ensure_ascii=False, separators=(',', ':')))
     page.set_content('<div id="face"></div><style>body{margin:0;background:transparent}#face{width:32px;height:32px;box-sizing:border-box}</style>')
