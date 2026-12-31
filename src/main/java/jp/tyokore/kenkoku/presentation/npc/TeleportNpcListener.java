@@ -2,6 +2,7 @@ package jp.tyokore.kenkoku.presentation.npc;
 
 import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
+import jp.tyokore.kenkoku.infrastructure.currency.CurrencySettings;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
@@ -41,12 +42,14 @@ public final class TeleportNpcListener implements Listener {
     private final PointListService points;
     private final PointMerchantListener merchants;
     private final PointSelection selection;
-    private final NpcDialog.Presenter dialogs;
+    private final NpcDialog dialogs;
+    private final CurrencySettings currency;
     private final Supplier<ItemStack> tickets;
 
     public TeleportNpcListener(NpcDefinitionRepository definitions, NpcGuiSettings settings,
             PointListService points, PointMerchantListener merchants, PointSelection selection,
-            NpcDialog.Presenter dialogs, Supplier<ItemStack> tickets) {
+            NpcDialog dialogs, CurrencySettings currency, Supplier<ItemStack> tickets) {
+        this.currency = currency;
         this.definitions = definitions;
         this.settings = settings;
         this.points = points;
@@ -137,12 +140,20 @@ public final class TeleportNpcListener implements Listener {
             player.sendMessage("§e近くにポイントはありません");
             return;
         }
-        dialogs.show(player, Component.text("テレポート先"), entries.stream()
-                .map(entry -> new NpcDialog.Entry(
-                        Component.text(entry.name()),
-                        Component.text(coordinates(entry) + " / " + entry.fee()),
-                        () -> selection.select(player, entry.id())))
-                .toList());
+        page(player, stored.name(), entries, 0);
+    }
+
+    private void page(Player player, String title, List<PointListService.Entry> entries, int page) {
+        int total = NpcDialog.pages(entries.size(), 5);
+        var rows = new java.util.ArrayList<NpcDialog.Entry>();
+        for (var entry : entries.stream().skip(page*5L).limit(5).toList()) {
+            var label = entry.name() + "　" + coordinates(entry) + "　"
+                    + String.format(java.util.Locale.ROOT, "%,d %s", entry.fee(), currency.unit());
+            rows.add(new NpcDialog.Entry(label, () -> selection.select(player, entry.id())));
+        }
+        NpcDialog.navigation(rows, page, total, i -> page(player, title, entries, i));
+        dialogs.show(player, NpcDialog.Screen.WARP, title, Component.text("移動先を選択　" + (page+1) + " / " + total),
+                null, rows, 1);
     }
 
     private List<PointListService.Entry> nearby(Player player, NpcFileDefinition stored) {

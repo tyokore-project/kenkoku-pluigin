@@ -25,7 +25,7 @@ class CountryAdminCommandTest {
     private final RoleService roles = mock(RoleService.class);
     private final RolePermissionApplier applier = mock(RolePermissionApplier.class);
     private final CountryAdminCommand command =
-            new CountryAdminCommand(countries, service, update, roles, applier);
+            new CountryAdminCommand(countries, service, update, roles, applier, player -> {});
     private final CommandSender sender = mock(CommandSender.class);
 
     private static Country country(int id, String name, UUID... kings) {

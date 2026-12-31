@@ -20,13 +20,14 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.*;
 
 class CountryManagementListenerTest {
+    private final CountryMenu menu = mock(CountryMenu.class);
     private final Player player = mock(Player.class);
 
     @Test void opensTheSkriptGuiForNormalAndSkriptTypes() {
         for (NpcGuiType type : new NpcGuiType[] {NpcGuiType.NORMAL, NpcGuiType.SKRIPT}) {
             var event = interact(managementItem());
 
-            new CountryManagementListener(settings(type), true).onInteract(event);
+            new CountryManagementListener(settings(type), true, menu).onInteract(event);
 
             verify(event).setCancelled(true);
             verify(player).performCommand("kenkoku-country king");
@@ -34,13 +35,13 @@ class CountryManagementListenerTest {
         }
     }
 
-    @Test void tellsThePlayerThatOriginalIsNotReady() {
+    @Test void originalOpensTheSharedMenu() {
         var event = interact(managementItem());
 
-        new CountryManagementListener(settings(NpcGuiType.ORIGINAL), true).onInteract(event);
+        new CountryManagementListener(settings(NpcGuiType.ORIGINAL), true, menu).onInteract(event);
 
         verify(player, never()).performCommand(anyString());
-        verify(player).sendMessage(any(Component.class));
+        verify(menu).open(player);
     }
 
     @Test void ignoresOtherItems() {
@@ -49,7 +50,7 @@ class CountryManagementListenerTest {
         when(plain.hasItemMeta()).thenReturn(false);
         var event = interact(plain);
 
-        new CountryManagementListener(settings(NpcGuiType.NORMAL), true).onInteract(event);
+        new CountryManagementListener(settings(NpcGuiType.NORMAL), true, menu).onInteract(event);
 
         verify(player, never()).performCommand(anyString());
         verify(event, never()).setCancelled(anyBoolean());
@@ -58,7 +59,7 @@ class CountryManagementListenerTest {
     @Test void opensFromTheIdentifierEvenWithAnotherMaterial() {
         var event = interact(item(Material.PAPER, CountryManagementItem.IDENTIFIER));
 
-        new CountryManagementListener(settings(NpcGuiType.NORMAL), true).onInteract(event);
+        new CountryManagementListener(settings(NpcGuiType.NORMAL), true, menu).onInteract(event);
 
         verify(event).setCancelled(true);
         verify(player).performCommand("kenkoku-country king");
@@ -67,7 +68,7 @@ class CountryManagementListenerTest {
     @Test void ignoresTheConfiguredMaterialWithoutTheIdentifier() {
         var event = interact(item(Material.BOOK, null));
 
-        new CountryManagementListener(settings(NpcGuiType.NORMAL), true).onInteract(event);
+        new CountryManagementListener(settings(NpcGuiType.NORMAL), true, menu).onInteract(event);
 
         verify(player, never()).performCommand(anyString());
         verify(event, never()).setCancelled(anyBoolean());

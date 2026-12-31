@@ -219,7 +219,7 @@ GUI スクリプトを作る人向けの契約です。
 |---|---|
 | `normal` | バニラの画面。取引は村人の取引画面、テレポートは近隣ポイントを商人画面に表示する。 |
 | `skript` | Skript のチェスト GUI。`npc.teleport-display-command` と `npc.trade-display-command` を実行する。取引の NPC 文脈は一時的な引き渡しでスクリプトへ渡される。 |
-| `original` | プラグイン内の Dialog GUI（Java版）。統合版はリソースパック側で対応する。 |
+| `original` | Java版のDialogと統合版のJSON UI（パック未適用時はGeyser標準フォーム）。国管理、招待、財布設定にも適用します。[素材の生成と設定](ui/README.md) |
 
 コマンドが空の場合は「一覧は現在利用できません」と表示します。
 
