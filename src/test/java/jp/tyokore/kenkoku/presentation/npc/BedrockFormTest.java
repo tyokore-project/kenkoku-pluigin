@@ -61,6 +61,29 @@ class BedrockFormTest {
         }
     }
 
+    @Test void translatableItemNamesUseLocaleAndReadableFallback() throws Exception {
+        BedrockForm.LocaleResolver fake = (key, locale) ->
+                "ja_JP".equals(locale) && "item.minecraft.iron_sword".equals(key) ? "鉄の剣" : key;
+        var item = Component.translatable("item.minecraft.iron_sword").append(Component.text(" x5"));
+        var body = Component.text("支払い: ").append(item).append(Component.text(" 100 G"));
+        var rows = List.of(new NpcDialog.Entry(item, Component.empty(), () -> {}),
+                new NpcDialog.Entry(Component.translatable("block.minecraft.diamond_block")
+                        .append(Component.text(" x1")), Component.empty(), () -> {}));
+        var selected = new ArrayList<Integer>();
+        var form = (SimpleForm) send(Connection.class, NpcDialog.Screen.SALES, selected, rows, body, "ja_JP", fake);
+        assertEquals("支払い: 鉄の剣 x5 100 G", form.content());
+        assertTrue(form.buttons().getFirst().text().startsWith(BedrockForm.marker(0)));
+        assertEquals("鉄の剣 x5", form.buttons().getFirst().text().replaceAll("§.", ""));
+        assertEquals("diamond block x1", form.buttons().get(1).text().replaceAll("§.", ""));
+        SimpleFormDefinition.instance().handleFormResponse(form, "1");
+        assertEquals(List.of(1), selected);
+
+        var fallback = (SimpleForm) send(Connection.class, NpcDialog.Screen.SALES, new ArrayList<>(), rows, body, null, null);
+        assertEquals("支払い: iron sword x5 100 G", fallback.content());
+        assertEquals("iron sword x5", fallback.buttons().getFirst().text().replaceAll("§.", ""));
+        assertEquals("diamond block x1", fallback.buttons().get(1).text().replaceAll("§.", ""));
+    }
+
     private Object send(Class<?> type, NpcDialog.Screen screen, List<Integer> selected) throws Exception {
         return send(type, screen, selected, ROWS);
     }
@@ -83,13 +106,19 @@ class BedrockFormTest {
 
     private Object send(Class<?> type, NpcDialog.Screen screen, List<Integer> selected,
                         List<NpcDialog.Entry> rows) throws Exception {
+        return send(type, screen, selected, rows, Component.text("所持金 1,000 G"), null, null);
+    }
+
+    private Object send(Class<?> type, NpcDialog.Screen screen, List<Integer> selected,
+                        List<NpcDialog.Entry> rows, Component body, String locale,
+                        BedrockForm.LocaleResolver resolver) throws Exception {
         var sent = new AtomicReference<>();
         var connection = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type}, (proxy, method, args) -> {
             assertEquals("sendForm", method.getName());
             sent.set(args[0]);
             return true;
         });
-        assertTrue(BedrockForm.send(type, connection, screen, "一覧", Component.text("所持金 1,000 G"), rows, selected::add));
+        assertTrue(BedrockForm.send(type, connection, screen, "一覧", body, rows, selected::add, locale, resolver));
         return sent.get();
     }
 }

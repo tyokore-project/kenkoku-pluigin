@@ -9,6 +9,8 @@ import java.util.function.IntConsumer;
 import java.util.logging.Level;
 import jp.tyokore.kenkoku.presentation.command.GameError;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TranslatableComponent;
+import net.kyori.adventure.text.flattener.ComponentFlattener;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
@@ -16,6 +18,9 @@ import org.geysermc.geyser.api.GeyserApi;
 import org.geysermc.geyser.api.connection.GeyserConnection;
 
 final class BedrockForm {
+    @FunctionalInterface
+    interface LocaleResolver { String resolve(String key, String locale); }
+
     // Formatting-only prefixes remain invisible in the unmodified Bedrock form.
     static String marker(int code) {
         return "§0§2§6§b§" + Integer.toHexString(code) + "§r";
@@ -47,7 +52,8 @@ final class BedrockForm {
         if (connection == null) return false;
         IntConsumer reply = index -> plugin.getServer().getScheduler().runTask(plugin, () -> select.accept(index));
         try {
-            if (send(GeyserConnection.class, connection, screen, title, body, rows, reply)) return true;
+            if (send(GeyserConnection.class, connection, screen, title, body, rows, reply,
+                    connection.languageCode(), null)) return true;
         } catch (ReflectiveOperationException | LinkageError failure) {
             plugin.getLogger().log(Level.WARNING, "Cannot send Geyser form: " + screen, failure);
         }
@@ -56,16 +62,24 @@ final class BedrockForm {
         return true;
     }
 
-    // Floodgate also bundles Cumulus. Every form type must come from the owner of sendForm.
     static boolean send(Class<?> connectionType, Object connection, NpcDialog.Screen screen, String title,
                         Component body, List<NpcDialog.Entry> rows, IntConsumer reply) throws ReflectiveOperationException {
+        return send(connectionType, connection, screen, title, body, rows, reply, null, null);
+    }
+
+    // Floodgate also bundles Cumulus. Every form type must come from the owner of sendForm.
+    static boolean send(Class<?> connectionType, Object connection, NpcDialog.Screen screen, String title,
+                        Component body, List<NpcDialog.Entry> rows, IntConsumer reply,
+                        String locale, LocaleResolver resolver) throws ReflectiveOperationException {
         var loader = connectionType.getClassLoader();
+        LocaleResolver locales = resolver != null ? resolver : locale == null ? null : geyserLocale(loader);
+        var text = PlainTextComponentSerializer.builder().flattener(ComponentFlattener.basic().toBuilder()
+                .mapper(TranslatableComponent.class, c -> name(c.key(), locale, locales)).build()).build();
         var form = loader.loadClass("org.geysermc.cumulus.form.Form");
         var simple = loader.loadClass("org.geysermc.cumulus.form.SimpleForm");
         var builder = loader.loadClass("org.geysermc.cumulus.form.SimpleForm$Builder");
         var image = loader.loadClass("org.geysermc.cumulus.util.FormImage");
         var clicked = loader.loadClass("org.geysermc.cumulus.response.SimpleFormResponse").getMethod("clickedButtonId");
-        var text = PlainTextComponentSerializer.plainText();
         var menu = simple.getMethod("builder").invoke(null);
         boolean amounts = screen == NpcDialog.Screen.WALLET && rows.stream().anyMatch(r -> r.slot() == Slot.BACK);
         boolean candidates = screen == NpcDialog.Screen.MANAGE && rows.stream().anyMatch(r -> r.slot() == Slot.ROW);
@@ -114,5 +128,27 @@ final class BedrockForm {
         builder.getMethod("validResultHandler", Consumer.class).invoke(menu, selected);
         builder.getMethod("closedOrInvalidResultHandler", Runnable.class).invoke(menu, (Runnable) () -> reply.accept(-1));
         return (boolean) connectionType.getMethod("sendForm", form).invoke(connection, builder.getMethod("build").invoke(menu));
+    }
+
+    private static LocaleResolver geyserLocale(ClassLoader loader) {
+        try {
+            var method = Class.forName("org.geysermc.geyser.text.MinecraftLocale", false, loader)
+                    .getMethod("getLocaleStringIfPresent", String.class, String.class);
+            return (key, locale) -> {
+                try { return (String) method.invoke(null, key, locale); }
+                catch (ReflectiveOperationException | RuntimeException | LinkageError failure) { return null; }
+            };
+        } catch (ReflectiveOperationException | LinkageError failure) { return null; }
+    }
+
+    private static String name(String key, String locale, LocaleResolver resolver) {
+        if (!key.startsWith("item.minecraft.") && !key.startsWith("block.minecraft.")) return key;
+        String resolved = null;
+        if (resolver != null && locale != null) {
+            try { resolved = resolver.resolve(key, locale); } catch (RuntimeException | LinkageError failure) { resolved = null; }
+        }
+        if (resolved != null && !resolved.isBlank() && !resolved.equals(key)) return resolved;
+        String prefix = key.startsWith("item.minecraft.") ? "item.minecraft." : "block.minecraft.";
+        return key.substring(prefix.length()).replace('_', ' ');
     }
 }
