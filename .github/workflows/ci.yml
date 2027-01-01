@@ -44,6 +44,8 @@ jobs:
             -DgroupId=org.skriptlang -DartifactId=skript -Dversion="$SKRIPT_VERSION" -Dpackaging=jar
       - name: Run Maven verify
         run: mvn -B clean verify
+      - name: Exercise definition checks on generated UI
+        run: python3 -B ui/bedrock.py
       - name: Test release packaging with the verified JAR
         run: bash .github/scripts/package-release.sh
       - name: Transfer release files

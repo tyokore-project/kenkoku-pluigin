@@ -75,7 +75,7 @@ class AcceptInvitationEffectTest {
         when(invitations.accept(participantId, 1, 100)).thenReturn(AcceptResult.ACCEPTED);
         when(countries.find(1)).thenThrow(new SQLException("読み込みに失敗"));
 
-        assertEquals("国#1 に参加しました。", AcceptInvitationEffect.accept(
+        assertEquals("国名不明の国 に参加しました。", AcceptInvitationEffect.accept(
                 invitations, countries, nationalities, participant, 1, 100));
 
         verify(participant, never()).sendMessage(any(Component.class));

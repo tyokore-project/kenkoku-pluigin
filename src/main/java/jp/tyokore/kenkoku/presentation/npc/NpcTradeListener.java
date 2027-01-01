@@ -3,7 +3,10 @@ package jp.tyokore.kenkoku.presentation.npc;
 import jp.tyokore.kenkoku.presentation.command.GameError;
 import java.sql.SQLException;
 import java.util.ArrayList;
-import java.util.function.Consumer;
+import jp.tyokore.kenkoku.application.trade.TradeBatch;
+import jp.tyokore.kenkoku.application.trade.TradeService.Result;
+import jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository;
+import jp.tyokore.kenkoku.presentation.trade.TradeEventDispatcher;
 import java.util.function.Function;
 import java.util.List;
 import java.util.function.Supplier;
@@ -46,13 +49,15 @@ public final class NpcTradeListener implements Listener {
     private final Supplier<ItemStack> tickets;
     private final CurrencySettings currency;
     private final NpcGuiSettings settings;
-    private final Consumer<TradeRequest> dispatcher;
-    private final NpcDialog.Presenter dialogs;
+    private final TradeEventDispatcher dispatcher;
+    private final NpcDialog dialogs;
+    private final BalanceRepository balances;
 
     public NpcTradeListener(NpcDefinitionRepository definitions, OriginalItemRepository items,
             OriginalItemFactory factory, MerchantTradeListener trades, Supplier<ItemStack> tickets,
-            CurrencySettings currency, NpcGuiSettings settings, Consumer<TradeRequest> dispatcher,
-            NpcDialog.Presenter dialogs) {
+            CurrencySettings currency, NpcGuiSettings settings, TradeEventDispatcher dispatcher,
+            NpcDialog dialogs, BalanceRepository balances) {
+        this.balances = balances;
         this.definitions = definitions;
         this.items = items;
         this.factory = factory;
@@ -96,7 +101,7 @@ public final class NpcTradeListener implements Listener {
                 return;
             }
             case ORIGINAL -> {
-                openDialog(player, npc, id, stored);
+                openDialog(player, npc, stored);
                 return;
             }
             case NORMAL -> { }
@@ -116,31 +121,148 @@ public final class NpcTradeListener implements Listener {
         player.openMerchant(npc, true);
     }
 
-    /** Original GUI: one dialog button per trade; a button runs the same settlement as the merchant screen. */
-    private void openDialog(Player player, Villager npc, int npcId, NpcFileDefinition stored) {
-        List<MerchantView.Offer> offers;
+    private record Product(MerchantView.Offer offer, TradeFileDefinition trade) {
+        Component name() { return offer.display().getItemMeta().displayName(); }
+        Component terms() {
+            var lore = offer.display().getItemMeta().lore();
+            return Component.join(net.kyori.adventure.text.JoinConfiguration.newlines(), lore.subList(1, lore.size()));
+        }
+    }
+
+    private record View(TradeFileDefinition.Type type, int page, Product selected, int quantity) {}
+
+    private void openDialog(Player player, Villager npc, NpcFileDefinition stored) {
         try {
-            offers = offers(stored);
+            var products = new ArrayList<Product>();
+            var definitionsById = new java.util.HashMap<Integer, TradeFileDefinition>();
+            for (var entry : stored.offers()) definitionsById.put(entry.tradeId(), entry.definition());
+            for (var offer : offers(stored)) {
+                products.add(new Product(offer, definitionsById.get(offer.tradeId())));
+            }
+            if (products.isEmpty()) {
+                player.sendMessage("§e表示できる取引がありません。");
+                return;
+            }
+            new Shop(player, npc, stored, products).show(new View(products.getFirst().trade().type(), 0, null, 1), "");
         } catch (SQLException e) {
             player.sendMessage(GameError.format("取引定義の取得に失敗しました。"));
-            return;
         }
-        if (offers.isEmpty()) {
-            player.sendMessage("§e表示できる取引がありません。");
-            return;
+    }
+
+    private final class Shop {
+        final Player player;
+        final Villager npc;
+        final NpcFileDefinition stored;
+        final List<Product> products;
+
+        Shop(Player player, Villager npc, NpcFileDefinition stored, List<Product> products) {
+            this.player = player;
+            this.npc = npc;
+            this.stored = stored;
+            this.products = products;
         }
-        dialogs.show(player, Component.text(stored.name()), offers.stream().map(offer -> {
-            var meta = offer.display().getItemMeta();
-            Component label = meta != null && meta.displayName() != null
-                    ? meta.displayName() : Component.text("取引 " + offer.tradeId());
-            Component tooltip = meta != null && meta.lore() != null
-                    ? Component.join(net.kyori.adventure.text.JoinConfiguration.newlines(), meta.lore())
-                    : Component.empty();
-            return new NpcDialog.Entry(label, tooltip, () -> {
-                player.closeDialog();
-                dispatcher.accept(new TradeRequest(player, npc.getUniqueId(), npcId, offer.tradeId()));
+
+        void show(View view, String result) {
+            var group = products.stream().filter(p -> p.trade().type() == view.type()).toList();
+            var types = products.stream().map(p -> p.trade().type()).distinct().toList();
+            int pages = NpcDialog.pages(group.size(), 24);
+            var rows = new ArrayList<NpcDialog.Entry>();
+            if (types.size() > 1) for (var type : types) {
+                var tab = Component.text(switch (type) {
+                    case SELL -> "販売";
+                    case BUY -> "買取";
+                    case QUEST -> "クエスト";
+                });
+                rows.add(new NpcDialog.Entry(type == view.type() ? tab.color(NpcDialog.GOLD) : tab,
+                        Component.empty(), () -> show(new View(type, 0, null, 1), ""), NpcDialog.Slot.TAB, null));
+            }
+            String money;
+            try {
+                money = amount(balances.get(player.getUniqueId()));
+            } catch (SQLException e) {
+                player.sendMessage(GameError.format("残高を取得できません。一覧を開き直してください。"));
+                return;
+            }
+            var body = Component.text("所持金 ").append(Component.text(money, NpcDialog.GOLD))
+                    .append(Component.text("　" + (view.page()+1) + " / " + pages + "　" + result));
+            var chosen = view.selected();
+            var page = group.stream().skip(view.page()*24L).limit(24).toList();
+            for (var product : page) {
+                var label = product.name();
+                long price = view.type() == TradeFileDefinition.Type.SELL
+                        ? product.trade().costs().currencyCost() : product.trade().currencyReward();
+                if (price > 0) label = label.append(Component.text(" " + amount(price)));
+                if (product == chosen) label = label.color(NpcDialog.GOLD).decorate(net.kyori.adventure.text.format.TextDecoration.UNDERLINED);
+                rows.add(new NpcDialog.Entry(label, product.terms(),
+                        () -> show(new View(view.type(), view.page(), product, 1), ""), NpcDialog.Slot.ROW,
+                        product.offer().display().getType().getKey().getKey()));
+            }
+            NpcDialog.navigation(rows, view.page(), pages, i -> show(new View(view.type(), i, null, 1), ""));
+            int columns = NpcDialog.columns(rows, page.size() > 6 ? 6 : 3);
+            if (chosen != null) {
+                body = body.appendNewline().append(chosen.name().color(NpcDialog.GOLD))
+                        .append(Component.text("　1回分")).appendNewline().append(chosen.terms());
+                if (view.quantity() > 1) rows.add(new NpcDialog.Entry(NpcDialog.Slot.LESS, "−", () -> quantity(view, -1)));
+                if (view.quantity() < 64) rows.add(new NpcDialog.Entry(NpcDialog.Slot.MORE, "＋", () -> quantity(view, 1)));
+                rows.add(new NpcDialog.Entry(NpcDialog.Slot.COUNT, "取引回数", () -> count(view)));
+                String action = switch (view.type()) {
+                    case SELL -> "購入";
+                    case BUY -> "売却";
+                    case QUEST -> "納品";
+                };
+                rows.add(new NpcDialog.Entry(NpcDialog.Slot.EXECUTE, action + " " + view.quantity() + "回", () -> execute(view, view.quantity())));
+            } else body = body.appendNewline().append(Component.text("取引を選んでください"));
+            var screen = switch (view.type()) {
+                case SELL -> NpcDialog.Screen.SALES;
+                case BUY -> NpcDialog.Screen.TRADE;
+                case QUEST -> NpcDialog.Screen.QUEST;
+            };
+            dialogs.show(player, screen, stored.name(), body, chosen == null ? null : chosen.offer().display(),
+                    rows, Math.min(rows.size(), columns));
+        }
+
+        void quantity(View view, int delta) {
+            show(new View(view.type(), view.page(), view.selected(), view.quantity()+delta), "");
+        }
+
+        void count(View view) {
+            var rows = new ArrayList<NpcDialog.Entry>();
+            for (int n : List.of(1,8,16,32,64)) rows.add(new NpcDialog.Entry(n + "回", () -> execute(view, n)));
+            rows.add(new NpcDialog.Entry(NpcDialog.Slot.BACK, "戻る", () -> show(view, "")));
+            var product = view.selected();
+            dialogs.show(player, NpcDialog.Screen.COUNT, "取引回数の選択",
+                    product.name().append(Component.text("　1回分")).appendNewline().append(product.terms()),
+                    product.offer().display(), rows, 3);
+        }
+
+        void execute(View view, int count) {
+            var request = new TradeRequest(player, npc.getUniqueId(), stored.id(), view.selected().offer().tradeId());
+            var batch = TradeBatch.run(count, () -> {
+                try {
+                    if (!player.isOnline() || !npc.isValid() || !npc.getWorld().equals(player.getWorld())
+                            || npc.getLocation().distanceSquared(player.getLocation()) > 36
+                            || !stored.id().equals(NpcSpawner.definitionId(npc))
+                            || definitions.npcForDisplay(stored.id()).filter(stored::equals).isEmpty()) {
+                        player.sendMessage(GameError.format("取引条件が変わりました。NPCを開き直してください。"));
+                        return Result.EXECUTION_ERROR;
+                    }
+                    return dispatcher.run(request);
+                } catch (SQLException e) {
+                    player.sendMessage(GameError.format("取引条件を確認できません。運営へ連絡してください。"));
+                    return Result.EXECUTION_ERROR;
+                }
             });
-        }).toList());
+            String summary = "成立 " + batch.completed() + " / " + count + "回";
+            player.sendMessage(summary);
+            switch (batch.last()) {
+                case PAYMENT_UNCERTAIN, DELIVERY_UNCERTAIN, RECOVERY_PENDING, EXECUTION_ERROR -> { }
+                default -> show(view, summary);
+            }
+        }
+    }
+
+    private String amount(long value) {
+        return String.format(java.util.Locale.ROOT, "%,d %s", value, currency.unit());
     }
 
     /** The display list of one NPC, skipping entries whose display item or trade cannot be built. */
@@ -170,7 +292,7 @@ public final class NpcTradeListener implements Listener {
                 if (original != null) return Component.text(original.displayName());
                 Material vanilla = Material.matchMaterial(key);
                 return vanilla == null ? Component.text(key) : itemName(vanilla);
-            }, offer.viewName())));
+            }, offer.viewName(), settings.type() == jp.tyokore.kenkoku.domain.npc.NpcGuiType.ORIGINAL)));
         }
         return offers;
     }
@@ -183,6 +305,11 @@ public final class NpcTradeListener implements Listener {
 
     static ItemStack decorate(ItemStack item, TradeFileDefinition trade, CurrencySettings currency,
             Function<String, Component> itemNames, String viewName) {
+        return decorate(item, trade, currency, itemNames, viewName, false);
+    }
+
+    private static ItemStack decorate(ItemStack item, TradeFileDefinition trade, CurrencySettings currency,
+            Function<String, Component> itemNames, String viewName, boolean compact) {
         ItemMeta meta = item.getItemMeta();
         if (meta == null) return item;
         meta.displayName(Component.text(viewName != null ? viewName : trade.title()));
@@ -192,8 +319,8 @@ public final class NpcTradeListener implements Listener {
             case SELL -> "販売";
             case BUY -> "買取";
         }, NamedTextColor.AQUA)));
-        appendTerms(lore, "支払い", trade.costs().currencyCost(), trade.costs().items(), currency, itemNames);
-        appendTerms(lore, "受取", trade.currencyReward(), trade.itemRewards(), currency, itemNames);
+        appendTerms(lore, "支払い", trade.costs().currencyCost(), trade.costs().items(), currency, itemNames, compact);
+        appendTerms(lore, "受取", trade.currencyReward(), trade.itemRewards(), currency, itemNames, compact);
         if (trade.type() == TradeFileDefinition.Type.QUEST) {
             lore.add(Component.text("■ 回数上限: ", NamedTextColor.GRAY)
                     .append(Component.text(String.valueOf(trade.limit()), NamedTextColor.YELLOW)));
@@ -204,14 +331,20 @@ public final class NpcTradeListener implements Listener {
     }
 
     private static void appendTerms(List<Component> lore, String label, long amount, List<ItemAmount> items,
-            CurrencySettings currency, Function<String, Component> itemNames) {
-        lore.add(Component.text("## " + label, NamedTextColor.YELLOW));
+            CurrencySettings currency, Function<String, Component> itemNames, boolean compact) {
+        int start = lore.size();
+        if (!compact) lore.add(Component.text("## " + label, NamedTextColor.YELLOW));
         var bullet = Component.text("- ", NamedTextColor.WHITE);
-        if (amount > 0) lore.add(bullet.append(Component.text(currency.display(amount))));
+        if (amount > 0) {
+            String value = compact ? String.format(java.util.Locale.ROOT, "%,d %s", amount, currency.unit())
+                    : currency.display(amount);
+            lore.add(bullet.append(Component.text(value)));
+        }
         for (ItemAmount item : items) {
             lore.add(bullet.append(itemNames.apply(item.key())).append(Component.text(" x" + item.amount())));
         }
         if (amount == 0 && items.isEmpty()) lore.add(bullet.append(Component.text("なし")));
+        if (compact) lore.set(start, Component.text(label + " ", NpcDialog.GOLD).append(lore.get(start)));
     }
 
     /**

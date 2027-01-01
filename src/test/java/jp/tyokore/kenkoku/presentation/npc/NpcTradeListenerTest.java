@@ -51,7 +51,8 @@ class NpcTradeListenerTest {
                     mock(OriginalItemFactory.class), mock(MerchantTradeListener.class),
                     () -> mock(ItemStack.class), currency,
                     new NpcGuiSettings(NpcGuiType.SKRIPT, "", "kenkoku-trades"),
-                    request -> { }, mock(NpcDialog.Presenter.class));
+                    mock(jp.tyokore.kenkoku.presentation.trade.TradeEventDispatcher.class), mock(NpcDialog.class),
+                    mock(jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository.class));
 
             listener.onInteract(event);
 
@@ -73,7 +74,8 @@ class NpcTradeListenerTest {
                     mock(OriginalItemFactory.class), mock(MerchantTradeListener.class),
                     () -> mock(ItemStack.class), currency,
                     new NpcGuiSettings(NpcGuiType.SKRIPT, "", ""),
-                    request -> { }, mock(NpcDialog.Presenter.class));
+                    mock(jp.tyokore.kenkoku.presentation.trade.TradeEventDispatcher.class), mock(NpcDialog.class),
+                    mock(jp.tyokore.kenkoku.infrastructure.currency.BalanceRepository.class));
 
             listener.onInteract(event);
 

@@ -32,8 +32,11 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
     private final RoleService roles;
     private final RolePermissionApplier applier;
 
+    private final java.util.function.Consumer<Player> manage;
+
     public CountryAdminCommand(CountryRepository countries, CountryService service, CountryUpdateCommand update,
-                               RoleService roles, RolePermissionApplier applier) {
+                               RoleService roles, RolePermissionApplier applier, java.util.function.Consumer<Player> manage) {
+        this.manage = manage;
         this.countries = countries;
         this.service = service;
         this.update = update;
@@ -134,7 +137,7 @@ public final class CountryAdminCommand implements CommandExecutor, TabCompleter 
                 case "manage" -> {
                     if (args.length != 1) throw new IllegalArgumentException();
                     if (!(sender instanceof Player player)) throw new IllegalArgumentException("プレイヤーのみ実行できます。");
-                    player.performCommand(CountryManagementListener.KING_COMMAND);
+                    manage.accept(player);
                     return true;
                 }
                 case "import", "export" -> {

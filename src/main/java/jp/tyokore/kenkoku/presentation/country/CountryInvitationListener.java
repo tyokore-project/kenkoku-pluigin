@@ -13,7 +13,7 @@ import java.util.function.BiPredicate;
 
 /**
  * Opens the invitation approval UI from the invitation item. NORMAL and
- * SKRIPT both use the Skript GUI; ORIGINAL is a later implementation.
+ * SKRIPT both use the Skript GUI; ORIGINAL uses the shared country menu.
  */
 public final class CountryInvitationListener implements Listener {
     /** The Skript command that owns the invitation approval GUI. */
@@ -21,14 +21,16 @@ public final class CountryInvitationListener implements Listener {
 
     private final NpcGuiSettings settings;
     private final boolean skriptAvailable;
+    private final CountryMenu menu;
     private final BiPredicate<Player, Runnable> reopenGuest;
 
-    public CountryInvitationListener(NpcGuiSettings settings, boolean skriptAvailable) {
-        this(settings, skriptAvailable, (player, reopen) -> false);
+    public CountryInvitationListener(NpcGuiSettings settings, boolean skriptAvailable, CountryMenu menu) {
+        this(settings, skriptAvailable, menu, (player, reopen) -> false);
     }
 
-    public CountryInvitationListener(NpcGuiSettings settings, boolean skriptAvailable,
+    public CountryInvitationListener(NpcGuiSettings settings, boolean skriptAvailable, CountryMenu menu,
                                      BiPredicate<Player, Runnable> reopenGuest) {
+        this.menu = menu;
         this.settings = settings;
         this.skriptAvailable = skriptAvailable;
         this.reopenGuest = reopenGuest;
@@ -48,7 +50,7 @@ public final class CountryInvitationListener implements Listener {
 
     private void openCountry(Player player) {
         if (settings.type() == NpcGuiType.ORIGINAL) {
-            player.sendMessage(GameError.component("この UI はまだ対応していません。"));
+            menu.inbox(player);
             return;
         }
         if (!skriptAvailable) {

@@ -144,6 +144,9 @@ public class KenkokuPlugin extends JavaPlugin {
                     getDataFolder().toPath().resolve("items/system-items"));
             currencySettings = CurrencySettings.from(getConfig());
             var guiSettings = NpcGuiSettings.from(getConfig());
+            var dialogs = new NpcDialog(this);
+            if (guiSettings.type() == jp.tyokore.kenkoku.domain.npc.NpcGuiType.ORIGINAL)
+                getServer().getPluginManager().registerEvents(dialogs, this);
             store = JdbcStore.open(DatabaseSettings.from(getConfig(), getDataFolder().toPath()));
             shutdown = new StorageShutdown(store, getLogger());
             tradeRecovery = new TradeRecovery(store);
@@ -182,7 +185,7 @@ public class KenkokuPlugin extends JavaPlugin {
             npcspawn.setTabCompleter(npcspawnCommand);
             var placementRepository = new NpcPlacementRepository(store);
             getServer().getPluginManager().registerEvents(new TeleportNpcListener(npcDefinitions,
-                    guiSettings, pointListService, pointMerchants, pointSelection, NpcDialog::show,
+                    guiSettings, pointListService, pointMerchants, pointSelection, dialogs, currencySettings,
                     TradeTicket::create), this);
             getServer().getPluginManager().registerEvents(new NpcPlacementListener(placementRepository, getLogger()), this);
             var itemRepository = new OriginalItemRepository(store);
@@ -213,7 +216,7 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(new TradeTicketListener(), this);
             getServer().getPluginManager().registerEvents(new NpcTradeListener(npcDefinitions, itemRepository,
                     itemFactory, merchantTrades, TradeTicket::create, currencySettings,
-                    guiSettings, tradeDispatcher, NpcDialog::show), this);
+                    guiSettings, tradeDispatcher, dialogs, balances), this);
             var allowlist = getConfig().getStringList("items.embedded-command-allowlist");
             var kembedCommand = new EmbeddedCommandCommand(new EmbeddedCommandEditor(), allowlist);
             kembed.setExecutor(kembedCommand);
@@ -304,8 +307,10 @@ public class KenkokuPlugin extends JavaPlugin {
                     getLogger().log(Level.WARNING, "Skript integration is disabled", e);
                 }
             }
-            getServer().getPluginManager().registerEvents(
-                    new CountryManagementListener(guiSettings, skriptAvailable), this);
+            var countryMenu = new jp.tyokore.kenkoku.presentation.country.CountryMenu(
+                    countryRepository, nationalityRepository, invitationService, roleService, dialogs);
+            var management = new CountryManagementListener(guiSettings, skriptAvailable, countryMenu);
+            getServer().getPluginManager().registerEvents(management, this);
             var kupdateCommand = new KUpdateCommand(npcRefresh, npcReload,
                     getDataFolder().toPath().resolve(getConfig().getString("npc.directory", "npcs")),
                     getDataFolder().toPath().resolve(getConfig().getString("trades.directory", "trades")),
@@ -323,7 +328,7 @@ public class KenkokuPlugin extends JavaPlugin {
             getServer().getPluginManager().registerEvents(roleApplier, this);
             getServer().getOnlinePlayers().forEach(roleApplier::apply);
             var kcountryCommand = new CountryAdminCommand(countryRepository, countryService, countryUpdate,
-                    roleService, roleApplier);
+                    roleService, roleApplier, management::open);
             kcountry.setExecutor(kcountryCommand);
             kcountry.setTabCompleter(kcountryCommand);
             var kroleCommand = new RoleAdminCommand(roleService, roleApplier,
@@ -341,7 +346,8 @@ public class KenkokuPlugin extends JavaPlugin {
             kfx.setTabCompleter(fx);
             getServer().getPluginManager().registerEvents(fx, this);
             var accounts = balances.wallets();
-            var walletMenu = new jp.tyokore.kenkoku.presentation.currency.WalletMenu(this, accounts);
+            var walletMenu = new jp.tyokore.kenkoku.presentation.currency.WalletMenu(this, accounts,
+                    guiSettings.type() == jp.tyokore.kenkoku.domain.npc.NpcGuiType.ORIGINAL ? dialogs : null);
             getServer().getPluginManager().registerEvents(walletMenu, this);
             var walletUse = new WalletUseListener(new WalletService(balances, banknoteFactory, banknoteRecovery, getLogger()), accounts, walletMenu);
             getServer().getPluginManager().registerEvents(walletUse, this);
@@ -367,7 +373,7 @@ public class KenkokuPlugin extends JavaPlugin {
             var manager = getServer().getPluginManager();
             manager.registerEvents(new TerritoryGuard(land, getLogger()), this);
             manager.registerEvents(guestMenu, this);
-            manager.registerEvents(new CountryInvitationListener(guiSettings, skriptAvailable, guestMenu::reopen), this);
+            manager.registerEvents(new CountryInvitationListener(guiSettings, skriptAvailable, countryMenu, guestMenu::reopen), this);
             String cost = getConfig().getString("territory.claim-price", "10000");
             if (cost.matches("[1-9][0-9]*") && new java.math.BigInteger(cost).bitLength() <= 63) {
                 manager.registerEvents(new TerritoryMenu(this, land, Long.parseLong(cost)), this);

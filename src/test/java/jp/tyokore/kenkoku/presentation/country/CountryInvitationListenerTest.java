@@ -22,13 +22,14 @@ import java.util.function.BiPredicate;
 import static org.mockito.Mockito.*;
 
 class CountryInvitationListenerTest {
+    private final CountryMenu menu = mock(CountryMenu.class);
     private final Player player = mock(Player.class);
 
     @Test void opensTheSkriptGuiForNormalAndSkriptTypes() {
         for (NpcGuiType type : new NpcGuiType[] {NpcGuiType.NORMAL, NpcGuiType.SKRIPT}) {
             var event = interact(invitationItem());
 
-            new CountryInvitationListener(settings(type), true).onInteract(event);
+            new CountryInvitationListener(settings(type), true, menu).onInteract(event);
 
             verify(event).setCancelled(true);
             verify(player).performCommand("kenkoku-country approvals");
@@ -36,19 +37,19 @@ class CountryInvitationListenerTest {
         }
     }
 
-    @Test void tellsThePlayerThatOriginalIsNotReady() {
+    @Test void originalOpensTheSharedMenu() {
         var event = interact(invitationItem());
 
-        new CountryInvitationListener(settings(NpcGuiType.ORIGINAL), true).onInteract(event);
+        new CountryInvitationListener(settings(NpcGuiType.ORIGINAL), true, menu).onInteract(event);
 
         verify(player, never()).performCommand(anyString());
-        verify(player).sendMessage(any(Component.class));
+        verify(menu).inbox(player);
     }
 
     @Test void tellsThePlayerThatSkriptIsRequired() {
         var event = interact(invitationItem());
 
-        new CountryInvitationListener(settings(NpcGuiType.NORMAL), false).onInteract(event);
+        new CountryInvitationListener(settings(NpcGuiType.NORMAL), false, menu).onInteract(event);
 
         verify(player, never()).performCommand(anyString());
         verify(player).sendMessage(any(Component.class));
@@ -60,7 +61,7 @@ class CountryInvitationListenerTest {
         when(plain.hasItemMeta()).thenReturn(false);
         var event = interact(plain);
 
-        new CountryInvitationListener(settings(NpcGuiType.NORMAL), true).onInteract(event);
+        new CountryInvitationListener(settings(NpcGuiType.NORMAL), true, menu).onInteract(event);
 
         verify(player, never()).performCommand(anyString());
         verify(event, never()).setCancelled(anyBoolean());
@@ -69,7 +70,7 @@ class CountryInvitationListenerTest {
     @Test void opensFromTheIdentifierEvenWithAnotherMaterial() {
         var event = interact(item(Material.STONE, CountryInvitationItem.IDENTIFIER));
 
-        new CountryInvitationListener(settings(NpcGuiType.NORMAL), true).onInteract(event);
+        new CountryInvitationListener(settings(NpcGuiType.NORMAL), true, menu).onInteract(event);
 
         verify(event).setCancelled(true);
         verify(player).performCommand("kenkoku-country approvals");
@@ -78,7 +79,7 @@ class CountryInvitationListenerTest {
     @Test void ignoresTheConfiguredMaterialWithoutTheIdentifier() {
         var event = interact(item(Material.PAPER, null));
 
-        new CountryInvitationListener(settings(NpcGuiType.NORMAL), true).onInteract(event);
+        new CountryInvitationListener(settings(NpcGuiType.NORMAL), true, menu).onInteract(event);
 
         verify(player, never()).performCommand(anyString());
         verify(event, never()).setCancelled(anyBoolean());
@@ -94,7 +95,7 @@ class CountryInvitationListenerTest {
             return true;
         });
 
-        new CountryInvitationListener(settings(NpcGuiType.NORMAL), true, reopenGuest).onInteract(event);
+        new CountryInvitationListener(settings(NpcGuiType.NORMAL), true, menu, reopenGuest).onInteract(event);
 
         verify(event).setCancelled(true);
         verify(reopenGuest).test(player, reopen.get());
@@ -114,12 +115,12 @@ class CountryInvitationListenerTest {
             return true;
         });
 
-        new CountryInvitationListener(settings(NpcGuiType.ORIGINAL), true, reopenGuest)
+        new CountryInvitationListener(settings(NpcGuiType.ORIGINAL), true, menu, reopenGuest)
                 .onInteract(interact(invitationItem()));
         reopen.get().run();
 
         verify(player, never()).performCommand(anyString());
-        verify(player).sendMessage(any(Component.class));
+        verify(menu).inbox(player);
     }
 
     @Test void falseFromCallbackOpensCountryDirectly() {
@@ -128,7 +129,7 @@ class CountryInvitationListenerTest {
         when(reopenGuest.test(eq(player), any(Runnable.class))).thenReturn(false);
         var event = interact(invitationItem());
 
-        new CountryInvitationListener(settings(NpcGuiType.NORMAL), true, reopenGuest).onInteract(event);
+        new CountryInvitationListener(settings(NpcGuiType.NORMAL), true, menu, reopenGuest).onInteract(event);
 
         verify(event).setCancelled(true);
         verify(reopenGuest).test(eq(player), any(Runnable.class));

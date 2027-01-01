@@ -13,8 +13,11 @@ npc:
   # NPC の GUI 種別（サーバー単位）: normal / skript / original
   #   normal   : バニラの画面（取引は村人の取引画面、テレポートは近隣ポイントを商人画面に表示）
   #   skript   : Skript のチェスト GUI（下の *-display-command を実行）
-  #   original : プラグイン内の Dialog GUI（Java版。統合版はリソースパック側で対応）
+  #   original : Java版のDialogとGeyser-Spigotのフォーム
   gui: normal
+  # original のJava版専用。両方設定すると参加後に任意のパックを案内します。
+  ui-pack-url: ""
+  ui-pack-sha1: ""
   # テレポート専用 NPC に話しかけたときに実行するコマンド（Skript 側の GUI スクリプトが定義）
   # 空にすると一覧を表示しません
   teleport-display-command: ""

@@ -39,7 +39,7 @@ class TeleportNpcListenerTest {
     private final PointListService points = mock(PointListService.class);
     private final PointMerchantListener merchants = mock(PointMerchantListener.class);
     private final PointSelection selection = mock(PointSelection.class);
-    private final NpcDialog.Presenter dialogs = mock(NpcDialog.Presenter.class);
+    private final NpcDialog dialogs = mock(NpcDialog.class);
 
     @org.junit.jupiter.api.BeforeEach void giveThePlayerAnId() {
         when(player.getUniqueId()).thenReturn(java.util.UUID.randomUUID());
@@ -135,7 +135,7 @@ class TeleportNpcListenerTest {
 
             @SuppressWarnings("unchecked")
             ArgumentCaptor<List<NpcDialog.Entry>> captured = ArgumentCaptor.forClass(List.class);
-            verify(dialogs).show(eq(player), any(Component.class), captured.capture());
+            verify(dialogs).show(eq(player), eq(NpcDialog.Screen.WARP), any(String.class), any(Component.class), eq(null), captured.capture(), eq(1));
             assertEquals(1, captured.getValue().size());
             captured.getValue().get(0).action().run();
             verify(selection).select(player, 2);
@@ -198,6 +198,7 @@ class TeleportNpcListenerTest {
 
     private TeleportNpcListener listener(NpcDefinitionRepository repository, NpcGuiSettings settings) {
         return new TeleportNpcListener(repository, settings, points, merchants, selection, dialogs,
+                new jp.tyokore.kenkoku.infrastructure.currency.CurrencySettings("共通", "G"),
                 () -> mock(org.bukkit.inventory.ItemStack.class));
     }
 

@@ -1,6 +1,7 @@
 package jp.tyokore.kenkoku.presentation.currency;
 
 import java.sql.SQLException;
+import jp.tyokore.kenkoku.presentation.npc.NpcDialog;
 import java.util.List;
 import java.util.UUID;
 import java.util.logging.Level;
@@ -23,8 +24,10 @@ public final class WalletMenu implements Listener {
     private static final int PAGE = 45;
     private final Plugin plugin;
     private final WalletAccounts accounts;
+    private final NpcDialog dialogs;
 
-    public WalletMenu(Plugin plugin, WalletAccounts accounts) {
+    public WalletMenu(Plugin plugin, WalletAccounts accounts, NpcDialog dialogs) {
+        this.dialogs = dialogs;
         this.plugin = plugin;
         this.accounts = accounts;
     }
@@ -72,6 +75,18 @@ public final class WalletMenu implements Listener {
     }
 
     public void open(Player player) throws SQLException {
+        if (dialogs != null) {
+            String current;
+            try {
+                var saved = accounts.selected(player.getUniqueId());
+                current = String.format(java.util.Locale.ROOT, "現在の設定　%s　%,d %s",
+                        saved.coin().name(), saved.amount(), saved.coin().unit());
+            } catch (IllegalArgumentException unavailable) {
+                current = "使用する通貨を再設定してください。";
+            }
+            choices(player, accounts.choices(player.getUniqueId()), 0, current);
+            return;
+        }
         player.openInventory(new View(player, accounts.choices(player.getUniqueId())).inventory);
     }
 
@@ -99,15 +114,40 @@ public final class WalletMenu implements Listener {
             view.render();
         } else {
             long amount = WalletAccounts.AMOUNTS.get(slot - 10);
-            try {
-                accounts.select(view.owner, view.selected.id(), amount);
-                player.sendMessage(Component.text("財布設定を保存しました。 " + view.selected.name()
-                        + " " + amount + " " + view.selected.unit()));
-            } catch (SQLException | IllegalArgumentException failure) {
-                plugin.getLogger().log(Level.WARNING, "Wallet setting failed", failure);
-                player.sendMessage(GameError.component("設定できません。現在の所属と通貨を確認してください。"));
-            }
+            save(player, view.selected, amount);
             close(player, view);
+        }
+    }
+
+    private void choices(Player player, List<Coin> coins, int page, String current) {
+        var rows = new java.util.ArrayList<NpcDialog.Entry>();
+        int total = NpcDialog.pages(coins.size(), 5);
+        for (var coin : coins.stream().skip(page*5L).limit(5).toList()) {
+            String label = String.format(java.util.Locale.ROOT, "%s　残高 %,d %s", coin.name(), coin.balance(), coin.unit());
+            rows.add(new NpcDialog.Entry(label, () -> {
+                var amounts = new java.util.ArrayList<NpcDialog.Entry>();
+                for (long n : WalletAccounts.AMOUNTS) {
+                    amounts.add(new NpcDialog.Entry(String.format(java.util.Locale.ROOT, "%,d %s", n, coin.unit()),
+                            () -> save(player, coin, n)));
+                }
+                amounts.add(new NpcDialog.Entry(NpcDialog.Slot.BACK, "戻る", () -> choices(player, coins, page, current)));
+                dialogs.show(player, NpcDialog.Screen.WALLET, "財布", Component.text(label + "\n引き出し額を設定"),
+                        null, amounts, 2);
+            }));
+        }
+        NpcDialog.navigation(rows, page, total, i -> choices(player, coins, i, current));
+        String prompt = coins.isEmpty() ? "使用できる通貨がありません。" : "使用する通貨　" + (page+1) + " / " + total;
+        dialogs.show(player, NpcDialog.Screen.WALLET, "財布", Component.text(current + "\n" + prompt), null, rows, 1);
+    }
+
+    private void save(Player player, Coin selected, long amount) {
+        try {
+            accounts.select(player.getUniqueId(), selected.id(), amount);
+            player.sendMessage(Component.text("財布設定を保存しました。 " + selected.name()
+                    + " " + amount + " " + selected.unit()));
+        } catch (SQLException | IllegalArgumentException failure) {
+            plugin.getLogger().log(Level.WARNING, "Wallet setting failed", failure);
+            player.sendMessage(GameError.component("設定できません。現在の所属と通貨を確認してください。"));
         }
     }
 

@@ -10,7 +10,7 @@ import org.bukkit.event.player.PlayerInteractEvent;
 
 /**
  * Opens the country management UI from the management item. NORMAL and
- * SKRIPT both use the Skript GUI; ORIGINAL is a later implementation.
+ * SKRIPT both use the Skript GUI; ORIGINAL uses the shared country menu.
  */
 public final class CountryManagementListener implements Listener {
     /** The Skript command that owns the king GUI. */
@@ -18,8 +18,10 @@ public final class CountryManagementListener implements Listener {
 
     private final NpcGuiSettings settings;
     private final boolean skriptAvailable;
+    private final CountryMenu menu;
 
-    public CountryManagementListener(NpcGuiSettings settings, boolean skriptAvailable) {
+    public CountryManagementListener(NpcGuiSettings settings, boolean skriptAvailable, CountryMenu menu) {
+        this.menu = menu;
         this.settings = settings;
         this.skriptAvailable = skriptAvailable;
     }
@@ -30,9 +32,12 @@ public final class CountryManagementListener implements Listener {
         if (event.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
         if (!CountryManagementItem.isManagementItem(event.getItem())) return;
         event.setCancelled(true);
-        var player = event.getPlayer();
+        open(event.getPlayer());
+    }
+
+    public void open(org.bukkit.entity.Player player) {
         if (settings.type() == NpcGuiType.ORIGINAL) {
-            player.sendMessage(GameError.component("この UI はまだ対応していません。"));
+            menu.open(player);
             return;
         }
         if (!skriptAvailable) {
